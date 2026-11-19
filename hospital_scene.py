@@ -29,6 +29,7 @@ class HospitalScene:
                 with blended():
                     pico2d.draw_rectangle(a, 98, b, 444, 129, 172, 168, a=20, filled=True)
         self.draw_floor(camera_x, width)
+        self.draw_room_details(stage,camera_x,width)
         for solid in stage.base_solids[1:]:
             if solid.right < camera_x or solid.left > camera_x+width:
                 continue
@@ -52,22 +53,25 @@ class HospitalScene:
             equipment.draw_switch(wx-camera_x,y,stage.return_open[key])
         for key, (wx, y) in stage.part_positions.items():
             x = wx-camera_x
-            pico2d.draw_rectangle(x-23,y-16,x+23,y+29,31,50,58,filled=True)
-            pico2d.draw_rectangle(x-23,y-16,x+23,y+29,116,138,140)
-            pico2d.draw_rectangle(x-11,y-12,x+11,y+15,13,28,38,filled=True)
+            if not -110<x<width+110:continue
+            # 기존의 작은 사각형 대신 의료 배전 설비의 재질·다리·계기를 재사용한다.
+            equipment.draw_sprite('repair',x,y-16,94,70)
+            segment((x-40,y-16),(x+40,y-16),(140,153,146),3)
             connected = not stage.parts[key]
-            color = (209,200,128) if connected else (166,92,82)
-            pico2d.draw_rectangle(x-17,y+21,x+17,y+24,*color,filled=True)
+            color = ((237,195,111) if key=='A' else (121,210,225)) if connected else (166,92,82)
+            pico2d.draw_rectangle(x-14,y+57,x+14,y+60,*color,filled=True)
+            pico2d.draw_rectangle(x-14,y-3,x+14,y+37,10,23,30,filled=True)
+            for dx in (-17,17):segment((x+dx,y-3),(x+dx,y+37),color,2)
             if not connected and stage.circuit == key and stage.blackout_remaining > 0:
                 with blended():
                     glow(x,y+8,42,(203,91,73),alpha=110*stage.blackout_remaining/1.2)
             for dx in (-16,16):
                 segment((x+dx,y-16),(x+dx,y-28),(92,126,132),2)
             if not stage.parts[key]:
-                self.draw_part(key,x,y)
+                self.draw_part(key,x,y+17)
                 if not stage.room_cleared[key]:
-                    for dx in (-16,0,16):
-                        segment((x+dx,y-14),(x+dx,y+18),(148,92,174),2)
+                    segment((x-16,y+1),(x+16,y+33),(172,107,193),2)
+                    segment((x-16,y+33),(x+16,y+1),(172,107,193),2)
         if not stage.battery_pack_collected:
             draw_battery_pack(stage.battery_pack_position[0]-camera_x, stage.battery_pack_position[1])
         for box in stage.supply_boxes:
@@ -75,6 +79,42 @@ class HospitalScene:
                 equipment.draw_supply_dock(box,camera_x)
                 box.draw(camera_x)
         stage.fragment_cache.draw(camera_x)
+
+    @staticmethod
+    def draw_room_details(stage,camera_x,width):
+        # 방의 색·송전선은 이동 방향만 알린다. 전투 빛 범위를 추가하지 않는다.
+        for key,left,right in (('A',64,1136),('B',1888,2848)):
+            color=(167,145,94) if key=='A' else (80,142,156)
+            live=stage.fixture_powered or stage.powered_circuit==key
+            rail=(220,193,125) if live and key=='A' else (120,202,211) if live else (66,87,94)
+            y=418
+            for offset in (-4,4):
+                segment((left-camera_x,y+offset),(right-camera_x,y+offset),(27,40,46),5)
+                segment((left-camera_x,y+offset),(right-camera_x,y+offset),color,1)
+            for wx in range(left+32,right,96):
+                x=wx-camera_x
+                if -30<x<width+30:
+                    pico2d.draw_rectangle(x-4,y-6,x+4,y+6,41,58,64,filled=True)
+                    pico2d.draw_line(x-2,y,x+2,y,*rail)
+            px,py=stage.part_positions[key]
+            segment((px-camera_x+28,py+48),(px-camera_x+28,y-4),color,2)
+        # 1층의 벽면 서류함. 상층과 분리하여 보급함·목표 설비가 가려지지 않는다.
+        for wx in (160,288,448):
+            x=wx-camera_x
+            if -55<x<width+55:
+                pico2d.draw_rectangle(x-32,98,x+32,207,26,43,48,filled=True)
+                pico2d.draw_rectangle(x-34,98,x+34,207,73,99,102)
+                for y in (113,142,171,200):
+                    segment((x-29,y),(x+29,y),(80,109,112),1)
+                    segment((x-6,y-10),(x+6,y-10),(151,143,111),2)
+        # 정비실 아래층의 배관·접속함은 뒤쪽 벽에 고정하고 통로에 충돌을 만들지 않는다.
+        for wx in (2504,2696,2800):
+            x=wx-camera_x
+            if -60<x<width+60:
+                for dx in (-20,20):
+                    segment((x+dx,104),(x+dx,238),(45,65,71),8)
+                    segment((x+dx-2,104),(x+dx-2,238),(96,119,118),1)
+                equipment.draw_sprite('manual_switch',x,126,58,35)
 
     @staticmethod
     def draw_floor(camera_x, width):
@@ -118,9 +158,8 @@ class HospitalScene:
         with blended():
             glow(x, y, 25, (223, 190, 105) if key == 'A' else (111, 196, 215), alpha=65)
         if key == 'A':
-            pico2d.draw_rectangle(x-5, y-12, x+5, y+12, 125, 166, 168, filled=True)
-            for yy in (-12, 8):
-                pico2d.draw_rectangle(x-7, y+yy, x+7, y+yy+4, 221, 196, 127, filled=True)
+            from power_objectives import draw_fuse_art
+            draw_fuse_art(x,y,35)
         else:
             pico2d.draw_rectangle(x-10, y-11, x+10, y+11, 74, 119, 128, filled=True)
             pico2d.draw_rectangle(x-10, y-11, x+10, y+11, 170, 210, 206)

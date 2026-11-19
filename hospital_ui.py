@@ -23,17 +23,17 @@ def draw_labels(stage,font,camera_x):
             small.draw(center-218,y,route+'  '+circuit_status(stage,key),color)
         small.draw(center-218,315,'회로 E 선택 → 방 교전 → 부품 E 분리 → 귀환',(162,180,192))
     # 목적지 명패. 가까운 E 안내와 겹치지 않는 위치에만 표시한다.
-    for wx,y,text,w in ((760,286,'A 창고',86),(stage.terminal_position[0],244,'회로 선택',102),
-                         (stage.fixture_position[0],278,'부품 설치',102),(2576,268,'B 정비실',102)):
+    for wx,y,text,w in ((816,282,'A 상층 창고',116),(stage.terminal_position[0],244,'회로 선택',102),
+                         (stage.fixture_position[0],278,'부품 설치',102),(2264,360,'B 상층 정비실',128)):
         x=wx-camera_x
         if 18+w/2<=x<=942-w/2:
             pico2d.draw_rectangle(x-w/2,y-13,x+w/2,y+13,13,24,32,filled=True)
             small.draw(x-w/2+10,y,text,(185,206,204))
     for key,(wx,y) in stage.part_positions.items():
         x=wx-camera_x
-        if not stage.parts[key] and 100<x<860:
+        if not stage.parts[key] and 18<x<942:
             name='A 전력 퓨즈' if key=='A' else 'B 전원 모듈'
-            small.draw(x-45,y+53,name,(234,216,160))
+            small.draw(max(24,min(810,x-52)),y+79,name,(234,216,160))
     pending=stage.returning_key
     if pending:
         warnings=[p.warning_duration-p.warning_elapsed for p in stage.corridor_points(pending) if p.state=='WARNING']
