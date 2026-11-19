@@ -139,9 +139,11 @@ def draw_session(game, font, menu_font, title_font):
     elif game.state in ('PLAY', 'PAUSED', 'STAGE_CLEAR', 'TRANSITION','ENDING'):
         draw_game(game, font, show_hud=game.state=='PLAY')
         if game.state=='ENDING':
+            from upgrades import CORE_UPGRADES
             minutes,seconds=divmod(int(game.play_time),60)
+            equipment='·'.join(u.name for u in CORE_UPGRADES if u.key in game.player.core_upgrades) or '기본 장비'
             choice_overlay(menu_font,'도시 전력 복구 완료',('변전소 다시하기','타이틀로','나가기'),
-                           game.selection,f'그림자 핵 봉쇄 · 플레이 시간 {minutes:02}:{seconds:02}',escape_label='타이틀')
+                           game.selection,f'복구 {len(game.completed_stage_ids)}/3 · {equipment} · {minutes:02}:{seconds:02}',escape_label='타이틀')
         elif game.state == 'PAUSED':
             warning='구간 진행과 자원을 초기화합니다.' if game.selection==1 else ''
             choice_overlay(menu_font,'일시정지',game.PAUSE_ITEMS,game.selection,

@@ -56,7 +56,6 @@ class SubstationScene:
         x,y=stage.core_position;x-=camera_x
         if -150<x<width+150:
             self.sprite('containment',x,y,176,180)
-            self.sprite('core',x,y+46,84,opacity=.18 if stage.sealed else 1-.15*stage.core_hits)
         x,y=stage.seal_position;x-=camera_x
         if -70<x<width+70:
             self.sprite('charger',x,y,84,58)

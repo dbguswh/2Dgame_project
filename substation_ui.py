@@ -53,6 +53,9 @@ def draw_guidance(stage,player,camera_x):
                 pico2d.draw_circle(x,184,66,*PURPLE,a=140)
                 for dx in (-49,49):segment((x+dx,136),(x+dx,232),PURPLE,2)
             if stage.core_flash>0:glow(x,184,79,(245,237,197),alpha=230*stage.core_flash/.28)
+        # 핵 자체의 발광은 시야 마스크 위에 그린다. 전투 조명 판정은 만들지 않는다.
+        if stage.scene is not None:
+            stage.scene.sprite('core',x,142,84,opacity=.18 if stage.sealed else .7 if state=='WEAKENED' else 1)
         if state in ('EXPOSED','WEAKENED'):
             pico2d.draw_rectangle(x-35,283,x+35,288,32,36,50,filled=True)
             end=x-35+70*(2-stage.core_hits)/2

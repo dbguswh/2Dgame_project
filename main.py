@@ -1,6 +1,7 @@
 """Blackout 실행과 단일 게임 루프."""
 
 from time import perf_counter
+import argparse
 
 import pico2d
 
@@ -11,11 +12,16 @@ from world import update_world
 from effects import clear_resources
 from ui_text import UIFont
 from title_view import title_font_path
+from residential import ResidentialStage
 
 
-def main():
+def main(argv=None):
+    parser=argparse.ArgumentParser(description='Blackout 실행')
+    parser.add_argument('--stage',choices=('residential','hospital','substation'),default='residential',
+                        help='확인할 스테이지 선택 (기본: residential)')
+    options=parser.parse_args(argv)
     open_game_window()
-    game = GameSession()
+    game = GameSession(GameSession.NEXT_STAGES.get(options.stage,ResidentialStage))
     font = menu_font = title_font = None
     try:
         font = UIFont(18)

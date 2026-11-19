@@ -58,7 +58,7 @@ class SubstationStage(Stage):
                 (560,96,(448,864),False),(784,96,(448,864),True),
                 (1120,96,(1008,1488),False),(1280,96,(1008,1488),True),(1432,96,(1008,1488),False),
                 (2112,288,(2064,2432),False),(2368,288,(2064,2432),True),(2640,288,(2592,2768),False),
-                (3408,96,(3344,3536),False),(3568,96,(3376,3728),True))))
+                (3408,96,(3344,3536),False),(3488,96,(3344,3552),True))))
         self.light_retreat_bounds={e.identity:((1968,2880) if e.feet_y==288 else (3168,3808)
                                   if e.x>3200 else (384,1536)) for e in self.enemy_placements}
         self.respawns = RespawnDirector(self.enemy_placements)
@@ -117,7 +117,7 @@ class SubstationStage(Stage):
     def receive_stage_flash(self,identity,player):
         if identity!='substation-core' or self.core_state!='EXPOSED':return
         self.core_hits=min(2,self.core_hits+1);self.core_flash=.28
-        player.notice='핵 약화 완료 · 오른쪽 봉쇄 단말기 E' if self.core_hits==2 else '핵 보호력 약화 · 섬광 1회 더 필요'
+        player.notice='핵 약화 완료' if self.core_hits==2 else '핵 저항력 감소 (1/2)'
         player.notice_time=2
 
     @property
@@ -191,7 +191,7 @@ class SubstationStage(Stage):
             else:
                 self.breakers[obj] = True
                 player.checkpoint_position = self.checkpoints[obj]
-                player.notice = '하부 배전 복구 · 승강기 가동' if obj == 0 else '상부 배전 복구 · 동쪽 하강 계단으로 이동'
+                player.notice = '하부 배전 복구 · 승강기 가동' if obj == 0 else '상부 배전 복구 · 침입자 생성 종료'
         elif kind=='seal':
             if self.core_state!='WEAKENED':player.notice='두 차단기·핵실 표식 적 처치·핵 섬광 약화가 필요합니다'
             else:
