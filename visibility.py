@@ -88,7 +88,8 @@ def build_field(stage, player, camera_x, width=960, height=540):
                 x = camera_x + (col + .5) * GRID_STEP
                 if region.left <= x <= region.right:
                     index = row * field.cols + col
-                    field.values[index] = min(field.values[index], round(field.alpha * .16))
+                    permanent=region in getattr(stage,'permanent_light_regions',())
+                    field.values[index] = min(field.values[index], 0 if permanent else round(field.alpha * .16))
     light = player.light
     if light is not None and light.active:
         region = (light.region.left - camera_x, light.region.bottom,

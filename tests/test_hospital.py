@@ -41,22 +41,19 @@ class HospitalTests(unittest.TestCase):
             self.at(x)
             self.assertEqual(self.s.is_temporarily_lit(self.p.get_bb()), lit)
 
-    def test_switch_uses_sliding_door_collision_and_return_latch_persists(self):
-        self.interact(self.s.latch_positions['A'])
-        self.assertFalse(self.s.return_open['A'])
-        self.take('A')
-        self.s.update(.55)
-        self.assertFalse(self.s.doors['A'].is_open)
-        self.interact(self.s.latch_positions['A'])
-        self.interact(self.s.terminal_position)
-        self.assertEqual(self.s.circuit, 'B')
-        self.s.update(.3)
-        self.assertFalse(self.s.doors['B'].is_open)
-        self.assertIn(self.s.doors['B'].solid, self.s.solids)
-        self.s.update(.25)
-        self.assertTrue(self.s.doors['B'].is_open)
+    def test_part_return_stays_open_and_installation_selects_remaining_branch(self):
+        self.take('A');self.s.update(.55)
         self.assertTrue(self.s.doors['A'].is_open)
-        self.assertNotIn(self.s.doors['B'].solid, self.s.solids)
+        self.assertFalse(self.s.is_temporarily_lit((1200,96,1240,180)))
+        self.interact(self.s.terminal_position)
+        self.assertEqual(self.s.circuit,'A')
+        self.at(*self.s.start);self.s.collect_pickups(self.p)
+        self.interact(self.s.fixture_position)
+        self.assertTrue(self.s.installed['A'])
+        self.assertEqual(self.s.circuit,'B')
+        self.s.update(.55)
+        self.assertTrue(self.s.doors['A'].is_open and self.s.doors['B'].is_open)
+        self.assertNotIn(self.s.doors['B'].solid,self.s.solids)
 
     def test_final_exit_is_back_wall_door_and_never_blocks_b_corridor(self):
         self.assertNotIn(self.s.doors['exit'].solid, self.s.solids)
@@ -116,7 +113,7 @@ class HospitalTests(unittest.TestCase):
         shield = next(b for b in self.s.supply_boxes if b.item == SHIELD)
         self.interact((shield.x, shield.feet_y))
         self.assertFalse(shield.opened)
-        self.s.parts['B'] = True
+        self.s.installed['B'] = True
         self.s.interact(self.p)
         self.assertTrue(shield.opened)
         self.at(self.s.battery_pack_position[0])
@@ -128,25 +125,21 @@ class HospitalTests(unittest.TestCase):
         self.s.collect_pickups(self.p)
         self.assertEqual(self.p.battery, 70)
 
-    def test_latest_restore_keeps_parts_latches_cache_and_spent_battery(self):
-        records = ProgressRecords(self.p, self.s)
-        self.s.parts['A'] = True
-        self.interact(self.s.latch_positions['A'])
-        self.interact(self.s.terminal_position)
-        self.interact((160, 288))
-        self.p.battery = 0
-        records.remember(self.p, self.s)
-        records.restore_after_death(self.p, self.s)
-        self.assertEqual(self.s.circuit, 'B')
-        self.assertTrue(self.s.parts['A'] and self.s.return_open['A'])
+    def test_latest_restore_keeps_branch_repair_cache_and_spent_battery(self):
+        records=ProgressRecords(self.p,self.s)
+        self.take('A');self.interact((160,288))
+        self.at(*self.s.start);self.s.collect_pickups(self.p)
+        self.interact(self.s.fixture_position);self.p.battery=0
+        records.remember(self.p,self.s);records.restore_after_death(self.p,self.s)
+        self.assertEqual(self.s.circuit,'B')
+        self.assertTrue(self.s.parts['A'] and self.s.installed['A'])
         self.assertTrue(self.s.fragment_cache.opened)
-        self.assertEqual((self.p.x, self.p.feet_y), self.s.start)
-        self.assertEqual((self.p.health, self.p.battery, self.p.fragments), (3, 0, 1))
-        records.restore_entry(self.p, self.s)
-        self.assertEqual(self.s.circuit, 'A')
-        self.assertEqual(self.s.part_count, 0)
-        self.assertFalse(self.s.fragment_cache.opened or self.s.return_open['A'])
-        self.assertEqual((self.p.battery, self.p.fragments), (100, 0))
+        self.assertEqual((self.p.x,self.p.feet_y),self.s.start)
+        self.assertEqual((self.p.health,self.p.battery,self.p.fragments),(3,0,1))
+        records.restore_entry(self.p,self.s)
+        self.assertEqual(self.s.circuit,'A')
+        self.assertFalse(any(self.s.installed.values()) or self.s.fragment_cache.opened)
+        self.assertEqual((self.p.battery,self.p.fragments),(100,0))
 
     def test_powered_corridor_pauses_respawn_then_darkness_resumes_delay(self):
         enemies = [Shade(e.x, e.feet_y, identity=e.identity, combat_bounds=e.bounds, can_shoot=e.ranged)

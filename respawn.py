@@ -55,13 +55,13 @@ class RespawnDirector:
             point.appear_remaining = 0
 
     def update(self, delta_time, player, enemies, powered=False,
-               previous_light=None, previous_light_remaining=0.0, temporary_light=None):
+               previous_light=None, previous_light_remaining=0.0, temporary_light=None,sealed=None):
         dt = max(0.0, delta_time)
         self.visual_time += dt
         self.actors = {enemy.identity: enemy for enemy in enemies}
         for point in self.points:
             point.appear_remaining = max(0.0, point.appear_remaining - dt)
-            if powered:
+            if powered or sealed is not None and sealed(point):
                 point.state = 'SEALED'
                 point.warning_elapsed = 0.0
                 point.appear_remaining = 0.0

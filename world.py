@@ -8,13 +8,17 @@ def restore_enemies(enemies, stage):
     for enemy in enemies:
         if stage.fixture_powered or stage.is_temporarily_lit(enemy.get_bb()):
             enemy.dissolve()
+            # 진입·부활 시 이미 밝은 곳에는 소멸 중인 적도 새로 표시하지 않는다.
+            enemy.state='DEAD'
         else:
             enemy.reset()
     director = getattr(stage, 'respawns', None)
     if director is not None:
         director.reset(powered=stage.fixture_powered)
         for point in director.points:
-            if not stage.fixture_powered and stage.is_temporarily_lit(point.get_bb()):
+            if getattr(stage,'is_respawn_sealed',lambda point:False)(point):
+                point.state='SEALED'
+            elif not stage.fixture_powered and stage.is_temporarily_lit(point.get_bb()):
                 point.state = 'WAITING'
 
 
@@ -130,4 +134,4 @@ def update_world(delta_time, player, enemies, stage, records=None):
     if director is not None:
         director.update(delta_time, player, enemies, powered=stage.fixture_powered,
                         previous_light=previous_light, previous_light_remaining=previous_light_remaining,
-                        temporary_light=stage.is_temporarily_lit)
+                        temporary_light=stage.is_temporarily_lit,sealed=getattr(stage,'is_respawn_sealed',None))

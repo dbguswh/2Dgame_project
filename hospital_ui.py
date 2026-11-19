@@ -1,46 +1,76 @@
-"""병원 배전 상태·다음 행동을 장소와 가까운 안내로 표시한다."""
+"""현재 목적지 하나, 구역별 복구 상태, 필수/선택 표식을 나눠 그린다."""
+from math import sin
 import pico2d
 from controls_view import fonts
+from effects import blended,glow,segment
+
+GOLD=(242,204,128)
+CYAN=(134,205,218)
+GREEN=(149,224,177)
+NAMES={'A':'의료 창고','B':'응급 정비실'}
 
 
 def circuit_status(stage,key):
-    if stage.fixture_powered:return '전체 복구 완료'
-    if stage.returned[key]:return '부품 확보 · 중앙 귀환 완료'
-    if stage.parts[key]:return '부품 확보 · 정전 구간 귀환 중'
-    return '공급 중 · 방 안은 어두움' if stage.powered_circuit==key else '공급 대기 · 중앙 E로 선택'
+    if stage.fixture_powered or stage.installed[key]:return '복구 완료 · 생성 종료'
+    if stage.parts[key]:return '중앙 설치 대기' if stage.returned[key] else '부품 운반 · 복도 정전'
+    return '탐색 중 · 진입 전원' if stage.powered_circuit==key else '미복구'
+
+
+def plate(font,x,y,text,color,width):
+    with blended():
+        pico2d.draw_rectangle(x,y-13,x+width,y+13,9,20,28,a=230,filled=True)
+        pico2d.draw_line(x,y-13,x,y+13,*color,a=230)
+    font.draw(x+10,y,text,color)
 
 
 def draw_labels(stage,font,camera_x):
     small,_=fonts()
     if stage.in_hub and stage.record_time<=0:
-        center=1472-camera_x
-        pico2d.draw_rectangle(center-238,302,center+238,416,13,24,32,filled=True)
-        pico2d.draw_line(center-238,416,center+238,416,110,136,137)
-        font.draw(center-220,394,'비상 배전 · 두 부품을 모아 중앙에 설치',(223,216,179))
-        for key,y in (('A',365),('B',339)):
-            color=(237,207,133) if stage.powered_circuit==key else (167,195,203)
-            route='← A 창고' if key=='A' else '→ B 정비실'
-            small.draw(center-218,y,route+'  '+circuit_status(stage,key),color)
-        small.draw(center-218,315,'회로 E 선택 → 방 교전 → 부품 E 분리 → 귀환',(162,180,192))
-    # 목적지 명패. 가까운 E 안내와 겹치지 않는 위치에만 표시한다.
-    for wx,y,text,w in ((816,282,'A 상층 창고',116),(stage.terminal_position[0],244,'회로 선택',102),
-                         (stage.fixture_position[0],278,'부품 설치',102),(2264,360,'B 상층 정비실',128)):
-        x=wx-camera_x
-        if 18+w/2<=x<=942-w/2:
-            pico2d.draw_rectangle(x-w/2,y-13,x+w/2,y+13,13,24,32,filled=True)
-            small.draw(x-w/2+10,y,text,(185,206,204))
+        x=1472-camera_x-204
+        with blended():
+            pico2d.draw_rectangle(x,319,x+408,399,9,21,29,a=232,filled=True)
+            pico2d.draw_line(x,399,x+408,399,108,147,148)
+        small.draw(x+14,381,'운하 병원  /  부품을 하나씩 중앙에 설치',GOLD)
+        for key,y in (('A',355),('B',331)):
+            color=GREEN if stage.installed[key] else GOLD if stage.circuit==key else (166,184,192)
+            small.draw(x+14,y,f'{key} {NAMES[key]}',color)
+            small.draw(x+165,y,circuit_status(stage,key),color)
+    x=stage.exit_position[0]-camera_x
+    if 100<x<860:
+        plate(small,x-91,294,'변전소 연결 통로',GREEN if stage.fixture_powered else (149,164,171),182)
+        if not stage.fixture_powered:small.draw(x-68,271,'두 구역 복구 후 개방',(143,158,169))
     for key,(wx,y) in stage.part_positions.items():
         x=wx-camera_x
         if not stage.parts[key] and 18<x<942:
             name='A 전력 퓨즈' if key=='A' else 'B 전원 모듈'
-            small.draw(max(24,min(810,x-52)),y+79,name,(234,216,160))
-    pending=stage.returning_key
-    if pending:
-        warnings=[p.warning_duration-p.warning_elapsed for p in stage.corridor_points(pending) if p.state=='WARNING']
-        if warnings:
-            from math import ceil
-            seconds=max(.1,ceil(min(warnings)*10-1e-9)/10)
-            small.draw(24,406,f'{pending} 복도 침입자 · 출현 {seconds:.1f}초 전',(224,151,177))
+            small.draw(max(24,min(810,x-52)),y+79,name,GOLD)
     if stage.record_time>0:
-        font.draw(24,390,'시설 기록: 그림자 핵이 중앙 전력망을 잠식하고 있다.',(231,215,159))
-        small.draw(24,362,'다음 임무: 변전소의 두 차단기로 봉쇄 설비 가동',(196,207,211))
+        small.draw(24,371,'시설 기록: 그림자 핵이 중앙 전력망을 잠식하고 있다.',GOLD)
+        small.draw(24,347,'오른쪽 연결 통로로 이동해 변전소로 출발하세요.',(196,207,211))
+
+
+def draw_guidance(stage,player,camera_x):
+    small,_=fonts()
+    wx,y,name=stage.navigation_target(player)
+    x=wx-camera_x
+    near=abs(wx-player.x)<=48 and abs(y-player.feet_y)<=8
+    direction='E' if near else '←' if wx<player.x-32 else '→' if wx>player.x+32 else '↓' if y<player.feet_y-16 else '↑'
+    plate(small,24,414,f'{direction}  {name}',GREEN if stage.fixture_powered else GOLD,334)
+    color=GREEN if stage.fixture_powered else GOLD
+    if 16<x<944:
+        top=min(380,y+49+sin(stage.visual_time*4)*3)
+        with blended():
+            glow(x,top-7,15,color,alpha=65,squash=.7)
+            for dy in (0,6):
+                segment((x-7,top+dy),(x,top-6+dy),color,2)
+                segment((x,top-6+dy),(x+7,top+dy),color,2)
+    target=stage.exit_position if stage.fixture_powered else stage.fixture_position if stage.carried_key else stage.part_positions[stage.circuit]
+    sx=target[0]-camera_x;sy=target[1]
+    if -50<sx<1010:
+        with blended():glow(sx,sy+31,34,color,alpha=63+sin(stage.visual_time*3)*15,squash=1.3)
+    for box in stage.supply_boxes:
+        bx=box.x-camera_x
+        if not box.opened and 16<bx<944:
+            with blended():
+                glow(bx,box.feet_y+22,19,CYAN,alpha=35)
+                pico2d.draw_line(bx-8,box.feet_y+44,bx+8,box.feet_y+44,*CYAN,a=185)

@@ -61,7 +61,7 @@ def draw_repair_device(stage,camera_x):
     x,y=stage.fixture_position[0]-camera_x,stage.fixture_position[1]
     draw_sprite('repair',x,y,94,66)
     for index,key in enumerate(('A','B')):
-        if not stage.parts[key]:continue
+        if not stage.installed[key]:continue
         sx=x-12+index*24
         color=(226,203,132) if key=='A' else (133,205,214)
         pico2d.draw_rectangle(sx-4,y+62,sx+4,y+75,*color,filled=True)

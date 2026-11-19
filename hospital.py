@@ -28,6 +28,7 @@ class HospitalStage(Stage):
         self.exit_position = (1664, GROUND_Y)
         self.circuit = 'A'
         self.parts = {'A': False, 'B': False}
+        self.installed = {'A': False, 'B': False}
         self.returned = {'A': False, 'B': False}
         self.room_cleared = {'A': False, 'B': False}
         self.room_guards = {'A': 'hospital-shade-0', 'B': 'hospital-shade-6'}
@@ -42,8 +43,8 @@ class HospitalStage(Stage):
         self.power_restore_elapsed = 0.0
         self.record_time = 0.0
         self.visual_time = 0.0
-        self.supply_boxes = (SupplyBox('hospital-a-return-medkit', 1216, 96, item=MEDKIT),
-                             SupplyBox('hospital-b-return-bomb', 2288, 192, item=LIGHT_BOMB),
+        self.supply_boxes = (SupplyBox('hospital-a-return-medkit', 816, 144, item=MEDKIT),
+                             SupplyBox('hospital-b-return-bomb', 2192, 144, item=LIGHT_BOMB),
                              SupplyBox('hospital-hub-shield', 1568, 96, item=SHIELD))
         self.fragment_cache = FragmentCache('hospital-upper-cache', 160, 288)
         self.battery_pack_position = (1328, 112)
@@ -83,32 +84,37 @@ class HospitalStage(Stage):
 
     @property
     def local_light_regions(self):
-        if self.powered_circuit is None:
-            return (self.light_regions[2],)
-        corridor = self.light_regions[1 if self.powered_circuit == 'A' else 3]
-        return self.light_regions[2], corridor
+        regions=[self.light_regions[2],*self.permanent_light_regions]
+        if self.powered_circuit is not None:
+            regions.append(self.light_regions[1 if self.powered_circuit=='A' else 3])
+        return tuple(regions)
+
+    @property
+    def permanent_light_regions(self):
+        return tuple(LightRegion(0,96,1344,540) if key=='A' else LightRegion(1664,96,2880,540)
+                     for key in ('A','B') if self.installed[key])
+
+    def is_respawn_sealed(self,point):
+        key='A' if point.x<1344 else 'B' if point.x>1664 else None
+        return self.fixture_powered or key is not None and self.installed[key]
 
     @property
     def powered_circuit(self):
-        return None if self.parts[self.circuit] else self.circuit
+        return None if self.parts[self.circuit] or self.installed[self.circuit] else self.circuit
 
     @property
     def returning_key(self):
         return next((k for k in ('A','B') if self.parts[k] and not self.returned[k]),None)
 
     def door_should_open(self, key):
-        return self.fixture_powered or key != 'exit' and (self.powered_circuit == key or self.return_open[key])
+        return self.fixture_powered or key != 'exit' and (self.installed[key] or self.powered_circuit == key or self.parts[key])
 
     def corridor_points(self, key):
         return (self.respawns.points[2 if key=='A' else 4],)
 
     def supply_lock_reason(self, box):
-        if box.item == MEDKIT and not self.parts['A']:
-            return 'A 전력 퓨즈 분리 후 치료제 개봉 가능'
-        if box.item == LIGHT_BOMB and not self.parts['B']:
-            return 'B 모듈 분리 후 광탄 개봉 가능'
-        if box.item == SHIELD and self.part_count == 0:
-            return '부품을 하나 회수하면 중앙 보호막 보급함을 사용할 수 있습니다'
+        if box.item == SHIELD and not any(self.installed.values()):
+            return '첫 구역을 복구하면 보호막 보급함 개방'
         return ''
 
     @property
@@ -128,8 +134,7 @@ class HospitalStage(Stage):
     def hud_status(self):
         if self.fixture_powered:
             return '병원 복구 완료'
-        label = f'{self.powered_circuit} 공급' if self.powered_circuit else '임시 전원 차단'
-        return f'{label} · {self.part_count}/2'
+        return f'구역 복구 {sum(self.installed.values())}/2'
 
     def update(self, delta_time):
         dt = max(0, delta_time)
@@ -151,7 +156,7 @@ class HospitalStage(Stage):
                 and 1352<=player.x<=1656):
             self.returned[pending] = True
             player.checkpoint_position = self.start
-            player.notice,player.notice_time = '중앙 복귀 완료 · 회로 전환 또는 부품 설치',2.2
+            player.notice,player.notice_time = '중앙 도착 · 금색 복구 장치 앞에서 E로 설치',2.2
         for box in self.supply_boxes:
             x, y = box.pickup_position
             if box.pickup_ready and overlaps(player.get_bb(), (x-8, y-9, x+8, y+10)) and player.add_item(box.item):
@@ -178,6 +183,9 @@ class HospitalStage(Stage):
 
     def detach_part(self,key,player):
         if self.parts[key]:return False
+        if self.carried_key is not None:
+            player.notice,player.notice_time='운반 중인 부품을 중앙에 먼저 설치하세요',2
+            return False
         if not self.room_cleared[key]:
             player.notice,player.notice_time='금색 표식 침입자를 처치해 부품 잠금을 해제하세요',2
             return False
@@ -186,14 +194,36 @@ class HospitalStage(Stage):
             return False
         self.parts[key]=True
         self.returned[key]=False
-        self.return_open[key]=False
+        self.return_open[key]=True
         self.blackout_remaining=1.2
         player.checkpoint_position=self.return_checkpoints[key]
         self.respawns.arm_warning([p.identity for p in self.corridor_points(key)],4)
         name='전력 퓨즈' if key=='A' else '전원 모듈'
-        player.notice,player.notice_time=f'{name} 회수 · {key} 복도 정전! 안쪽 스위치 E로 문을 여세요',3.5
+        player.notice,player.notice_time=f'{name} 회수 · 중앙으로 운반하세요 (귀환 문 비상 개방)',3.5
         self.update(0)
         return True
+
+    @property
+    def carried_key(self):
+        return next((key for key in ('A','B') if self.parts[key] and not self.installed[key]),None)
+
+    def install_part(self,player):
+        key=self.carried_key
+        if key is None or not self.returned[key]:
+            player.notice='상층 부품을 회수해 중앙 복구 장치로 가져오세요'
+            return
+        self.installed[key]=True
+        for point in self.respawns.points:
+            if self.is_respawn_sealed(point):
+                point.state='SEALED';point.warning_elapsed=0;point.appear_remaining=0
+        if all(self.installed.values()):
+            self.fixture_powered=True;self.power_restore_elapsed=0;self.record_time=6
+            self.apply_rewards(player)
+            player.notice='병원 복구 완료 · 오른쪽 변전소 연결 통로로 이동하세요'
+        else:
+            self.circuit='B' if key=='A' else 'A'
+            player.notice=f'{key} 구역 복구 · 침입자 생성 종료! 다음은 {self.circuit} 구역'
+        player.checkpoint_position=self.start
 
     def apply_rewards(self, player):
         if self.fixture_powered and not self.reward_claimed:
@@ -206,8 +236,10 @@ class HospitalStage(Stage):
         targets = [('exit', self.exit_position, None)]
         targets += [('part',(x,y-16),key) for key,(x,y) in self.part_positions.items() if not self.parts[key]]
         if not self.fixture_powered:
-            targets += [('terminal', self.terminal_position, None), ('repair', self.fixture_position, None)]
-        targets += [('latch', pos, key) for key, pos in self.latch_positions.items() if not self.return_open[key]]
+            if not any(self.installed.values()) and self.carried_key is None:
+                targets.append(('terminal',self.terminal_position,None))
+            if self.carried_key is not None:
+                targets.append(('repair',self.fixture_position,None))
         targets += [('supply', (b.x, b.feet_y), b) for b in self.supply_boxes if not b.opened]
         if not self.fragment_cache.opened:
             targets.append(('cache', (self.fragment_cache.x, self.fragment_cache.feet_y), self.fragment_cache))
@@ -222,30 +254,15 @@ class HospitalStage(Stage):
         if kind == 'part':
             return self.detach_part(obj,player)
         if kind == 'terminal':
-            if self.part_count == 2:
-                player.notice = '두 부품 확보 · 오른쪽 전원 장치에 함께 설치하세요'
+            if self.carried_key:
+                player.notice = '오른쪽 복구 장치에 운반 중인 부품을 먼저 설치하세요'
+            elif any(self.installed.values()):
+                player.notice = f'다음 목적지: {self.circuit} 구역 · 금색 안내를 따라가세요'
             else:
                 self.circuit = 'B' if self.circuit == 'A' else 'A'
-                player.notice = (f'{self.circuit} 회로 공급 · 부품 분리 시 이 복도도 꺼집니다'
-                                 if self.powered_circuit else f'{self.circuit} 부품 분리 상태 · 임시 전원 공급 불가')
+                player.notice = f'{self.circuit} 구역 진입 전원 · 상층 부품을 회수하세요'
         elif kind == 'repair':
-            if self.part_count < 2:
-                missing = '전력 퓨즈' if not self.parts['A'] else '전원 제어 모듈'
-                player.notice = f'{missing} 필요 · 두 부품을 모아 함께 설치하세요'
-            elif not all(self.returned.values()):
-                player.notice='부품을 가지고 중앙까지 귀환하세요'
-            else:
-                self.fixture_powered = True
-                self.power_restore_elapsed = 0
-                self.record_time = 6
-                self.apply_rewards(player)
-                player.notice = '중앙 기록: 그림자 핵이 전력망 잠식 · 변전소로 이동'
-        elif kind == 'latch':
-            if not self.parts[obj]:
-                player.notice = f'{obj} 부품을 회수한 뒤 수동 개방할 수 있습니다'
-            else:
-                self.return_open[obj] = True
-                player.notice = f'{obj} 문 수동 개방 · 어두워진 복도를 지나 중앙으로 복귀하세요'
+            self.install_part(player)
         elif kind == 'cache':
             if obj.open():
                 player.fragments += 1
@@ -271,12 +288,12 @@ class HospitalStage(Stage):
         if target is None:
             return None
         kind, position, obj = target
-        labels = {'terminal': f'E: {"B" if self.circuit == "A" else "A"} 회로 선택' if self.part_count < 2 else '오른쪽 전원 장치에 두 부품 설치',
-                  'repair': 'E: 두 부품 설치' if self.part_count == 2 else '전력 퓨즈·전원 모듈 필요',
-                  'latch': 'E: 문 수동 개방' if kind == 'latch' and self.parts[obj] else '부품 회수 후 수동 개방', 'cache': 'E: 선택 보급고 · 조각 +1',
-                  'exit': 'E: 정비 통로로 이동' if self.fixture_powered and self.doors['exit'].is_open else '병원 전력 복구 필요'}
+        labels = {'terminal': f'E: {"B" if self.circuit == "A" else "A"} 먼저 탐색' if not any(self.installed.values()) and not self.carried_key else '금색 안내를 따라 현재 목표로 이동',
+                  'repair': f'E: {self.carried_key} 부품 설치 · 해당 구역 복구' if self.carried_key else '상층 부품을 회수해 가져오세요',
+                  'cache': 'E: 선택 보급고 · 조각 +1',
+                  'exit': 'E: 변전소 연결 통로로 이동' if self.fixture_powered and self.doors['exit'].is_open else '두 구역 복구 후 열리는 연결 통로'}
         if kind == 'part':
-            label=(f'E: {"전력 퓨즈" if obj=="A" else "전원 모듈"} 분리 · 복도 정전'
+            label=(f'E: {"전력 퓨즈" if obj=="A" else "전원 모듈"} 회수 · 중앙으로 운반'
                    if self.room_cleared[obj] else '금색 표식 침입자 처치 필요')
         elif kind == 'supply':
             label = self.supply_lock_reason(obj) or f'E: {ITEM_NAMES[obj.item]} 보급함'
@@ -289,32 +306,42 @@ class HospitalStage(Stage):
         if self.completed:
             return '운하 병원 · 복구 완료'
         if self.fixture_powered:
-            return '운하 병원 · 중앙 정비 통로로 이동하세요'
-        pending = self.returning_key
+            return '완료 · 중앙 오른쪽의 변전소 연결 통로로 이동하세요'
+        pending = self.carried_key
         if pending:
-            direction='오른쪽' if pending=='A' else '왼쪽'
-            return (f'{pending} 정전 · {direction} 방 입구 스위치 E로 문을 여세요' if not self.return_open[pending]
-                    else f'{pending} 귀환 · {direction} 어두운 복도를 지나 중앙으로 돌아가세요')
-        if self.part_count == 2:
-            return '운하 병원 · 중앙에서 두 부품을 함께 설치하세요'
-        if self.parts[self.circuit]:
-            other = 'B' if self.circuit == 'A' else 'A'
-            return f'운하 병원 · 중앙 단말기에서 {other} 회로로 전환하세요'
+            return (f'{pending} 부품 운반 · 중앙 복구 장치에 E로 설치하세요' if self.returned[pending]
+                    else f'{pending} 부품 회수 완료 · 아래층 길로 중앙 복구 장치에 돌아가세요')
         key=self.circuit
-        destination='왼쪽 A 상층 창고' if key=='A' else '오른쪽 B 상층 정비실'
+        destination='A 의료 창고' if key=='A' else 'B 응급 정비실'
         if not self.room_cleared[key]:return f'{destination} · 금색 표식 침입자를 처치하세요'
-        return f'{destination} · 부품 앞 E로 분리하세요 (회수 시 복도 정전)'
+        return f'{destination} · 상층의 부품 앞에서 E로 회수하세요'
+
+    def navigation_target(self,player):
+        if self.fixture_powered:return (*self.exit_position,'변전소 연결 통로')
+        if self.carried_key:
+            if player.feet_y>144:
+                if self.carried_key=='A':return (640,240,'아래층으로 내려가 중앙 복귀') if player.feet_y>=280 else (912,96,'중앙 방향으로 내려가기')
+                return (2400,240,'계단을 내려가 중앙 복귀') if player.feet_y>=280 else (2112,96,'중앙 방향으로 내려가기')
+            return (*self.fixture_position,'중앙 복구 장치')
+        key=self.circuit
+        if player.feet_y<280:
+            route=((816,144),(704,192),(656,240),(576,288)) if key=='A' else ((2192,144),(2288,192),(2384,240),(2480,288))
+            x,y=next(((x,y) for x,y in route if y>player.feet_y+8),route[-1])
+            return x,y,'A 의료 창고 · 계단 위' if key=='A' else 'B 응급 정비실 · 계단 위'
+        x,y=self.part_positions[key]
+        return x,y-16,'A 전력 퓨즈' if key=='A' else 'B 전원 모듈'
 
     def capture_state(self):
         return (self.circuit, tuple(self.parts.values()), tuple(self.return_open.values()),
                 tuple(d.progress for d in self.doors.values()), self.power_restore_elapsed, self.record_time,
-                tuple(self.returned.values()),self.blackout_remaining,tuple(self.room_cleared.values()))
+                tuple(self.returned.values()),self.blackout_remaining,tuple(self.room_cleared.values()),tuple(self.installed.values()))
 
     def restore_state(self, state):
         if not state:
             return
         (self.circuit, parts, latches, doors, self.power_restore_elapsed, self.record_time,
-         returned,self.blackout_remaining,cleared) = state
+         returned,self.blackout_remaining,cleared,*installed) = state
+        self.installed=dict(zip(('A','B'),installed[0] if installed else (False,False)))
         self.room_cleared=dict(zip(('A','B'),cleared))
         self.parts = dict(zip(('A', 'B'), parts))
         self.return_open = dict(zip(('A', 'B'), latches))
@@ -339,6 +366,10 @@ class HospitalStage(Stage):
     def draw_labels(self, font, camera_x):
         from hospital_ui import draw_labels
         draw_labels(self,font,camera_x)
+
+    def draw_objective_signals(self,player,camera_x):
+        from hospital_ui import draw_guidance
+        draw_guidance(self,player,camera_x)
 
     def draw_foreground(self,player,camera_x):
         # 상자 앞면만 발보다 앞에 그려 상자를 뚫고 서 있는 듯한 겹침을 줄인다.
