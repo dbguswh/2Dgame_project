@@ -18,10 +18,10 @@ class HospitalFlowTests(unittest.TestCase):
         self.p.x,self.p.feet_y=position;self.p.motion.on_ground=True
         self.p.motion.velocity_y=0
 
-    def test_compact_layout_reduces_empty_lit_walk_but_preserves_eight_enemies(self):
+    def test_compact_layout_shortens_corridors_and_splits_ten_enemies_across_floors(self):
         self.assertEqual(self.s.width,2880)
-        self.assertEqual([r.right-r.left for r in (self.s.light_regions[1],self.s.light_regions[3])],[384,384])
-        self.assertEqual(len(self.g.enemies),8)
+        self.assertEqual([r.right-r.left for r in (self.s.light_regions[1],self.s.light_regions[3])],[192,256])
+        self.assertEqual(len(self.g.enemies),10)
         self.assertEqual(sum(e.kind=='wraith' for e in self.s.enemy_placements),2)
         for e in self.s.enemy_placements:
             self.assertTrue(e.bounds[1]<=1344 or e.bounds[0]>=1664)

@@ -1,4 +1,4 @@
-"""중앙 배전, A 상부 탐색, B 차폐물 교전으로 구성한 운하 병원."""
+"""중앙 배전에서 갈라지는 상하층 창고·정비실과 정전 귀환 동선."""
 
 from combat import overlaps
 from physics import Solid
@@ -32,39 +32,47 @@ class HospitalStage(Stage):
         self.room_cleared = {'A': False, 'B': False}
         self.room_guards = {'A': 'hospital-shade-0', 'B': 'hospital-shade-6'}
         self.return_open = {'A': False, 'B': False}
-        self.return_checkpoints = {'A': (912,96), 'B': (2128,96)}
+        self.return_checkpoints = {'A': (384,288), 'B': (2816,288)}
         self.blackout_remaining = 0.0
-        self.part_positions = {'A': (192, 304), 'B': (2752, 112)}
-        self.latch_positions = {'A': (880,96), 'B': (2112,96)}
-        self.doors = {'A': PowerDoor('hospital-a', 948, progress=1),
-                      'B': PowerDoor('hospital-b', 2036),
+        self.part_positions = {'A': (384, 304), 'B': (2816, 304)}
+        self.latch_positions = {'A': (1088,96), 'B': (1952,96)}
+        self.doors = {'A': PowerDoor('hospital-a', 1136, progress=1),
+                      'B': PowerDoor('hospital-b', 1888),
                       'exit': PowerDoor('hospital-exit', 1664, height=176, blocks_corridor=False)}
         self.power_restore_elapsed = 0.0
         self.record_time = 0.0
         self.visual_time = 0.0
-        self.supply_boxes = (SupplyBox('hospital-a-return-medkit', 1072, 96, item=MEDKIT),
-                             SupplyBox('hospital-b-return-bomb', 2672, 96, item=LIGHT_BOMB),
+        self.supply_boxes = (SupplyBox('hospital-a-return-medkit', 1216, 96, item=MEDKIT),
+                             SupplyBox('hospital-b-return-bomb', 2288, 192, item=LIGHT_BOMB),
                              SupplyBox('hospital-hub-shield', 1568, 96, item=SHIELD))
-        self.fragment_cache = FragmentCache('hospital-upper-cache', 704, 336)
+        self.fragment_cache = FragmentCache('hospital-upper-cache', 160, 288)
         self.battery_pack_position = (1328, 112)
-        self.ascent_ledges = (Solid(768, 128, 896, 144, True), Solid(640, 176, 736, 192, True),
-                              Solid(512, 224, 608, 240, True))
-        self.archive_gallery = Solid(128, 268, 480, 288, True)
-        self.cache_gallery = Solid(512, 316, 752, 336, True)
-        self.cover_solids = (Solid(1824,96,1888,144), Solid(2240,96,2304,144), Solid(2544,96,2608,144))
+        self.ascent_ledges = (Solid(752,96,880,144), Solid(656,176,752,192,True),
+                              Solid(608,224,688,240,True))
+        self.archive_gallery = Solid(64,268,608,288,True)
+        self.maintenance_ledges = (Solid(2144,96,2240,144), Solid(2240,176,2336,192,True),
+                                   Solid(2336,224,2432,240,True))
+        self.maintenance_gallery = Solid(2432,268,2848,288,True)
+        self.cover_solids = (self.ascent_ledges[0],self.maintenance_ledges[0])
         self.base_solids = [Solid(0, 0, self.width, 96), *self.ascent_ledges,
-                            self.archive_gallery, self.cache_gallery,
-                            Solid(1120, 96, 1184, 144), *self.cover_solids]
-        self.light_regions = [LightRegion(0, 96, 960, 540), LightRegion(960, 96, 1344, 540),
-                              LightRegion(1344, 96, 1664, 540), LightRegion(1664, 96, 2048, 540),
-                              LightRegion(2048, 96, 2880, 540)]
+                            self.archive_gallery,*self.maintenance_ledges,self.maintenance_gallery]
+        self.light_regions = [LightRegion(0,96,1152,540), LightRegion(1152,96,1344,540),
+                              LightRegion(1344,96,1664,540), LightRegion(1664,96,1920,540),
+                              LightRegion(1920,96,2880,540)]
         self.enemy_placements = tuple(EnemyPlacement(f'hospital-shade-{i}', x, y, bounds, ranged,
                                                      'wraith' if i in (3,7) else 'shade')
             for i, (x, y, bounds, ranged) in enumerate((
-                (336, 288, (128, 480), False), (624, 336, (512, 752), True),
-                (1040, 96, (992, 1312), False), (1216, 96, (992, 1312), True),
-                (1744, 96, (1696, 2016), False), (1952, 96, (1696, 2016), True),
-                (2384, 96, (2304, 2816), False), (2688, 96, (2304, 2816), True))))
+                (528,288,(448,608),False), (224,288,(96,352),True),
+                (1248,96,(1184,1312),False), (1008,96,(880,1120),False),
+                (1776,96,(1696,1872),False), (2048,96,(1952,2120),True),
+                (2544,288,(2464,2640),False), (2288,96,(2080,2320),False),
+                (960,96,(880,1120),False), (2768,288,(2656,2816),True))))
+        # 순찰은 교전 구역 안에서 하고, 빛을 피할 때만 연결된 계단·복도까지 이동한다.
+        self.light_retreat_bounds = {
+            'hospital-shade-0':(64,608),'hospital-shade-1':(64,608),
+            'hospital-shade-2':(880,1312),'hospital-shade-8':(752,1312),
+            'hospital-shade-4':(1696,2120),'hospital-shade-5':(1920,2400),
+            'hospital-shade-6':(2144,2848),'hospital-shade-9':(2144,2848)}
         self.respawns = RespawnDirector(self.enemy_placements)
         self.in_hub = True
         self.scene = None
@@ -92,7 +100,7 @@ class HospitalStage(Stage):
         return self.fixture_powered or key != 'exit' and (self.powered_circuit == key or self.return_open[key])
 
     def corridor_points(self, key):
-        return self.respawns.points[2:4] if key == 'A' else self.respawns.points[4:6]
+        return (self.respawns.points[2 if key=='A' else 4],)
 
     def supply_lock_reason(self, box):
         if box.item == MEDKIT and not self.parts['A']:
@@ -293,7 +301,7 @@ class HospitalStage(Stage):
             other = 'B' if self.circuit == 'A' else 'A'
             return f'운하 병원 · 중앙 단말기에서 {other} 회로로 전환하세요'
         key=self.circuit
-        destination='왼쪽 A 창고' if key=='A' else '오른쪽 B 정비실'
+        destination='왼쪽 A 상층 창고' if key=='A' else '오른쪽 B 상층 정비실'
         if not self.room_cleared[key]:return f'{destination} · 금색 표식 침입자를 처치하세요'
         return f'{destination} · 부품 앞 E로 분리하세요 (회수 시 복도 정전)'
 

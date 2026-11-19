@@ -34,7 +34,7 @@ class HospitalTests(unittest.TestCase):
         x,y=self.s.part_positions[key];self.interact((x,y-16))
 
     def test_initial_circuit_lights_corridor_but_not_part_rooms(self):
-        self.assertEqual(len(self.s.enemy_placements), 8)
+        self.assertEqual(len(self.s.enemy_placements), 10)
         self.assertTrue(self.s.doors['A'].is_open)
         self.assertFalse(self.s.doors['B'].is_open)
         for x, lit in ((192, False), (1200, True), (1472, True), (1900, False), (2752, False)):
@@ -104,9 +104,9 @@ class HospitalTests(unittest.TestCase):
         self.at(192)
         self.s.collect_pickups(self.p)
         self.assertFalse(self.s.parts['A'])
-        self.at(704)
+        self.at(160)
         self.assertFalse(self.s.interact(self.p))
-        self.at(704, 336)
+        self.at(160, 288)
         self.s.interact(self.p)
         self.s.interact(self.p)
         self.assertEqual(self.p.fragments, 1)
@@ -133,7 +133,7 @@ class HospitalTests(unittest.TestCase):
         self.s.parts['A'] = True
         self.interact(self.s.latch_positions['A'])
         self.interact(self.s.terminal_position)
-        self.interact((704, 336))
+        self.interact((160, 288))
         self.p.battery = 0
         records.remember(self.p, self.s)
         records.restore_after_death(self.p, self.s)
@@ -188,42 +188,34 @@ class HospitalTests(unittest.TestCase):
                 break
         self.assertAlmostEqual(motion.feet_y, y, places=3)
 
-    def test_basic_jump_reaches_archive_fuse_optional_gallery_and_ground_return(self):
-        m = Motion(912, 96)
-        for x, y, takeoff in ((848, 144, 912), (712, 192, 780), (584, 240, 652), (456, 288, 524)):
-            self.walk(m, takeoff)
-            self.hop(m, x, y)
-        self.walk(m, 192)
-        self.at(m.x, m.feet_y)
-        self.take('A')
-        self.assertTrue(self.s.parts['A'])
-        self.walk(m, 460)
-        self.hop(m, 528, 336)
-        self.walk(m, 704)
-        self.interact((m.x, m.feet_y))
-        self.assertEqual(self.p.fragments, 1)
-        self.walk(m, 912)
-        for _ in range(120):
-            m.step(1/120, 0, self.s.solids, self.s.width)
-        self.assertEqual(m.feet_y, 96)
+    def test_basic_jump_reaches_archive_cache_and_returns_from_below_gallery(self):
+        m = Motion(912,96)
+        for x,y,takeoff in ((816,144,912),(704,192,772),(656,240,704),(576,288,624)):
+            self.walk(m,takeoff);self.hop(m,x,y)
+        self.walk(m,384)
+        self.at(m.x,m.feet_y);self.take('A')
+        self.walk(m,160);self.interact((m.x,m.feet_y))
+        self.assertEqual(self.p.fragments,1)
+        # 상층 끝에서 추락한 뒤에도 첫 운반대 오른쪽으로 돌아 재상승할 수 있다.
+        m=Motion(480,96)
+        self.walk(m,720);self.hop(m,784,144)
+        self.walk(m,912)
+        for _ in range(120):m.step(1/120,0,self.s.solids,self.s.width)
+        self.assertEqual(m.feet_y,96)
 
-    def test_b_room_covers_are_jumpable_and_closed_door_cannot_be_bypassed(self):
-        m = Motion(1970, 96)
-        m.jump()
-        for _ in range(100):
-            m.step(1/120, 1, self.s.solids, self.s.width, speed=RUN_SPEED*1.3)
-        self.assertLessEqual(m.x, self.s.doors['B'].solid.left-12)
-        self.interact(self.s.terminal_position)
-        self.s.update(.55)
-        m = Motion(2128, 96)
-        self.walk(m, 2208)
-        self.hop(m, 2272, 144)
-        self.walk(m, 2512)
-        self.hop(m, 2576, 144)
-        self.walk(m, 2752)
-        self.at(m.x, m.feet_y)
-        self.take('B')
+    def test_b_stairs_reach_upper_module_and_ground_drop_has_recovery_route(self):
+        m=Motion(1800,96);m.jump()
+        for _ in range(100):m.step(1/120,1,self.s.solids,self.s.width,speed=RUN_SPEED*1.3)
+        self.assertLessEqual(m.x,self.s.doors['B'].solid.left-12)
+        self.interact(self.s.terminal_position);self.s.update(.55)
+        m=Motion(2112,96)
+        for x,y,takeoff in ((2176,144,2112),(2288,192,2224),(2384,240,2320),(2480,288,2416)):
+            self.walk(m,takeoff);self.hop(m,x,y)
+        self.walk(m,2816);self.at(m.x,m.feet_y);self.take('B')
         self.assertTrue(self.s.parts['B'])
+        # 상층 아래는 벽이 아닌 통과 발판이므로 아래층으로 나와 계단에 복귀한다.
+        m=Motion(2800,96);self.walk(m,2272);self.hop(m,2208,144)
+        self.assertEqual(m.feet_y,144)
 
 
 if __name__ == '__main__':
