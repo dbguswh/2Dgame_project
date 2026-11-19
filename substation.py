@@ -21,38 +21,53 @@ class SubstationStage(Stage):
         self.width = 3840
         self.start = (160,96)
         self.breakers = [False,False]
-        self.breaker_positions = ((1568,96),(2816,352))
+        self.breaker_positions = ((1568,96),(2816,288))
         self.charger_position = (240,96)
-        self.call_positions = ((1664,96),(1936,352))
-        self.checkpoints = ((1648,96),(1936,352))
-        self.lift = Elevator()
+        self.call_positions = ((1664,96),(1936,288))
+        self.checkpoints = ((1648,96),(1936,288))
+        self.lift = Elevator(upper_y=288)
         self.core_gate = PowerDoor('substation-core',2912)
+        self.guard_groups={'lower':('substation-shade-0','substation-shade-2'),
+                           'upper':('substation-shade-7',),'core':('substation-shade-8',)}
+        self.defeated_guards=set()
+        self.core_position=(3616,96)
+        self.seal_position=(3736,96)
+        self.core_hits=0
+        self.core_flash=0.0
+        self.sealed=False
+        self.seal_elapsed=0.0
+        self.player_feet=96
         self.visual_time = 0
         self.power_restore_elapsed = 0
-        self.upper_gallery = Solid(1856,332,2880,352,True)
+        self.upper_gallery = Solid(1856,268,2880,288,True)
+        self.descending_steps=(Solid(2880,224,2976,240,True),Solid(2976,176,3072,192,True),
+                               Solid(3072,128,3168,144,True))
+        self.cover_solids=(Solid(896,96,992,144),Solid(2464,288,2560,336),Solid(3248,96,3328,144))
         self.base_solids = [Solid(0,0,self.width,96),self.upper_gallery,
-                            Solid(896,96,960,128),Solid(3200,96,3264,128),
-                            Solid(2480,352,2544,400)]
-        self.light_regions = [LightRegion(0,96,1536,332),LightRegion(1536,96,2032,540),
-                              LightRegion(2032,96,2880,332),LightRegion(2032,352,2880,540),
+                            *self.cover_solids,*self.descending_steps,Solid(1184,128,1248,144,True)]
+        self.light_regions = [LightRegion(0,96,1536,268),LightRegion(1536,96,1968,540),
+                              LightRegion(1968,96,2880,268),LightRegion(1968,288,2880,540),
                               LightRegion(2880,96,3840,540)]
-        self.supply_boxes = (SupplyBox('substation-medkit',992,96,item=MEDKIT),
-                             SupplyBox('substation-bomb',1376,96,item=LIGHT_BOMB),
-                             SupplyBox('substation-shield',2032,352,item=SHIELD))
+        self.supply_boxes = (SupplyBox('substation-medkit',944,144,item=MEDKIT),
+                             SupplyBox('substation-bomb',1216,144,item=LIGHT_BOMB),
+                             SupplyBox('substation-shield',2512,336,item=SHIELD))
+        self.battery_pack_position=(2736,304)
         self.enemy_placements = tuple(EnemyPlacement(f'substation-shade-{i}',x,y,bounds,ranged,
             'brute' if i in (0,2,5,7,8) else 'wraith' if i==9 else 'shade')
             for i,(x,y,bounds,ranged) in enumerate((
                 (560,96,(448,864),False),(784,96,(448,864),True),
                 (1120,96,(1008,1488),False),(1280,96,(1008,1488),True),(1432,96,(1008,1488),False),
-                (2112,352,(2064,2464),False),(2368,352,(2064,2464),True),(2640,352,(2560,2736),False),
-                (3328,96,(3280,3776),False),(3616,96,(3280,3776),True))))
+                (2112,288,(2064,2432),False),(2368,288,(2064,2432),True),(2640,288,(2592,2768),False),
+                (3408,96,(3344,3536),False),(3568,96,(3376,3728),True))))
+        self.light_retreat_bounds={e.identity:((1968,2880) if e.feet_y==288 else (3168,3808)
+                                  if e.x>3200 else (384,1536)) for e in self.enemy_placements}
         self.respawns = RespawnDirector(self.enemy_placements)
         self.scene = None
         self.update(0)
 
     @property
     def controls_locked(self):
-        return self.lift.moving and self.lift.rider is not None
+        return self.sealed or self.lift.moving and self.lift.rider is not None
 
     @property
     def both_breakers(self):
@@ -60,8 +75,50 @@ class SubstationStage(Stage):
 
     @property
     def local_light_regions(self):
-        return (LightRegion(0,96,384,540),LightRegion(1536,96,2032,540),
-                LightRegion(2752,352,2880,540))
+        return (LightRegion(0,96,384,540),LightRegion(1536,96,1968,540),
+                *self.permanent_light_regions)
+
+    @property
+    def permanent_light_regions(self):
+        return tuple(region for active,region in zip(self.breakers,
+                     (LightRegion(0,96,1536,540),LightRegion(1968,288,2880,540))) if active)
+
+    def is_respawn_sealed(self,point):
+        return self.sealed or self.breakers[0] and point.x<1536 or self.breakers[1] and point.feet_y>=288 and 1968<=point.x<=2880
+
+    def guard_complete(self,group):
+        return all(identity in self.defeated_guards for identity in self.guard_groups[group])
+
+    def update_combat_seals(self,enemies):
+        marked={identity for group in self.guard_groups.values() for identity in group}
+        self.defeated_guards.update(e.identity for e in enemies if e.identity in marked and not e.alive and e.death_by_hit)
+
+    def draw_combat_targets(self,enemies,camera_x):
+        from combat_seals import draw_target_mark
+        group='lower' if not self.breakers[0] else 'upper' if not self.breakers[1] else 'core'
+        for enemy in enemies:
+            if enemy.alive and enemy.identity in self.guard_groups[group] and enemy.identity not in self.defeated_guards:
+                draw_target_mark(enemy,camera_x)
+
+    @property
+    def core_state(self):
+        if self.sealed:return 'SEALED'
+        if not self.both_breakers or not self.guard_complete('core'):return 'PROTECTED'
+        return 'WEAKENED' if self.core_hits>=2 else 'EXPOSED'
+
+    def flash_targets(self,player):
+        x,y=self.core_position;body=(x-28,y+42,x+28,y+104)
+        pulse=player.flash_effect
+        if (self.core_state=='EXPOSED' and abs(player.feet_y-y)<=8 and pulse is not None
+                and overlaps(pulse.box,body)):
+            return [('substation-core',body)]
+        return []
+
+    def receive_stage_flash(self,identity,player):
+        if identity!='substation-core' or self.core_state!='EXPOSED':return
+        self.core_hits=min(2,self.core_hits+1);self.core_flash=.28
+        player.notice='핵 약화 완료 · 오른쪽 봉쇄 단말기 E' if self.core_hits==2 else '핵 보호력 약화 · 섬광 1회 더 필요'
+        player.notice_time=2
 
     @property
     def fixed_light_regions(self):
@@ -71,6 +128,7 @@ class SubstationStage(Stage):
         return any(overlaps(box,(r.left,r.bottom,r.right,r.top)) for r in self.fixed_light_regions)
 
     def before_update(self, player):
+        self.player_feet=player.feet_y
         # 호출 중인 차에 뒤늦게 착지한 경우도 실제 바닥과 함께 운반한다.
         if self.lift.moving and self.lift.rider is None and self.lift.on_platform(player):
             self.lift.attach(player)
@@ -78,10 +136,14 @@ class SubstationStage(Stage):
     def update(self, delta_time):
         dt = max(0,delta_time)
         self.visual_time += dt
+        self.core_flash=max(0,self.core_flash-dt)
         self.lift.update(dt)
         self.core_gate.update(dt,self.both_breakers)
         if self.fixture_powered:
             self.power_restore_elapsed = min(1.2,self.power_restore_elapsed+dt)
+        if self.sealed:
+            self.seal_elapsed=min(2,self.seal_elapsed+dt)
+            self.completed=self.seal_elapsed>=2
         self.solids = [*self.base_solids,self.lift.solid]
         if not self.core_gate.is_open:
             self.solids.append(self.core_gate.solid)
@@ -93,6 +155,11 @@ class SubstationStage(Stage):
             x,y = box.pickup_position
             if box.pickup_ready and overlaps(player.get_bb(),(x-8,y-9,x+8,y+10)) and player.add_item(box.item):
                 box.claimed = True
+        x,y=self.battery_pack_position
+        if not self.battery_pack_collected and player.battery<player.max_battery and overlaps(player.get_bb(),(x-10,y-12,x+10,y+12)):
+            player.battery=min(player.max_battery,player.battery+50)
+            self.battery_pack_collected=True
+            player.notice,player.notice_time='핵실 대비 배터리 +50',1.6
 
     def _target(self, player):
         if (self.controls_locked or not player.motion.on_ground
@@ -101,6 +168,7 @@ class SubstationStage(Stage):
         if self.lift.on_platform(player):
             return 'ride',(self.lift.x,self.lift.y),None
         targets = [('charger',self.charger_position,None)]
+        targets.append(('seal',self.seal_position,None))
         targets += [('breaker',pos,i) for i,pos in enumerate(self.breaker_positions) if not self.breakers[i]]
         targets += [('call',pos,i) for i,pos in enumerate(self.call_positions)]
         targets += [('supply',(b.x,b.feet_y),b) for b in self.supply_boxes if not b.opened]
@@ -118,10 +186,17 @@ class SubstationStage(Stage):
         elif kind == 'breaker':
             if obj == 1 and not self.breakers[0]:
                 player.notice = '하부 1번 차단기를 먼저 작동하세요'
+            elif not self.guard_complete('lower' if obj==0 else 'upper'):
+                player.notice = '금색 표식 침입자를 처치해 차단기 잠금을 해제하세요'
             else:
                 self.breakers[obj] = True
                 player.checkpoint_position = self.checkpoints[obj]
-                player.notice = '1번 차단기 작동 · 승강기 전원 공급' if obj == 0 else '2번 차단기 작동 · 봉쇄 설비 전원 공급'
+                player.notice = '하부 배전 복구 · 승강기 가동' if obj == 0 else '상부 배전 복구 · 동쪽 하강 계단으로 이동'
+        elif kind=='seal':
+            if self.core_state!='WEAKENED':player.notice='두 차단기·핵실 표식 적 처치·핵 섬광 약화가 필요합니다'
+            else:
+                self.sealed=self.fixture_powered=True;self.seal_elapsed=self.power_restore_elapsed=0
+                player.clear_input();player.notice='그림자 핵 봉쇄 · 도시 전력망 복구'
         elif kind in ('ride','call'):
             if not self.breakers[0]:
                 player.notice = '하부 1번 차단기로 승강기 전원을 공급하세요'
@@ -150,7 +225,8 @@ class SubstationStage(Stage):
         if kind == 'supply':
             text = f'E: {ITEM_NAMES[obj.item]} 보급함'
         elif kind == 'breaker':
-            text = f'E: {obj+1}번 차단기 작동'
+            text = f'E: {obj+1}번 차단기 작동' if self.guard_complete('lower' if obj==0 else 'upper') else '금색 표식 침입자 처치 필요'
+        elif kind=='seal':text='E: 그림자 핵 봉쇄' if self.core_state=='WEAKENED' else '핵을 약화하면 봉쇄 단말기 활성화'
         elif kind in ('ride','call'):
             text = ('1번 차단기 전원 필요' if not self.breakers[0] else '승강기 이동 중' if self.lift.moving
                     else 'E: 반대 층으로 이동' if kind == 'ride' else 'E: 승강기 호출')
@@ -160,26 +236,52 @@ class SubstationStage(Stage):
 
     @property
     def objective(self):
+        if self.sealed:return '그림자 핵 봉쇄 완료 · 도시 전력망을 복구하고 있습니다'
         if not self.breakers[0]:
-            return '중앙 변전소 · 하부 1번 차단기를 작동하세요'
+            count=sum(i in self.defeated_guards for i in self.guard_groups['lower'])
+            return f'하부 배전실 · 표식 침입자 처치 {count}/2' if not self.guard_complete('lower') else '하부 배전실 · 1번 차단기를 작동하세요'
         if not self.breakers[1]:
-            return '중앙 변전소 · 승강기로 올라가 2번 차단기를 작동하세요'
-        return '중앙 변전소 · 차단기 2개 복구 완료'
+            if self.player_feet<280:return '승강기 구역 · 호출 또는 플랫폼 위 E로 상부에 이동하세요'
+            return '상부 고압실 · 금색 표식 침입자를 처치하세요' if not self.guard_complete('upper') else '상부 고압실 · 2번 차단기를 작동하세요'
+        if not self.guard_complete('core'):
+            return '핵 봉쇄실 · 동쪽 하강 계단으로 이동하세요' if self.player_feet>200 else '핵 봉쇄실 · 금색 표식 침입자를 처치하세요'
+        return f'그림자 핵 · 정면에서 섬광으로 약화하세요 ({self.core_hits}/2)' if self.core_hits<2 else '핵 약화 완료 · 오른쪽 봉쇄 단말기에서 E'
+
+    def navigation_target(self,player):
+        if self.sealed:return (*self.seal_position,'도시 전력 복구')
+        if not self.breakers[0]:group='lower';goal=(*self.breaker_positions[0],'1번 차단기')
+        elif not self.breakers[1]:
+            if player.feet_y<280:
+                if not self.lift.moving and abs(self.lift.y-96)>8:return (*self.call_positions[0],'승강기 호출 · E')
+                return (self.lift.x,96,'승강기 · 플랫폼 위 E')
+            group='upper';goal=(*self.breaker_positions[1],'2번 차단기')
+        else:
+            if player.feet_y>200:return (3008,192,'동쪽 하강 계단')
+            group='core';goal=(*self.core_position,'그림자 핵 · 섬광 공격') if self.core_hits<2 else (*self.seal_position,'봉쇄 단말기 · E')
+        for identity in self.guard_groups[group]:
+            if identity not in self.defeated_guards:
+                e=next(e for e in self.enemy_placements if e.identity==identity)
+                return (e.x,e.feet_y,'금색 표식 침입자')
+        return goal
 
     @property
     def hud_status(self):
         return f'차단기 {sum(self.breakers)}/2'
 
     def capture_state(self):
-        return tuple(self.breakers),self.lift.snapshot(),self.core_gate.progress,self.power_restore_elapsed
+        return (tuple(self.breakers),self.lift.snapshot(),self.core_gate.progress,self.power_restore_elapsed,
+                tuple(sorted(self.defeated_guards)),self.core_hits,self.sealed,self.seal_elapsed)
 
     def restore_state(self, state):
         if state:
-            breakers,lift,self.core_gate.progress,self.power_restore_elapsed = state
+            breakers,lift,self.core_gate.progress,self.power_restore_elapsed,*extra = state
             self.breakers = list(breakers)
             self.lift.restore(lift)
+            self.defeated_guards=set(extra[0]) if extra else set()
+            self.core_hits,self.sealed,self.seal_elapsed=extra[1:] if extra else (0,False,0)
 
     def restore_after_death(self):
+        self.core_flash=0
         self.lift.reset_lower()
         self.core_gate.progress = 1 if self.both_breakers else 0
         self.update(0)
@@ -191,7 +293,9 @@ class SubstationStage(Stage):
         self.scene.draw(self,camera_x,screen_width,screen_height)
 
     def draw_labels(self, font, camera_x):
-        for x,y,text in ((190,214,'독립 충전 전원'),(1500,235,'1번 차단기'),
-                         (2080,308,'상부 전기실'),(2720,308,'2번 차단기')):
-            if -160 < x-camera_x < 960:
-                font.draw(x-camera_x,y,text,(181,196,198))
+        from substation_ui import draw_labels
+        draw_labels(self,font,camera_x)
+
+    def draw_objective_signals(self,player,camera_x):
+        from substation_ui import draw_guidance
+        draw_guidance(self,player,camera_x)

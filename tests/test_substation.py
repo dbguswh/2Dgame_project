@@ -39,6 +39,7 @@ class SubstationTests(unittest.TestCase):
         self.assertFalse(self.s.core_gate.is_open)
 
     def test_lower_power_required_for_ride_and_upper_breaker(self):
+        self.s.defeated_guards.update(i for ids in self.s.guard_groups.values() for i in ids)
         self.interact((1792,96))
         self.assertFalse(self.s.controls_locked)
         self.interact(self.s.breaker_positions[1])
@@ -48,7 +49,7 @@ class SubstationTests(unittest.TestCase):
         self.interact((1792,96))
         self.assertTrue(self.s.controls_locked)
         self.s.update(1.5)
-        self.assertEqual(self.p.feet_y,352)
+        self.assertEqual(self.p.feet_y,288)
         self.interact(self.s.breaker_positions[1])
         self.assertTrue(self.s.both_breakers)
         self.assertEqual(self.p.checkpoint_position,self.s.checkpoints[1])
@@ -67,7 +68,7 @@ class SubstationTests(unittest.TestCase):
         self.interact(self.s.call_positions[0])
         self.assertEqual(self.s.lift.target_y,old)
         self.s.update(1.1)
-        self.assertEqual(self.s.lift.y,352)
+        self.assertEqual(self.s.lift.y,288)
 
     def test_ride_blocks_controls_but_escape_and_effect_timers_work(self):
         g=GameSession(SubstationStage);g.start_game()
@@ -92,10 +93,11 @@ class SubstationTests(unittest.TestCase):
         self.assertEqual(s.lift.y,y)
         tap(g,pico2d.SDLK_ESCAPE)
         for _ in range(120):g.update(1/120)
-        self.assertEqual(p.feet_y,352)
+        self.assertEqual(p.feet_y,288)
         self.assertFalse(s.controls_locked)
 
     def test_zero_battery_death_at_upper_checkpoint_can_call_lift_and_charge(self):
+        self.s.defeated_guards.update(i for ids in self.s.guard_groups.values() for i in ids)
         records=ProgressRecords(self.p,self.s)
         self.interact(self.s.breaker_positions[0])
         self.interact((1792,96));self.s.update(1.5)
@@ -108,8 +110,8 @@ class SubstationTests(unittest.TestCase):
         self.assertEqual((self.p.x,self.p.feet_y),self.s.checkpoints[1])
         self.assertEqual(self.s.lift.y,96)
         self.s.interact(self.p);self.s.update(1.5)
-        self.assertEqual(self.s.lift.y,352)
-        self.interact((1792,352));self.s.update(1.5)
+        self.assertEqual(self.s.lift.y,288)
+        self.interact((1792,288));self.s.update(1.5)
         self.assertEqual(self.p.feet_y,96)
         self.interact(self.s.charger_position)
         self.assertEqual(self.p.battery,self.p.max_battery)
@@ -123,7 +125,7 @@ class SubstationTests(unittest.TestCase):
 
     def test_moving_empty_car_carries_a_player_who_lands_on_it(self):
         self.s.breakers[0]=True
-        self.s.lift.call(352)
+        self.s.lift.call(288)
         self.s.update(.4)
         self.at((1792,self.s.lift.y))
         update_world(1/120,self.p,[],self.s)
@@ -131,15 +133,15 @@ class SubstationTests(unittest.TestCase):
         self.assertEqual(self.p.feet_y,self.s.lift.y)
 
     def test_upper_cover_separates_encounters_and_basic_jump_clears_it(self):
-        m=Motion(2448,352)
+        m=Motion(2432,288)
         self.assertTrue(m.jump())
         for _ in range(80):
             m.step(1/120,1 if m.x<2512 else 0,self.s.solids,self.s.width)
-        self.assertEqual(m.feet_y,400)
+        self.assertEqual(m.feet_y,336)
         from projectiles import ShadowBolt
-        bolt=ShadowBolt.aimed((2400,396),(2650,396))
-        self.at((2650,352))
+        bolt=ShadowBolt.aimed((2400,332),(2650,332))
+        self.at((2650,288))
         bolt.update(1,self.s.solids,self.p)
         self.assertFalse(bolt.active)
         self.assertFalse(bolt.consume_hit())
-        self.assertEqual(sum(e.ranged for e in self.s.enemy_placements if e.feet_y==352),1)
+        self.assertEqual(sum(e.ranged for e in self.s.enemy_placements if e.feet_y==288),1)

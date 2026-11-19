@@ -1,96 +1,127 @@
-"""변전소 배경과 실제 충돌 위치에 맞춘 레일·차단기·승강기."""
-
+"""변전소 전용 설비 이미지와 실제 발판에 맞춘 고압 배전 시설."""
 import json
 from pathlib import Path
 from math import sin
 import pico2d
 from effects import blended,glow,segment
-from hospital_scene import HospitalScene
-from supplies import SUPPLY_COLORS
+from supplies import draw_battery_pack
 
-
-DATA_PATH = Path(__file__).resolve().parent/'assets/images/environments/substation_interiors.json'
+ROOT=Path(__file__).resolve().parent/'assets/images/environments'
 
 
 class SubstationScene:
     def __init__(self):
-        self.data = json.loads(DATA_PATH.read_text(encoding='utf-8'))
-        self.image = pico2d.load_image(str(DATA_PATH.with_name(self.data['image'])))
+        self.data=json.loads((ROOT/'substation_interiors.json').read_text(encoding='utf8'))
+        self.image=pico2d.load_image(str(ROOT/self.data['image']))
+        data=json.loads((ROOT/'substation_equipment.json').read_text(encoding='utf8'))
+        self.equipment=pico2d.load_image(str(ROOT/data['image']))
+        self.frames={f['name']:f['clip'] for f in data['frames']}
 
-    def draw(self, stage, camera_x, width, height):
-        pico2d.draw_rectangle(0,0,width,height,12,20,32,filled=True)
+    def sprite(self,name,x,bottom,height,width=None,opacity=1,crop=1):
+        l,b,w,h=self.frames[name];h=int(h*crop)
+        self.equipment.opacify(opacity)
+        try:self.equipment.clip_draw(l,b,w,h,x,bottom+height/2,width or height*w/h,height)
+        finally:self.equipment.opacify(1)
+
+    def draw(self,stage,camera_x,width,height):
+        pico2d.draw_rectangle(0,0,width,height,10,18,29,filled=True)
         for i,key in enumerate(('entry','machine','upper','containment')):
-            x = i*960-camera_x
-            if x+960 >= 0 and x <= width:
-                self.image.clip_draw(*self.data['frames'][key],x+480,336,960,480)
-        HospitalScene.draw_floor(camera_x,width)
+            x=i*960-camera_x
+            if x+960>=0 and x<=width:self.image.clip_draw(*self.data['frames'][key],x+480,336,960,480)
+        self.floor(camera_x,width)
+        self.network(stage,camera_x)
+        for solid in stage.base_solids[1:]:
+            if solid.right<camera_x or solid.left>camera_x+width:continue
+            if solid in stage.cover_solids:
+                self.sprite('transformer',(solid.left+solid.right)/2-camera_x,solid.bottom,solid.top-solid.bottom,solid.right-solid.left,crop=.68)
+                segment((solid.left-camera_x,solid.top),(solid.right-camera_x,solid.top),(193,171,107),2)
+            else:self.gallery(solid,camera_x)
         self.draw_lift(stage,camera_x)
-        HospitalScene.draw_gallery(stage.upper_gallery,camera_x)
-        for solid in stage.base_solids[2:]:
-            if solid.left <= camera_x+width and solid.right >= camera_x:
-                HospitalScene.draw_trolley(solid,camera_x)
-        for i,pos in enumerate(stage.breaker_positions):
-            self.draw_breaker(pos[0]-camera_x,pos[1],stage.breakers[i])
-        self.draw_charger(stage.charger_position[0]-camera_x,96,stage.visual_time)
-        HospitalScene.draw_door(stage.core_gate,camera_x,stage.both_breakers)
+        self.gate(stage,camera_x)
+        for i,(wx,y) in enumerate(stage.breaker_positions):
+            x=wx-camera_x
+            if -90<x<width+90:
+                self.sprite('breaker',x,y,112,78)
+                color=(146,228,177) if stage.breakers[i] else (239,197,110) if stage.guard_complete('lower' if i==0 else 'upper') else (190,102,99)
+                pico2d.draw_line(x-13,y+60,x-5,y+60,*color)
+                pico2d.draw_line(x+3,y+60,x+11,y+60,*color)
+                with blended():glow(x,y+60,12,color,alpha=65)
+        x,y=stage.charger_position
+        if -75<x-camera_x<width+75:self.sprite('charger',x-camera_x,y,88,66)
         for box in stage.supply_boxes:
-            if -48 < box.x-camera_x < width+48:
-                HospitalScene.draw_wall_panel(box.x-camera_x,box.feet_y,SUPPLY_COLORS[box.item])
-                box.draw(camera_x)
-        for x in range(144,stage.width,256):
-            if -40 < x-camera_x < width+40:
-                lit = stage.fixture_powered or x < 384 or 1536 <= x <= 2032
-                HospitalScene.draw_wall_lamp(x-camera_x,458,lit)
+            if -60<box.x-camera_x<width+60:box.draw(camera_x)
+        if not stage.battery_pack_collected:
+            x,y=stage.battery_pack_position
+            if -30<x-camera_x<width+30:draw_battery_pack(x-camera_x,y)
+        x,y=stage.core_position;x-=camera_x
+        if -150<x<width+150:
+            self.sprite('containment',x,y,176,180)
+            self.sprite('core',x,y+46,84,opacity=.18 if stage.sealed else 1-.15*stage.core_hits)
+        x,y=stage.seal_position;x-=camera_x
+        if -70<x<width+70:
+            self.sprite('charger',x,y,84,58)
+            # 봉쇄 단말기의 화면은 충전기의 청색 배터리 그림과 구분한다.
+            pico2d.draw_rectangle(x-13,y+48,x+10,y+63,19,30,39,filled=True)
+            color=(145,227,175) if stage.core_state=='WEAKENED' or stage.sealed else (122,83,142)
+            for dy in (51,56,61):pico2d.draw_line(x-10,y+dy,x+7,y+dy,*color)
 
     @staticmethod
-    def draw_breaker(x,y,powered):
-        color=(221,214,145) if powered else (172,103,89)
-        pico2d.draw_rectangle(x-24,y,x+24,y+81,34,48,59,filled=True)
-        pico2d.draw_rectangle(x-24,y,x+24,y+81,110,130,135)
-        pico2d.draw_rectangle(x-17,y+40,x+17,y+70,19,30,40,filled=True)
-        pico2d.draw_circle(x+11,y+60,4,*color,filled=True)
-        segment((x-4,y+45),(x-4,y+64 if powered else y+48),(195,190,158),5)
-        for yy in (10,16,22):
-            segment((x-15,y+yy),(x+15,y+yy),(77,99,112),2)
-        if powered:
-            with blended():
-                glow(x,y+56,23,color,alpha=70)
+    def floor(camera_x,width):
+        pico2d.draw_rectangle(0,0,width,96,20,31,43,filled=True)
+        for wx in range(int(camera_x//64)*64,int(camera_x+width)+64,64):
+            x=wx-camera_x
+            pico2d.draw_rectangle(x+1,75,x+63,95,47,62,72,filled=True)
+            for dx in range(5,61,8):pico2d.draw_line(x+dx,80,x+dx+4,91,72,88,94)
+            for yy in (20,48):segment((x,yy),(x+64,yy),(40,55,67),1)
+        segment((0,96),(width,96),(157,157,126),2)
 
     @staticmethod
-    def draw_charger(x,y,time):
-        pico2d.draw_rectangle(x-27,y,x+27,y+78,36,57,65,filled=True)
-        pico2d.draw_rectangle(x-27,y,x+27,y+78,113,154,157)
-        pico2d.draw_rectangle(x-17,y+30,x+17,y+67,13,37,47,filled=True)
-        for i in range(4):
-            color=(138,214,205) if i < 3+sin(time*3) else (54,100,109)
-            pico2d.draw_rectangle(x-11,y+36+i*7,x+11,y+40+i*7,*color,filled=True)
-        segment((x+25,y+31),(x+36,y+14),(109,155,164),3)
-        segment((x+36,y+14),(x+18,y+8),(109,155,164),3)
+    def gallery(solid,camera_x):
+        a,b,y=solid.left-camera_x,solid.right-camera_x,solid.top
+        pico2d.draw_rectangle(a,solid.bottom,b,y,36,55,69,filled=True)
+        segment((a,y-3),(b,y-3),(178,164,106),3)
+        for x in range(int(a+6),int(b),40):
+            segment((x,y-6),(min(b,x+12),solid.bottom+2),(105,108,83),3)
+            segment((x,solid.bottom),(x+19,solid.bottom-25),(56,79,92),3)
+        segment((a,y+28),(b,y+28),(83,113,126),2)
+        for x in range(int(a+5),int(b),80):segment((x,y),(x,y+28),(72,98,111),2)
 
     @staticmethod
-    def draw_lift(stage,camera_x):
-        lift=stage.lift
-        x,y=lift.x-camera_x,lift.y
+    def network(stage,camera_x):
+        for i,(start,end,y) in enumerate(((352,1568,408),(1968,2816,414),(2912,3760,408))):
+            live=stage.breakers[i] if i<2 else stage.sealed
+            color=(139,224,167) if live else (109,104,81)
+            segment((start-camera_x,y),(end-camera_x,y),(26,36,45),9)
+            segment((start-camera_x,y+3),(end-camera_x,y+3),(134,111,74),2)
+            for wx in range(start,end,80):
+                x=wx-camera_x
+                for dy in (-5,0,5):pico2d.draw_circle(x,y+dy,3,130,143,140,filled=True)
+                pico2d.draw_line(x-5,y-11,x+5,y-11,*color)
+            if live:
+                x=start+(stage.visual_time*200)%(end-start)-camera_x
+                with blended():glow(x,y,16,color,alpha=90,squash=.3)
+
+    def draw_lift(self,stage,camera_x):
+        lift=stage.lift;x=lift.x-camera_x;y=lift.y
         for dx in (-67,63):
-            pico2d.draw_rectangle(x+dx,80,x+dx+4,516,75,96,112,filled=True)
-            segment((x+dx+1,80),(x+dx+1,516),(136,156,161),1)
-        for yy in range(112,516,40):
-            for dx in (-68,64):
-                pico2d.draw_rectangle(x+dx,yy,x+dx+6,yy+8,37,56,71,filled=True)
-        for dx in (-26,26):
-            segment((x+dx,y+120),(x+dx,516),(127,139,138),2)
-        for dx in (-54,50):
-            pico2d.draw_rectangle(x+dx,y,x+dx+4,y+116,68,90,102,filled=True)
-        pico2d.draw_rectangle(x-56,y+113,x+56,y+121,72,92,100,filled=True)
-        pico2d.draw_rectangle(x-64,y-16,x+64,y,54,76,90,filled=True)
-        pico2d.draw_rectangle(x-64,y-5,x+64,y,177,170,124,filled=True)
-        for dx in range(-58,60,16):
-            segment((x+dx,y-14),(x+dx+9,y-6),(125,123,91),3)
-        color=(239,211,132) if stage.breakers[0] else (113,85,78)
-        pico2d.draw_rectangle(x-35,y+115,x+35,y+118,*color,filled=True)
-        # 양쪽 호출 패널은 승강기와 독립된 정지 발판에 고정한다.
+            segment((x+dx,80),(x+dx,450),(56,78,95),5)
+            segment((x+dx+1,80),(x+dx+1,450),(119,144,153),1)
+        for dx in (-24,24):segment((x+dx,y+116),(x+dx,450),(118,132,139),2)
+        self.sprite('lift',x,y-16,140,144)
+        segment((x-64,y),(x+64,y),(218,188,107),2)
         for wx,wy in stage.call_positions:
             sx=wx-camera_x
-            pico2d.draw_rectangle(sx-8,wy,sx+8,wy+40,43,64,77,filled=True)
-            pico2d.draw_circle(sx,wy+29,4,*color,filled=True)
-            segment((sx-5,wy+13),(sx+5,wy+13),(144,167,172),2)
+            pico2d.draw_rectangle(sx-8,wy,sx+8,wy+40,35,55,72,filled=True)
+            color=(232,197,112) if stage.breakers[0] else (128,89,85)
+            pico2d.draw_circle(sx,wy+28,4,*color,filled=True)
+
+    @staticmethod
+    def gate(stage,camera_x):
+        door=stage.core_gate;x=door.x-camera_x;y=door.feet_y;top=y+door.height
+        for dx in (-27,24):pico2d.draw_rectangle(x+dx,y,x+dx+4,top,79,99,108,filled=True)
+        segment((x-28,top),(x+28,top),(168,152,107),5)
+        if not door.is_open:
+            with blended((x-23,y,x+23,top-6)):
+                bottom=y+door.progress*door.height
+                for dx in range(-20,22,8):segment((x+dx,bottom),(x+dx,bottom+door.height),(96,108,110),3)
+                for yy in range(int(bottom),int(bottom+door.height),32):segment((x-22,yy),(x+22,yy),(58,77,91),3)

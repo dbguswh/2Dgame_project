@@ -1,0 +1,63 @@
+{
+  "image": "substation_equipment.png",
+  "size": [
+    1536,
+    1024
+  ],
+  "frames": [
+    {
+      "name": "breaker",
+      "clip": [
+        103,
+        543,
+        336,
+        467
+      ]
+    },
+    {
+      "name": "charger",
+      "clip": [
+        632,
+        561,
+        392,
+        375
+      ]
+    },
+    {
+      "name": "transformer",
+      "clip": [
+        1024,
+        560,
+        495,
+        313
+      ]
+    },
+    {
+      "name": "containment",
+      "clip": [
+        39,
+        24,
+        463,
+        479
+      ]
+    },
+    {
+      "name": "core",
+      "clip": [
+        610,
+        74,
+        307,
+        364
+      ]
+    },
+    {
+      "name": "lift",
+      "clip": [
+        1026,
+        30,
+        479,
+        475
+      ]
+    }
+  ]
+}
