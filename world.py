@@ -74,8 +74,11 @@ def update_world(delta_time, player, enemies, stage, records=None):
         if targets:
             player.notice, player.notice_time = f'광탄 명중 · 침입자 {len(targets)}명', 1.2
     player.bombs[:] = [bomb for bomb in player.bombs if bomb.active]
-    flash_target = player.consume_flash_target(
+    priority_targets=getattr(stage,'flash_targets',lambda player:[])(player)
+    flash_target = player.consume_flash_target(priority_targets or
         [(enemy.identity, enemy.get_bb()) for enemy in enemies if enemy.alive])
+    if priority_targets and flash_target is not None:
+        stage.receive_stage_flash(flash_target,player)
     for enemy in enemies:
         if enemy.alive and enemy.identity == flash_target:
             point = (enemy.x, max(enemy.feet_y + 20, min(player.feet_y + 44, enemy.feet_y + 72)))

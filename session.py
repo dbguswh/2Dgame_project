@@ -175,6 +175,14 @@ class GameSession:
                 else:
                     self.state = 'QUIT'
 
+        elif self.state=='ENDING' and new_press:
+            if event.key in (pico2d.SDLK_UP,pico2d.SDLK_DOWN):
+                self.selection=(self.selection+(-1 if event.key==pico2d.SDLK_UP else 1))%3
+            elif event.key==pico2d.SDLK_ESCAPE:self.return_to_title()
+            elif event.key==pico2d.SDLK_e:
+                if self.selection==0:self.restart_stage()
+                elif self.selection==1:self.return_to_title()
+                else:self.state='QUIT'
         elif self.state == 'STAGE_CLEAR' and new_press:
             if event.key in (pico2d.SDLK_UP, pico2d.SDLK_DOWN):
                 step = -1 if event.key == pico2d.SDLK_UP else 1
@@ -280,7 +288,7 @@ class GameSession:
             self.play_time += delta_time
             if self.stage.completed:
                 self.completed_stage_ids.add(self.stage.stage_id)
-                self.state = 'STAGE_CLEAR'
+                self.state = 'ENDING' if self.stage.stage_id=='substation' else 'STAGE_CLEAR'
                 self.selection = 0
                 self.player.clear_input()
 
