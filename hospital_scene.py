@@ -8,7 +8,7 @@ from supplies import draw_battery_pack
 import hospital_equipment as equipment
 
 
-DATA_PATH = Path(__file__).resolve().parent / 'assets/images/environments/hospital_interiors.json'
+DATA_PATH = Path(__file__).resolve().parent / 'assets/images/environments/hospital_clinical.json'
 
 
 class HospitalScene:
@@ -23,6 +23,9 @@ class HospitalScene:
             if x+960 < 0 or x > width:
                 continue
             self.image.clip_draw(*self.data['frames'][key], x+480, 336, 960, 480)
+        # 창고 아래층에는 병실을 보여 의료 시설이라는 장소와 층 구분을 읽게 한다.
+        if camera_x<752:
+            self.image.clip_draw(*self.data['frames']['ward'],376-camera_x,190,752,188)
         for region in stage.fixed_light_regions:
             a, b = max(0, region.left-camera_x), min(width, region.right-camera_x)
             if a < b:
@@ -49,8 +52,6 @@ class HospitalScene:
                 equipment.draw_door(door,camera_x,stage.door_should_open(key))
         equipment.draw_terminal(stage,camera_x)
         equipment.draw_repair_device(stage,camera_x)
-        for key, (wx,y) in stage.latch_positions.items():
-            equipment.draw_switch(wx-camera_x,y,stage.return_open[key])
         for key, (wx, y) in stage.part_positions.items():
             x = wx-camera_x
             if not -110<x<width+110:continue
@@ -85,8 +86,8 @@ class HospitalScene:
         # 방의 색·송전선은 이동 방향만 알린다. 전투 빛 범위를 추가하지 않는다.
         for key,left,right in (('A',64,1136),('B',1888,2848)):
             color=(167,145,94) if key=='A' else (80,142,156)
-            live=stage.fixture_powered or stage.powered_circuit==key
-            rail=(220,193,125) if live and key=='A' else (120,202,211) if live else (66,87,94)
+            live=stage.fixture_powered or stage.powered_circuit==key or stage.installed[key]
+            rail=(149,224,177) if stage.installed[key] else (220,193,125) if live and key=='A' else (120,202,211) if live else (66,87,94)
             y=418
             for offset in (-4,4):
                 segment((left-camera_x,y+offset),(right-camera_x,y+offset),(27,40,46),5)
@@ -98,23 +99,6 @@ class HospitalScene:
                     pico2d.draw_line(x-2,y,x+2,y,*rail)
             px,py=stage.part_positions[key]
             segment((px-camera_x+28,py+48),(px-camera_x+28,y-4),color,2)
-        # 1층의 벽면 서류함. 상층과 분리하여 보급함·목표 설비가 가려지지 않는다.
-        for wx in (160,288,448):
-            x=wx-camera_x
-            if -55<x<width+55:
-                pico2d.draw_rectangle(x-32,98,x+32,207,26,43,48,filled=True)
-                pico2d.draw_rectangle(x-34,98,x+34,207,73,99,102)
-                for y in (113,142,171,200):
-                    segment((x-29,y),(x+29,y),(80,109,112),1)
-                    segment((x-6,y-10),(x+6,y-10),(151,143,111),2)
-        # 정비실 아래층의 배관·접속함은 뒤쪽 벽에 고정하고 통로에 충돌을 만들지 않는다.
-        for wx in (2504,2696,2800):
-            x=wx-camera_x
-            if -60<x<width+60:
-                for dx in (-20,20):
-                    segment((x+dx,104),(x+dx,238),(45,65,71),8)
-                    segment((x+dx-2,104),(x+dx-2,238),(96,119,118),1)
-                equipment.draw_sprite('manual_switch',x,126,58,35)
 
     @staticmethod
     def draw_floor(camera_x, width):

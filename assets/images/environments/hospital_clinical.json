@@ -1,0 +1,34 @@
+{
+  "image": "hospital_clinical.png",
+  "source_size": [
+    1536,
+    1024
+  ],
+  "frames": {
+    "archive": [
+      0,
+      640,
+      768,
+      384
+    ],
+    "atrium": [
+      768,
+      640,
+      768,
+      384
+    ],
+    "ward": [
+      0,
+      128,
+      768,
+      384
+    ],
+    "maintenance": [
+      768,
+      128,
+      768,
+      384
+    ]
+  },
+  "note": "Medical ward/reception/archive/medical equipment atlas. Original generated PNG preserved; runtime clips use existing 768x384 panels."
+}
