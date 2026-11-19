@@ -425,8 +425,11 @@ class Shade:
                 else:
                     moved = self._move(delta_time, self.retreat_direction, 100, stage)
                 if not moved:
-                    self._enter('LIGHT_WAIT')
-                    self.retreat_retry = 0.35
+                    # 턱을 넘는 도중에는 수평 이동이 막혀도 점프·낙하를 계속한다.
+                    # 공중에서 대기로 전환하면 다음 재시도까지 물리가 멈춰 턱에 걸린다.
+                    if self.motion.on_ground:
+                        self._enter('LIGHT_WAIT')
+                        self.retreat_retry = 0.35
                 elif not light.illuminates(self.get_bb()):
                     self.light_push_remaining = 0.0
                     self._enter('DARK_PATROL')
