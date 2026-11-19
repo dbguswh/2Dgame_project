@@ -33,20 +33,22 @@ def draw_labels(stage,font,camera_x):
         small.draw(x+14,381,'운하 병원  /  부품을 하나씩 중앙에 설치',GOLD)
         for key,y in (('A',355),('B',331)):
             color=GREEN if stage.installed[key] else GOLD if stage.circuit==key else (166,184,192)
-            small.draw(x+14,y,f'{key} {NAMES[key]}',color)
+            small.draw(x+14,y,f'{"←" if key=="A" else "→"} {key} {NAMES[key]}',color)
             small.draw(x+165,y,circuit_status(stage,key),color)
     x=stage.exit_position[0]-camera_x
     if 100<x<860:
         plate(small,x-91,294,'변전소 연결 통로',GREEN if stage.fixture_powered else (149,164,171),182)
         if not stage.fixture_powered:small.draw(x-68,271,'두 구역 복구 후 개방',(143,158,169))
+    fx=stage.fixture_position[0]-camera_x
+    if not stage.fixture_powered and 80<fx<880:
+        plate(small,fx-69,236,'중앙 복구 장치',GOLD if stage.carried_key else (160,184,189),138)
     for key,(wx,y) in stage.part_positions.items():
         x=wx-camera_x
         if not stage.parts[key] and 18<x<942:
             name='A 전력 퓨즈' if key=='A' else 'B 전원 모듈'
             small.draw(max(24,min(810,x-52)),y+79,name,GOLD)
     if stage.record_time>0:
-        small.draw(24,371,'시설 기록: 그림자 핵이 중앙 전력망을 잠식하고 있다.',GOLD)
-        small.draw(24,347,'오른쪽 연결 통로로 이동해 변전소로 출발하세요.',(196,207,211))
+        plate(small,24,363,'시설 기록: 정전의 원인은 그림자 핵이다.',(201,208,198),410)
 
 
 def draw_guidance(stage,player,camera_x):
@@ -55,7 +57,8 @@ def draw_guidance(stage,player,camera_x):
     x=wx-camera_x
     near=abs(wx-player.x)<=48 and abs(y-player.feet_y)<=8
     direction='E' if near else '←' if wx<player.x-32 else '→' if wx>player.x+32 else '↓' if y<player.feet_y-16 else '↑'
-    plate(small,24,414,f'{direction}  {name}',GREEN if stage.fixture_powered else GOLD,334)
+    if not near and not stage.in_hub and not stage.fixture_powered:
+        plate(small,24,414,f'{direction}  {name}',GOLD,334)
     color=GREEN if stage.fixture_powered else GOLD
     if 16<x<944:
         top=min(380,y+49+sin(stage.visual_time*4)*3)

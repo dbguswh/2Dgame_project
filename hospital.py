@@ -199,7 +199,7 @@ class HospitalStage(Stage):
         player.checkpoint_position=self.return_checkpoints[key]
         self.respawns.arm_warning([p.identity for p in self.corridor_points(key)],4)
         name='전력 퓨즈' if key=='A' else '전원 모듈'
-        player.notice,player.notice_time=f'{name} 회수 · 중앙으로 운반하세요 (귀환 문 비상 개방)',3.5
+        player.notice,player.notice_time=f'{name} 확보 · 귀환 문 비상 개방',2.2
         self.update(0)
         return True
 
@@ -219,10 +219,10 @@ class HospitalStage(Stage):
         if all(self.installed.values()):
             self.fixture_powered=True;self.power_restore_elapsed=0;self.record_time=6
             self.apply_rewards(player)
-            player.notice='병원 복구 완료 · 오른쪽 변전소 연결 통로로 이동하세요'
+            player.notice='병원 복구 완료 · 전력 조각 +2'
         else:
             self.circuit='B' if key=='A' else 'A'
-            player.notice=f'{key} 구역 복구 · 침입자 생성 종료! 다음은 {self.circuit} 구역'
+            player.notice=f'{key} 구역 복구 · 침입자 생성 종료'
         player.checkpoint_position=self.start
 
     def apply_rewards(self, player):
