@@ -104,6 +104,20 @@ class SupplyLayoutTests(unittest.TestCase):
         self.press_e()
         self.assertTrue(self.stage.fixture_powered)
 
+    def test_enlarged_drops_can_be_touched_beside_box_in_each_stage(self):
+        from hospital import HospitalStage
+        from substation import SubstationStage
+        for factory in (ResidentialStage,HospitalStage,SubstationStage):
+            with self.subTest(stage=factory.__name__):
+                game=GameSession(factory);game.start_game();game.enemies=[]
+                box=game.stage.supply_boxes[0];box.open();box.update(.3)
+                player=game.player;player.medkits=0;player.motion.on_ground=True
+                player.x,player.feet_y=box.x+80,box.feet_y
+                game.update(0);self.assertFalse(box.claimed)
+                player.x=box.x+48;game.update(0)
+                self.assertTrue(box.claimed);self.assertEqual(player.medkits,1)
+                game.update(0);self.assertEqual(player.medkits,1)
+
 
 if __name__ == '__main__':
     unittest.main()

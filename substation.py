@@ -171,8 +171,7 @@ class SubstationStage(Stage):
 
     def collect_pickups(self, player):
         for box in self.supply_boxes:
-            x,y = box.pickup_position
-            if box.pickup_ready and overlaps(player.get_bb(),(x-8,y-9,x+8,y+10)) and player.add_item(box.item):
+            if box.pickup_ready and overlaps(player.get_bb(),box.pickup_bounds) and player.add_item(box.item):
                 box.claimed = True
         x,y=self.battery_pack_position
         if not self.battery_pack_collected and player.battery<player.max_battery and overlaps(player.get_bb(),(x-10,y-12,x+10,y+12)):

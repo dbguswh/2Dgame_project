@@ -148,8 +148,7 @@ class ResidentialStage(Stage):
 
     def collect_pickups(self, player):
         for box in self.supply_boxes:
-            x, y = box.pickup_position
-            if (box.pickup_ready and overlaps(player.get_bb(), (x - 8, y - 9, x + 8, y + 10))
+            if (box.pickup_ready and overlaps(player.get_bb(), box.pickup_bounds)
                     and player.add_item(box.item)):
                 box.claimed = True
         if (player.motion.on_ground and abs(player.x - self.fixture_position[0]) <= 96

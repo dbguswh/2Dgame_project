@@ -158,8 +158,7 @@ class HospitalStage(Stage):
             player.checkpoint_position = self.start
             player.notice,player.notice_time = '중앙 도착 · 금색 복구 장치 앞에서 E로 설치',2.2
         for box in self.supply_boxes:
-            x, y = box.pickup_position
-            if box.pickup_ready and overlaps(player.get_bb(), (x-8, y-9, x+8, y+10)) and player.add_item(box.item):
+            if box.pickup_ready and overlaps(player.get_bb(), box.pickup_bounds) and player.add_item(box.item):
                 box.claimed = True
         x, y = self.battery_pack_position
         if not self.battery_pack_collected and player.battery < player.max_battery and overlaps(
@@ -288,13 +287,17 @@ class HospitalStage(Stage):
         if target is None:
             return None
         kind, position, obj = target
-        labels = {'terminal': f'E: {"B" if self.circuit == "A" else "A"} 먼저 탐색' if not any(self.installed.values()) and not self.carried_key else '금색 안내를 따라 현재 목표로 이동',
-                  'repair': f'E: {self.carried_key} 부품 설치 · 해당 구역 복구' if self.carried_key else '상층 부품을 회수해 가져오세요',
+        # 잠긴 설비의 상태는 셔터·소켓·표시등으로 보여 주고 상시 설명 문구를 띄우지 않는다.
+        if kind=='supply' and self.supply_lock_reason(obj):return None
+        if kind=='repair' and not self.carried_key:return None
+        if kind=='exit' and not self.fixture_powered:return None
+        labels = {'terminal': 'E: 회로 선택',
+                  'repair': 'E: 부품 설치',
                   'cache': 'E: 선택 보급고 · 조각 +1',
-                  'exit': 'E: 변전소 연결 통로로 이동' if self.fixture_powered and self.doors['exit'].is_open else '두 구역 복구 후 열리는 연결 통로'}
+                  'exit': 'E: 변전소로 이동'}
         if kind == 'part':
-            label=(f'E: {"전력 퓨즈" if obj=="A" else "전원 모듈"} 회수 · 중앙으로 운반'
-                   if self.room_cleared[obj] else '금색 표식 침입자 처치 필요')
+            label=(f'E: {"전력 퓨즈" if obj=="A" else "전원 모듈"} 회수·운반'
+                   if self.room_cleared[obj] else '표식 침입자 처치 필요')
         elif kind == 'supply':
             label = self.supply_lock_reason(obj) or f'E: {ITEM_NAMES[obj.item]} 보급함'
         else:
