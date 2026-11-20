@@ -33,6 +33,8 @@ class HospitalScene:
                     pico2d.draw_rectangle(a, 98, b, 444, 129, 172, 168, a=20, filled=True)
         self.draw_floor(camera_x, width)
         self.draw_room_details(stage,camera_x,width)
+        from hospital_wayfinding import draw_structure,draw_part_station
+        draw_structure(stage,camera_x,width)
         for solid in stage.base_solids[1:]:
             if solid.right < camera_x or solid.left > camera_x+width:
                 continue
@@ -50,29 +52,16 @@ class HospitalScene:
         for key, door in stage.doors.items():
             if -60 < door.x-camera_x < width+60:
                 equipment.draw_door(door,camera_x,stage.door_should_open(key))
+                if key=='exit':
+                    for dx,circuit in ((-13,'A'),(13,'B')):
+                        color=(149,224,177) if stage.installed[circuit] else (118,85,78)
+                        pico2d.draw_circle(round(door.x-camera_x+dx),round(door.feet_y+146),5,*color,filled=True)
         equipment.draw_terminal(stage,camera_x)
         equipment.draw_repair_device(stage,camera_x)
         for key, (wx, y) in stage.part_positions.items():
             x = wx-camera_x
             if not -110<x<width+110:continue
-            # 기존의 작은 사각형 대신 의료 배전 설비의 재질·다리·계기를 재사용한다.
-            equipment.draw_sprite('repair',x,y-16,94,70)
-            segment((x-40,y-16),(x+40,y-16),(140,153,146),3)
-            connected = not stage.parts[key]
-            color = ((237,195,111) if key=='A' else (121,210,225)) if connected else (166,92,82)
-            pico2d.draw_rectangle(x-14,y+57,x+14,y+60,*color,filled=True)
-            pico2d.draw_rectangle(x-14,y-3,x+14,y+37,10,23,30,filled=True)
-            for dx in (-17,17):segment((x+dx,y-3),(x+dx,y+37),color,2)
-            if not connected and stage.circuit == key and stage.blackout_remaining > 0:
-                with blended():
-                    glow(x,y+8,42,(203,91,73),alpha=110*stage.blackout_remaining/1.2)
-            for dx in (-16,16):
-                segment((x+dx,y-16),(x+dx,y-28),(92,126,132),2)
-            if not stage.parts[key]:
-                self.draw_part(key,x,y+17)
-                if not stage.room_cleared[key]:
-                    segment((x-16,y+1),(x+16,y+33),(172,107,193),2)
-                    segment((x-16,y+33),(x+16,y+1),(172,107,193),2)
+            draw_part_station(stage,key,camera_x)
         if not stage.battery_pack_collected:
             draw_battery_pack(stage.battery_pack_position[0]-camera_x, stage.battery_pack_position[1])
         for box in stage.supply_boxes:
@@ -137,15 +126,3 @@ class HospitalScene:
             with blended():
                 glow(x, y, 52, (201, 224, 171), alpha=45, squash=.45)
 
-    @staticmethod
-    def draw_part(key, x, y):
-        with blended():
-            glow(x, y, 25, (223, 190, 105) if key == 'A' else (111, 196, 215), alpha=65)
-        if key == 'A':
-            from power_objectives import draw_fuse_art
-            draw_fuse_art(x,y,35)
-        else:
-            pico2d.draw_rectangle(x-10, y-11, x+10, y+11, 74, 119, 128, filled=True)
-            pico2d.draw_rectangle(x-10, y-11, x+10, y+11, 170, 210, 206)
-            for yy in (-5, 1, 7):
-                pico2d.draw_line(x-6, y+yy, x+6, y+yy, 209, 231, 192)

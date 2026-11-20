@@ -59,13 +59,17 @@ def draw_terminal(stage,camera_x):
 
 def draw_repair_device(stage,camera_x):
     x,y=stage.fixture_position[0]-camera_x,stage.fixture_position[1]
-    draw_sprite('repair',x,y,112,78)
+    draw_sprite('repair',x,y,128,94)
     for index,key in enumerate(('A','B')):
-        if not stage.installed[key]:continue
-        sx=x-12+index*24
-        color=(226,203,132) if key=='A' else (133,205,214)
-        pico2d.draw_rectangle(sx-4,y+74,sx+4,y+89,*color,filled=True)
-        pico2d.draw_line(sx-3,y+79,sx+3,y+79,49,65,69)
+        sx=x-16+index*32
+        color=(149,224,177) if stage.installed[key] else (235,192,112) if stage.carried_key==key else (95,126,132)
+        pico2d.draw_rectangle(sx-8,y+77,sx+8,y+104,12,25,32,filled=True)
+        pico2d.draw_rectangle(sx-8,y+77,sx+8,y+104,*color)
+        if stage.installed[key]:
+            if key=='A':
+                from power_objectives import draw_fuse_art
+                draw_fuse_art(sx,y+91,24)
+            else:draw_sprite('selector',sx,y+79,24,15)
     if stage.fixture_powered:
         with blended():glow(x,y+42,15,(139,220,177),alpha=75)
 
