@@ -30,6 +30,8 @@ def draw_labels(stage,font,camera_x):
 
 
 def draw_guidance(stage,player,camera_x):
+    from hospital_ward_view import draw_signals
+    draw_signals(stage,player,camera_x)
     from hospital_wayfinding import draw_path_signals,draw_part_station
     draw_path_signals(stage,player,camera_x)
     for key in ('A','B'):draw_part_station(stage,key,camera_x,signals=True,player=player)
@@ -38,7 +40,9 @@ def draw_guidance(stage,player,camera_x):
     color=GREEN if stage.fixture_powered else GOLD
     if 16<x<944:
         is_part=not stage.carried_key and not stage.fixture_powered and (wx,y)==(stage.part_positions[stage.circuit][0],stage.part_positions[stage.circuit][1]-16)
-        top=min(412,y+(121 if is_part else 49)+sin(stage.visual_time*4)*3)
+        is_ward=(wx,y)==stage.ward.power_position
+        is_hatch=stage.carried_key=='A' and (wx,y)==stage.ward.hatch_position
+        top=min(412,y+(121 if is_part else 115 if is_ward else 28 if is_hatch else 49)+sin(stage.visual_time*4)*3)
         with blended():
             glow(x,top-7,15,color,alpha=65,squash=.7)
             for dy in (0,6):

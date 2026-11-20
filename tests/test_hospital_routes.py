@@ -36,7 +36,7 @@ class HospitalRouteTests(unittest.TestCase):
 
     def test_ground_guards_use_jumpable_cover_when_light_blocks_the_entry(self):
         s=self.stage
-        for index,x in ((8,1000),(5,2048)):
+        for index,x in ((8,1000),(5,2048),(1,304),(10,576)):
             with self.subTest(guard=index):
                 enemy=create_enemy(s.enemy_placements[index])
                 light=PortableLight(x,120,s.light_regions[0 if index==8 else 4],radius=200)

@@ -15,8 +15,11 @@ def route(stage,key):
     end=stage.part_positions[key]
     near=ledges[0].right+40 if key=='A' else ledges[0].left-40
     start=stage.doors[key].x
+    if key=='A' and not stage.ward.activated:
+        return [stage.fixture_position,(start,96),(704,96),(448,96),(384,128),(304,96),stage.ward.power_position]
     far=gallery.right-24 if key=='A' else gallery.left+24
-    return [(stage.fixture_position[0],96),(start,96),(near,96),*[( (s.left+s.right)/2,s.top) for s in ledges],
+    approach=[stage.ward.power_position,(304,96),(384,128),(448,96),(704,96)] if key=='A' else [(stage.fixture_position[0],96),(start,96),(near,96)]
+    return [*approach,*[( (s.left+s.right)/2,s.top) for s in ledges],
             (far,gallery.top),(end[0],end[1]-16)]
 
 
@@ -111,7 +114,7 @@ def draw_path_signals(stage,player,camera_x,width=960):
         repaired=stage.installed[key]
         if carrying==key:
             # 귀환은 올라온 상층 대신 아래 복도로 중앙을 향한다.
-            points=[(stage.part_positions[key][0],96),stage.fixture_position]
+            points=[(496,96),(704,96),(816,144),(920,96),stage.fixture_position] if key=='A' else [(stage.part_positions[key][0],96),stage.fixture_position]
             active=True
         color=GREEN if repaired else AMBER if active else DIM
         alpha=205 if active else 85 if repaired else 48
@@ -133,10 +136,11 @@ def draw_path_signals(stage,player,camera_x,width=960):
                             pico2d.draw_line(sx-12,wy+2,sx+12,wy+2,*color,a=alpha)
                             glow(sx,wy+3,13,color,alpha=38,squash=.35)
             # 현재 탐색 구역의 상판을 밝게 구분하여 오를 발판을 배경에서 분리한다.
-            if active and not carrying:
+            if active and not carrying and (key!='A' or stage.ward.activated):
                 ledges=stage.ascent_ledges if key=='A' else stage.maintenance_ledges
-                gallery=stage.archive_gallery if key=='A' else stage.maintenance_gallery
-                for solid in (*ledges,gallery):
+                galleries=stage.archive_pieces if key=='A' else (stage.maintenance_gallery,)
+                if key=='A' and not stage.ward.hatch_open:galleries=(*galleries,stage.ward.hatch_solid)
+                for solid in (*ledges,*galleries):
                     a,b=max(0,solid.left-camera_x),min(width,solid.right-camera_x)
                     if a<b:pico2d.draw_line(a,solid.top,b,solid.top,*color,a=160)
     # 복구 시 두 소켓에 불이 들어온 뒤 출구까지 짧은 녹색 동선이 이어진다.
