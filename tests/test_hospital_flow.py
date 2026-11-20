@@ -21,7 +21,7 @@ class HospitalFlowTests(unittest.TestCase):
     def test_compact_layout_shortens_corridors_and_splits_ten_enemies_across_floors(self):
         self.assertEqual(self.s.width,2880)
         self.assertEqual([r.right-r.left for r in (self.s.light_regions[1],self.s.light_regions[3])],[192,256])
-        self.assertEqual(len(self.g.enemies),10)
+        self.assertEqual(len(self.g.enemies),11)
         self.assertEqual(sum(e.kind=='wraith' for e in self.s.enemy_placements),2)
         for e in self.s.enemy_placements:
             self.assertTrue(e.bounds[1]<=1344 or e.bounds[0]>=1664)
@@ -42,6 +42,7 @@ class HospitalFlowTests(unittest.TestCase):
         self.assertFalse(self.s.room_cleared['A'])
 
     def test_unlocked_part_still_needs_e_and_warns_about_outage(self):
+        self.s.ward.activated=True
         target=self.g.enemies[0];target.take_damage();target.take_damage();target.take_damage()
         self.s.update_combat_seals(self.g.enemies)
         x,y=self.s.part_positions['A'];self.at((x,y-16));self.s.collect_pickups(self.p)
@@ -56,6 +57,7 @@ class HospitalFlowTests(unittest.TestCase):
             self.g=GameSession(HospitalStage);self.g.start_game();self.g.update(0)
             self.s,self.p=self.g.stage,self.g.player
             for key in order:
+                if key=='A':self.s.ward.activated=True;self.s.ward.guard_cleared=True;self.s.update(1)
                 self.s.circuit=key;self.s.update(.6)
                 target=self.g.enemies[0 if key=='A' else 6]
                 self.at((target.x+100,target.feet_y));self.p.face_dir=-1

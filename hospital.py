@@ -9,6 +9,7 @@ from supplies import SupplyBox
 from fragment_cache import FragmentCache
 from inventory import MEDKIT, LIGHT_BOMB, SHIELD, ITEM_NAMES
 from respawn import RespawnDirector
+from hospital_ward import QuarantineWard
 
 
 class HospitalStage(Stage):
@@ -35,6 +36,7 @@ class HospitalStage(Stage):
         self.return_open = {'A': False, 'B': False}
         self.return_checkpoints = {'A': (384,288), 'B': (2816,288)}
         self.blackout_remaining = 0.0
+        self.ward=QuarantineWard()
         self.part_positions = {'A': (384, 304), 'B': (2816, 304)}
         self.latch_positions = {'A': (1088,96), 'B': (1952,96)}
         self.doors = {'A': PowerDoor('hospital-a', 1136, progress=1),
@@ -51,26 +53,29 @@ class HospitalStage(Stage):
         self.ascent_ledges = (Solid(752,96,880,144), Solid(656,176,752,192,True),
                               Solid(608,224,688,240,True))
         self.archive_gallery = Solid(64,268,608,288,True)
+        self.archive_pieces=(Solid(64,268,448,288,True),Solid(544,268,608,288,True))
+        self.ward_cover=Solid(352,96,416,128)
         self.maintenance_ledges = (Solid(2144,96,2240,144), Solid(2240,176,2336,192,True),
                                    Solid(2336,224,2432,240,True))
         self.maintenance_gallery = Solid(2432,268,2848,288,True)
-        self.cover_solids = (self.ascent_ledges[0],self.maintenance_ledges[0])
+        self.cover_solids = (self.ascent_ledges[0],self.maintenance_ledges[0],self.ward_cover)
         self.base_solids = [Solid(0, 0, self.width, 96), *self.ascent_ledges,
-                            self.archive_gallery,*self.maintenance_ledges,self.maintenance_gallery]
+                            *self.archive_pieces,self.ward_cover,*self.maintenance_ledges,self.maintenance_gallery]
         self.light_regions = [LightRegion(0,96,1152,540), LightRegion(1152,96,1344,540),
                               LightRegion(1344,96,1664,540), LightRegion(1664,96,1920,540),
                               LightRegion(1920,96,2880,540)]
         self.enemy_placements = tuple(EnemyPlacement(f'hospital-shade-{i}', x, y, bounds, ranged,
                                                      'wraith' if i in (3,7) else 'shade')
             for i, (x, y, bounds, ranged) in enumerate((
-                (528,288,(448,608),False), (224,288,(96,352),True),
+                (528,288,(448,608),False), (304,96,(128,336),True),
                 (1248,96,(1184,1312),False), (1008,96,(880,1120),False),
                 (1776,96,(1696,1872),False), (2048,96,(1952,2120),True),
                 (2544,288,(2464,2640),False), (2288,96,(2080,2320),False),
-                (960,96,(880,1120),False), (2768,288,(2656,2816),True))))
+                (960,96,(880,1120),False), (2768,288,(2656,2816),True),
+                (576,96,(448,704),False))))
         # 순찰은 교전 구역 안에서 하고, 빛을 피할 때만 연결된 계단·복도까지 이동한다.
         self.light_retreat_bounds = {
-            'hospital-shade-0':(64,608),'hospital-shade-1':(64,608),
+            'hospital-shade-0':(64,608),'hospital-shade-1':(64,704),'hospital-shade-10':(64,752),
             'hospital-shade-2':(880,1312),'hospital-shade-8':(752,1312),
             'hospital-shade-4':(1696,2120),'hospital-shade-5':(1920,2400),
             'hospital-shade-6':(2144,2848),'hospital-shade-9':(2144,2848)}
@@ -145,7 +150,8 @@ class HospitalStage(Stage):
             self.power_restore_elapsed = min(1.2, self.power_restore_elapsed + dt)
         for key, door in self.doors.items():
             door.update(dt,self.door_should_open(key))
-        self.solids = self.base_solids + [d.solid for d in self.doors.values() if d.blocks_corridor and not d.is_open]
+        self.ward.update(dt,self.parts['A'])
+        self.solids = self.base_solids + self.ward.solids + [d.solid for d in self.doors.values() if d.blocks_corridor and not d.is_open]
         for box in self.supply_boxes:
             box.update(dt)
         self.fragment_cache.update(dt)
@@ -170,13 +176,18 @@ class HospitalStage(Stage):
 
     def update_combat_seals(self,enemies):
         actors={e.identity:e for e in enemies}
+        ward_guard=actors.get(self.ward.guard_identity)
+        if ward_guard is not None and not ward_guard.alive and ward_guard.death_by_hit:self.ward.guard_cleared=True
         for key,identity in self.room_guards.items():
             actor=actors.get(identity)
             if actor is not None and not actor.alive and actor.death_by_hit:self.room_cleared[key]=True
 
     def draw_combat_targets(self,enemies,camera_x):
         from combat_seals import draw_target_mark
-        targets={identity for key,identity in self.room_guards.items() if not self.room_cleared[key]}
+        targets={self.room_guards['B']} if self.circuit=='B' and not self.room_cleared['B'] else set()
+        if self.circuit=='A':
+            if not self.ward.activated and not self.ward.guard_cleared:targets.add(self.ward.guard_identity)
+            elif self.ward.activated and not self.room_cleared['A']:targets.add(self.room_guards['A'])
         for enemy in enemies:
             if enemy.alive and enemy.identity in targets:draw_target_mark(enemy,camera_x)
 
@@ -190,6 +201,9 @@ class HospitalStage(Stage):
             return False
         if self.powered_circuit!=key:
             player.notice,player.notice_time=f'중앙에서 {key} 회로를 선택하세요',2
+            return False
+        if key=='A' and not self.ward.activated:
+            player.notice,player.notice_time='아래 병동의 비상전원을 먼저 작동하세요',2
             return False
         self.parts[key]=True
         self.returned[key]=False
@@ -233,6 +247,7 @@ class HospitalStage(Stage):
         if not player.motion.on_ground or player.is_attacking or player.light_cast > 0:
             return None
         targets = [('exit', self.exit_position, None)]
+        if not self.ward.activated:targets.append(('ward',self.ward.power_position,None))
         targets += [('part',(x,y-16),key) for key,(x,y) in self.part_positions.items() if not self.parts[key]]
         if not self.fixture_powered:
             if not any(self.installed.values()) and self.carried_key is None:
@@ -250,6 +265,17 @@ class HospitalStage(Stage):
         if target is None:
             return False
         kind, _, obj = target
+        if kind=='ward':
+            if self.circuit!='A' or self.carried_key:
+                player.notice='A 회로를 선택한 뒤 병동 전원을 작동하세요'
+            elif not self.ward.guard_cleared:
+                player.notice='아래 병동의 금색 표식 침입자를 처치하세요'
+            else:
+                self.ward.activated=True
+                player.notice='비상전원 작동 · 상층 셔터 개방'
+            player.notice_time=1.8
+            self.update(0)
+            return True
         if kind == 'part':
             return self.detach_part(obj,player)
         if kind == 'terminal':
@@ -291,7 +317,8 @@ class HospitalStage(Stage):
         if kind=='supply' and self.supply_lock_reason(obj):return None
         if kind=='repair' and not self.carried_key:return None
         if kind=='exit' and not self.fixture_powered:return None
-        labels = {'terminal': 'E: 회로 선택',
+        labels = {'ward':'E: 비상전원' if self.ward.guard_cleared else '표식 침입자 처치 필요',
+                  'terminal': 'E: 회로 선택',
                   'repair': 'E: 부품 설치',
                   'cache': 'E: 선택 보급고 · 조각 +1',
                   'exit': 'E: 변전소로 이동'}
@@ -316,17 +343,22 @@ class HospitalStage(Stage):
                     else f'{pending} 부품 회수 완료 · 아래층 길로 중앙 복구 장치에 돌아가세요')
         key=self.circuit
         destination='A 의료 창고' if key=='A' else 'B 응급 정비실'
+        if key=='A' and not self.ward.activated:
+            return '격리 병동 · 비상전원을 작동하세요' if self.ward.guard_cleared else '격리 병동 · 아래층 표식 침입자를 처치하세요'
         if not self.room_cleared[key]:return f'{destination} · 금색 표식 침입자를 처치하세요'
         return f'{destination} · 상층의 부품 앞에서 E로 회수하세요'
 
     def navigation_target(self,player):
         if self.fixture_powered:return (*self.exit_position,'변전소 연결 통로')
         if self.carried_key:
+            if self.carried_key=='A' and 600<=player.x<880:return (816,144,'운반대를 넘어 중앙 복귀')
             if player.feet_y>144:
-                if self.carried_key=='A':return (640,240,'아래층으로 내려가 중앙 복귀') if player.feet_y>=280 else (912,96,'중앙 방향으로 내려가기')
+                if self.carried_key=='A':return (*self.ward.hatch_position,'열린 해치로 아래 병동 귀환') if player.feet_y>=280 else (496,96,'아래 병동으로 내려가기')
                 return (2400,240,'계단을 내려가 중앙 복귀') if player.feet_y>=280 else (2112,96,'중앙 방향으로 내려가기')
+            if self.carried_key=='A' and player.x<600:return (816,144,'운반대를 넘어 중앙 복귀')
             return (*self.fixture_position,'중앙 복구 장치')
         key=self.circuit
+        if key=='A' and not self.ward.activated:return (*self.ward.power_position,'격리 병동 비상전원')
         if player.feet_y<280:
             route=((816,144),(704,192),(656,240),(576,288)) if key=='A' else ((2192,144),(2288,192),(2384,240),(2480,288))
             x,y=next(((x,y) for x,y in route if y>player.feet_y+8),route[-1])
@@ -337,7 +369,7 @@ class HospitalStage(Stage):
     def capture_state(self):
         return (self.circuit, tuple(self.parts.values()), tuple(self.return_open.values()),
                 tuple(d.progress for d in self.doors.values()), self.power_restore_elapsed, self.record_time,
-                tuple(self.returned.values()),self.blackout_remaining,tuple(self.room_cleared.values()),tuple(self.installed.values()))
+                tuple(self.returned.values()),self.blackout_remaining,tuple(self.room_cleared.values()),tuple(self.installed.values()),self.ward.snapshot())
 
     def restore_state(self, state):
         if not state:
@@ -349,6 +381,7 @@ class HospitalStage(Stage):
         self.parts = dict(zip(('A', 'B'), parts))
         self.return_open = dict(zip(('A', 'B'), latches))
         self.returned = dict(zip(('A','B'),returned))
+        self.ward.restore(installed[1] if len(installed)>1 else None,self.parts['A'])
         for door, progress in zip(self.doors.values(), doors):
             door.progress = progress
 
@@ -358,6 +391,7 @@ class HospitalStage(Stage):
         for key, door in self.doors.items():
             door.progress = 1 if self.door_should_open(key) else 0
         self.blackout_remaining = 0
+        self.ward.stabilize(self.parts['A'])
         self.update(0)
 
     def draw(self, camera_x, screen_width, screen_height):

@@ -31,10 +31,11 @@ class HospitalTests(unittest.TestCase):
     def take(self,key):
         # 이 파일은 분리 이후 설비/지형 검사. 실제 교전 잠금은 test_hospital_flow에서 검증한다.
         self.s.room_cleared[key]=True;self.s.circuit=key
+        if key=='A':self.s.ward.activated=True;self.s.ward.guard_cleared=True
         x,y=self.s.part_positions[key];self.interact((x,y-16))
 
     def test_initial_circuit_lights_corridor_but_not_part_rooms(self):
-        self.assertEqual(len(self.s.enemy_placements), 10)
+        self.assertEqual(len(self.s.enemy_placements), 11)
         self.assertTrue(self.s.doors['A'].is_open)
         self.assertFalse(self.s.doors['B'].is_open)
         for x, lit in ((192, False), (1200, True), (1472, True), (1900, False), (2752, False)):
@@ -182,6 +183,7 @@ class HospitalTests(unittest.TestCase):
         self.assertAlmostEqual(motion.feet_y, y, places=3)
 
     def test_basic_jump_reaches_archive_cache_and_returns_from_below_gallery(self):
+        self.s.ward.activated=True;self.s.update(1)
         m = Motion(912,96)
         for x,y,takeoff in ((816,144,912),(704,192,772),(656,240,704),(576,288,624)):
             self.walk(m,takeoff);self.hop(m,x,y)

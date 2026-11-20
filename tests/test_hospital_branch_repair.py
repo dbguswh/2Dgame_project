@@ -18,6 +18,7 @@ class HospitalBranchRepairTests(unittest.TestCase):
         self.p.motion.velocity_y=0;self.p.motion.on_ground=True
 
     def recover(self,key):
+        if key=='A':self.s.ward.activated=True;self.s.ward.guard_cleared=True
         self.s.circuit=key;self.s.room_cleared[key]=True;self.s.update(.6)
         x,y=self.s.part_positions[key];self.at((x,y-16));self.s.interact(self.p)
 
@@ -73,9 +74,9 @@ class HospitalBranchRepairTests(unittest.TestCase):
         self.assertFalse(self.s.fixture_powered)
 
     def test_current_waypoint_changes_from_stairs_to_return_to_remaining_wing_to_exit(self):
-        self.assertEqual(self.s.navigation_target(self.p)[:2],(816,144))
-        self.recover('A');self.assertEqual(self.s.navigation_target(self.p)[:2],(640,240))
-        self.at((640,240));self.assertEqual(self.s.navigation_target(self.p)[:2],(912,96))
+        self.assertEqual(self.s.navigation_target(self.p)[:2],self.s.ward.power_position)
+        self.recover('A');self.assertEqual(self.s.navigation_target(self.p)[:2],self.s.ward.hatch_position)
+        self.at((640,240));self.assertEqual(self.s.navigation_target(self.p)[:2],(816,144))
         self.at((1000,96));self.assertEqual(self.s.navigation_target(self.p)[:2],self.s.fixture_position)
         self.install();self.assertEqual(self.s.navigation_target(self.p)[:2],(2192,144))
         self.recover('B');self.install();self.s.update(.6)

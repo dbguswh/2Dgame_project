@@ -20,7 +20,7 @@ class EnemyVariantTests(unittest.TestCase):
         self.s=SimpleNamespace(width=1000,solids=[Solid(0,0,1000,96)])
 
     def test_stage_compositions_and_respawn_actor_types(self):
-        for stage,expected in ((HospitalStage(),{'shade':8,'wraith':2}),
+        for stage,expected in ((HospitalStage(),{'shade':9,'wraith':2}),
                                (SubstationStage(),{'shade':4,'brute':5,'wraith':1})):
             self.assertEqual(Counter(e.kind for e in stage.enemy_placements),expected)
             for placement in stage.enemy_placements:

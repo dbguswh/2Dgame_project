@@ -54,7 +54,7 @@ class HospitalRouteTests(unittest.TestCase):
             self.assertTrue(corridor.left<points[0].x<corridor.right)
         for region in (s.light_regions[0],s.light_regions[4]):
             room=[e for e in s.enemy_placements if region.left<e.x<region.right]
-            self.assertEqual(len(room),4)
+            self.assertEqual(len(room),5 if region is s.light_regions[0] else 4)
             self.assertEqual(sum(e.kind=='wraith' for e in room),1)
 
     def test_flyers_cancel_attack_and_reach_dark_air_above_deployed_light(self):

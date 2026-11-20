@@ -29,6 +29,7 @@ class HospitalBlackoutTests(unittest.TestCase):
         x,y=self.s.part_positions[key]
         self.at((x,y-16))
         self.s.room_cleared[key]=True;self.s.circuit=key
+        if key=='A':self.s.ward.activated=True;self.s.ward.guard_cleared=True
         self.s.interact(self.p)
 
     def actors(self):
@@ -66,7 +67,7 @@ class HospitalBlackoutTests(unittest.TestCase):
             self.assertFalse(enemies[2].alive)
             update_world(1/fps+.0001,self.p,enemies,self.s)
             self.assertTrue(enemies[2].alive)
-            self.assertEqual([p.generation for p in self.s.respawns.points],[0,0,1,0,0,0,0,0,0,0])
+            self.assertEqual([p.generation for p in self.s.respawns.points],[0,0,1,0,0,0,0,0,0,0,0])
             self.assertEqual(self.p.health,3)
 
     def test_r_can_hold_one_return_spawn_without_powering_door_or_corridor(self):
