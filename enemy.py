@@ -212,6 +212,9 @@ class Shade:
         return True
 
     def receive_weapon(self,direction,point,kind='sword',heavy=False):
+        if kind=='breaker':
+            from power_strike import DAMAGE
+            return self.take_damage(direction=direction,heavy=True,point=point,sword_style='breaker',amount=DAMAGE)
         return self.take_damage(direction=direction,heavy=heavy,point=point,
                                 sword_style=None if kind=='ring' else kind)
 

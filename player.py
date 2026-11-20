@@ -16,6 +16,7 @@ from light_bomb import LightBomb, BombAim
 from halo import Halo,HaloAim,HALO_COST,HALO_COOLDOWN
 from light_sword import sword_box,spin_box
 from sword_motion import AcrobatStep
+import power_strike
 from flash import FLASH_COST, FLASH_RANGE, FLASH_COOLDOWN, FLASH_FRAME_ENDS, FlashPulse
 from lighting import (LIGHT_COST, LIGHT_RADIUS, LIGHT_CAST_TIME, DEPLOY_DATA, LightRegion,
                       PortableLight, find_region, constrain_region, load_deploy_image)
@@ -30,6 +31,7 @@ SECOND_ATTACK_DATA_PATH = IMAGE_PATH.with_name("player_sword_second.json")
 AIR_ATTACK_DATA_PATH = IMAGE_PATH.with_name("player_sword_air.json")
 SPIN_ATTACK_DATA_PATH = IMAGE_PATH.with_name('player_sword_acrobat.json')
 FLASH_DATA_PATH = IMAGE_PATH.with_name("player_flash.json")
+HEAVY_DATA_PATH=IMAGE_PATH.with_name('player_sword_heavy.json')
 
 # 확정 이미지(1312×1199)의 캐릭터 영역. 원본 파일을 수정하지 않고 잘라 그린다.
 # 좌표는 pico2d의 왼쪽 아래 기준이며 희미한 여백을 제외한 범위다.
@@ -82,6 +84,12 @@ class Player:
         )
         self.spin_attack_data=json.loads(SPIN_ATTACK_DATA_PATH.read_text(encoding='utf-8'))
         self.spin_attack_image=pico2d.load_image(str(SPIN_ATTACK_DATA_PATH.with_name(self.spin_attack_data['image'])))
+        self.heavy_data=json.loads(HEAVY_DATA_PATH.read_text(encoding='utf8'))
+        self.heavy_image=pico2d.load_image(str(HEAVY_DATA_PATH.with_name(self.heavy_data['image'])))
+        self.heavy_charge=None
+        self.heavy_start_requested=False
+        self.heavy_release_requested=False
+        self.heavy_cooldown=0.0
         self.light_deploy_image = load_deploy_image()
         self.flash_data = json.loads(FLASH_DATA_PATH.read_text(encoding='utf-8'))
         self.flash_image = pico2d.load_image(str(FLASH_DATA_PATH.with_name(self.flash_data['image'])))
@@ -166,7 +174,7 @@ class Player:
         if event.key not in (pico2d.SDLK_LEFT, pico2d.SDLK_RIGHT, pico2d.SDLK_UP, pico2d.SDLK_DOWN,
                               pico2d.SDLK_SPACE, pico2d.SDLK_q, pico2d.SDLK_w, pico2d.SDLK_r, pico2d.SDLK_e,
                               pico2d.SDLK_1, pico2d.SDLK_2, pico2d.SDLK_3, pico2d.SDLK_4, pico2d.SDLK_f,
-                              pico2d.SDLK_LSHIFT, pico2d.SDLK_RSHIFT, pico2d.SDLK_a):
+                              pico2d.SDLK_LSHIFT, pico2d.SDLK_RSHIFT, pico2d.SDLK_a, pico2d.SDLK_d):
             return
         if event.type == pico2d.SDL_KEYDOWN:
             if event.key == pico2d.SDLK_SPACE and event.key not in self.pressed_keys:
@@ -175,6 +183,8 @@ class Player:
                 self.attack_requested = True
             elif event.key == pico2d.SDLK_q and event.key not in self.pressed_keys:
                 self.flash_requested = True
+            elif event.key == pico2d.SDLK_d and event.key not in self.pressed_keys:
+                self.heavy_start_requested=True
             elif event.key == pico2d.SDLK_r and event.key not in self.pressed_keys:
                 self.light_requested = True
             elif event.key == pico2d.SDLK_e and event.key not in self.pressed_keys:
@@ -197,6 +207,7 @@ class Player:
                 self.notice, self.notice_time = f'{ITEM_NAMES[slot]} 선택 · {hint}', 1.0
             self.pressed_keys.add(event.key)
         elif event.type == pico2d.SDL_KEYUP:
+            if event.key==pico2d.SDLK_d:self.heavy_release_requested=True
             if event.key==pico2d.SDLK_w and (self.halo_aim is not None or self.attack_requested):
                 self.halo_release_requested=True
             if event.key == pico2d.SDLK_f and (self.bomb_aim is not None or self.bomb_start_requested):
@@ -215,6 +226,38 @@ class Player:
         self.cancel_bomb_aim()
         self.weapon_change_requested = False
         self.cancel_halo_aim()
+        self.cancel_heavy_charge()
+
+    def cancel_heavy_charge(self):
+        self.heavy_charge=None
+        self.heavy_start_requested=False
+        self.heavy_release_requested=False
+
+    def _update_heavy_charge(self,dt):
+        other=(self.jump_requested or self.light_requested or self.flash_requested or self.interaction_requested
+               or self.weapon_change_requested or self.bomb_start_requested or self.use_medkit_requested or self.attack_requested)
+        if self.heavy_charge is not None and (other or not self.motion.on_ground or self.weapon!='sword'):
+            self.cancel_heavy_charge()
+        if self.heavy_start_requested:
+            if (not other and self.weapon=='sword' and self.motion.on_ground and not self.is_attacking
+                    and self.heavy_cooldown<=0 and self.attack_cooldown<=0 and self.light_cast<=0
+                    and self.bomb_aim is None and self.halo_aim is None):
+                direction=int(pico2d.SDLK_RIGHT in self.pressed_keys)-int(pico2d.SDLK_LEFT in self.pressed_keys)
+                if direction:self.face_dir=direction
+                self.heavy_charge=power_strike.HeavyCharge(self.face_dir)
+                self.combo_window=0;self.combo_queued=False
+            elif self.weapon!='sword':self.notice,self.notice_time='D 강공격은 광검을 선택한 뒤 사용하세요',1
+        self.heavy_start_requested=False
+        charge=self.heavy_charge
+        if charge is not None:
+            if self.heavy_release_requested:
+                if charge.ready:
+                    self._begin_attack(1)
+                    self.attack_kind='heavy';self.face_dir=charge.direction;self.combo_window=0
+                    self.heavy_cooldown=power_strike.COOLDOWN
+                self.cancel_heavy_charge()
+            else:charge.advance(dt)
+        self.heavy_release_requested=False
 
     def unlock_ring(self):
         if self.ring_unlocked:
@@ -392,6 +435,7 @@ class Player:
         return len(ends) - 1
 
     def _attack_frame_ends(self):
+        if self.attack_kind=='heavy':return power_strike.FRAME_ENDS
         if self.attack_kind in ('flash', 'bomb', 'ring'):
             return FLASH_FRAME_ENDS
         if self.attack_kind == 'air':
@@ -402,7 +446,7 @@ class Player:
     @property
     def attack_lean(self):
         """발 기준으로 준비 때 뒤로, 타격 때 앞으로 힘을 싣는 시각 회전이다."""
-        if not self.is_attacking or self.attack_kind in ('flash', 'bomb', 'ring'):
+        if not self.is_attacking or self.attack_kind in ('flash', 'bomb', 'ring','heavy'):
             return 0.0
         if self.attack_kind=='ground' and self.attack_stage==3:return 0.0
         ends = self._attack_frame_ends()
@@ -456,7 +500,7 @@ class Player:
             if self.attack_kind in ('air', 'flash', 'bomb'):
                 self.attack_cooldown = 0.0
             else:
-                self.attack_cooldown = SPIN_RECOVERY if self.attack_stage==3 else COMBO_RECOVERY if self.attack_stage == 2 else ATTACK_RECOVERY
+                self.attack_cooldown = power_strike.RECOVERY if self.attack_kind=='heavy' else SPIN_RECOVERY if self.attack_stage==3 else COMBO_RECOVERY if self.attack_stage == 2 else ATTACK_RECOVERY
 
     def _request_attack(self, combo_open):
         if not self.attack_requested or self.light_cast > 0:
@@ -503,6 +547,8 @@ class Player:
 
     @property
     def animation_state(self):
+        if self.heavy_charge is not None:return 'heavy_charge'
+        if self.is_attacking and self.attack_kind=='heavy':return 'heavy_attack'
         if self.halo_aim is not None:return 'bomb_aim'
         if self.bomb_aim is not None:
             return 'bomb_aim'
@@ -573,6 +619,7 @@ class Player:
         return min(candidates, key=lambda target: abs((target[1][0] + target[1][2]) / 2 - self.x))[0]
 
     def update(self, delta_time, area_width, solids=None, light_regions=None):
+        self.heavy_cooldown=max(0,self.heavy_cooldown-delta_time)
         self.halo_cooldown=max(0,self.halo_cooldown-max(0,delta_time))
         speed_factor = self.item_effects.update(delta_time)
         self.heal_effect = max(0.0, self.heal_effect - delta_time)
@@ -605,6 +652,7 @@ class Player:
             if facing:self.face_dir=facing
         if self.halo is not None and not self.halo.active:
             self.halo=None
+        self._update_heavy_charge(delta_time)
         if self.weapon_change_requested:
             if self.halo_aim is not None:self.cancel_halo_aim()
             if not self.ring_unlocked:
@@ -663,8 +711,10 @@ class Player:
             direction = 0 if self.motion.on_ground else self.bomb_air_direction
         if self.halo_aim is not None:
             direction=0 if self.motion.on_ground else self.halo_air_direction
+        if self.heavy_charge is not None:
+            direction=0;self.face_dir=self.heavy_charge.direction
         if (self.is_attacking and (self.attack_kind == 'ground'
-                                  or (self.attack_kind in ('flash', 'bomb', 'ring', 'upper') and self.motion.on_ground))) or self.light_cast > 0:
+                                  or (self.attack_kind in ('flash', 'bomb', 'ring', 'upper','heavy') and self.motion.on_ground))) or self.light_cast > 0:
             direction = 0
         previous_direction = self.face_dir
         if direction and not self.is_attacking and self.bomb_aim is None and self.halo_aim is None:
@@ -729,7 +779,13 @@ class Player:
         state = self.animation_state
         from sword_carry import carried_frame
         carried=carried_frame(self,state)
-        if carried is not None:
+        if state in ('heavy_charge','heavy_attack'):
+            data,image=self.heavy_data,self.heavy_image
+            index=(1 if self.heavy_charge.elapsed>=.3 else 0) if state=='heavy_charge' else power_strike.POSES[self.attack_frame]
+            frame=data['frames'][index]
+            left,bottom,width,height=frame['rect'];feet_x,feet_y=frame['feet']
+            scale=DRAW_HEIGHT/data['reference_height']
+        elif carried is not None:
             data,image,frame=carried
             left,bottom,width,height=frame['rect']
             feet_x,feet_y=frame['feet']
@@ -811,6 +867,9 @@ class Player:
         """광검 타격 프레임. 전방 80px이며 올려 베기는 위쪽, 공중은 아래쪽을 포함한다."""
         if self.attack_kind in ('flash', 'bomb', 'ring'):
             return None
+        if self.attack_kind=='heavy':
+            if not self.is_attacking or not .18<=self.attack_elapsed<.31:return None
+            return power_strike.attack_box(self.x,self.feet_y,self.face_dir,self.solids)
         if self.attack_kind=='ground' and self.attack_stage==3:
             if not self.is_attacking or not .20<=self.attack_elapsed<.46:return None
             return spin_box(self.x,self.feet_y,self.solids,
@@ -838,7 +897,7 @@ class Player:
         if attack is None or self.attack_hits:
             return None
         candidates = [(identity, box) for identity, box in targets
-                      if overlaps(attack, box)]
+                      if overlaps(attack, box) and (self.attack_kind!='heavy' or abs(box[1]-self.feet_y)<=32)]
         if not candidates:
             return None
         identity, _ = min(candidates, key=lambda item: abs((item[1][0] + item[1][2]) / 2 - self.x))
@@ -878,6 +937,7 @@ class Player:
         self.hit_pause.reset()
         self.cancel_bomb_aim()
         self.cancel_halo_aim()
+        self.cancel_heavy_charge()
         self.attack_elapsed = None
         self.finisher_motion=None
         self.attack_requested = False
@@ -905,6 +965,8 @@ class Player:
         self.reset_actions_after_return()
 
     def reset_actions_after_return(self, invulnerability=1.0, clear_consumable_effects=True):
+        heavy_cooling=self.heavy_charge is not None or self.attack_kind=='heavy' or self.heavy_cooldown>0
+        self.heavy_cooldown=power_strike.COOLDOWN if invulnerability>0 and heavy_cooling else 0
         cooling=self.halo is not None or self.halo_cooldown>0
         self.halo_cooldown=HALO_COOLDOWN if invulnerability>0 and cooling else 0
         self.hit_pause.reset()
