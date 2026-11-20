@@ -18,7 +18,7 @@ class HospitalFlowTests(unittest.TestCase):
         self.p.x,self.p.feet_y=position;self.p.motion.on_ground=True
         self.p.motion.velocity_y=0
 
-    def test_compact_layout_shortens_corridors_and_splits_ten_enemies_across_floors(self):
+    def test_compact_layout_splits_eleven_enemies_across_floors(self):
         self.assertEqual(self.s.width,2880)
         self.assertEqual([r.right-r.left for r in (self.s.light_regions[1],self.s.light_regions[3])],[192,256])
         self.assertEqual(len(self.g.enemies),11)

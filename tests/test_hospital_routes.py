@@ -44,7 +44,7 @@ class HospitalRouteTests(unittest.TestCase):
                 self.assertFalse(light.illuminates(enemy.get_bb()),(enemy.state,enemy.x,enemy.feet_y))
                 self.assertNotEqual(enemy.state,'LIGHT_WAIT')
 
-    def test_each_branch_has_one_return_spawn_and_four_room_encounters(self):
+    def test_each_branch_has_one_return_spawn_and_a_includes_ward_guard(self):
         s=self.stage
         for key in ('A','B'):
             points=s.corridor_points(key)
