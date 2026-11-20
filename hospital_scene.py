@@ -125,4 +125,3 @@ class HospitalScene:
         if lit:
             with blended():
                 glow(x, y, 52, (201, 224, 171), alpha=45, squash=.45)
-
