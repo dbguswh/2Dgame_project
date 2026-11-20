@@ -14,6 +14,7 @@ from bomb_aim_view import draw_bomb_aim
 from buff_visuals import draw_buffs, draw_buff_timers
 from management_view import draw_city_map, draw_management
 from sword_visuals import draw_sword_stroke
+from heavy_view import draw_heavy
 from title_view import draw_title
 from halo_view import draw_halo_aim
 from stage_notice_view import draw_weapon_acquired,draw_stage_transition
@@ -53,6 +54,7 @@ def draw_game(game, font, show_hud=True):
     player.draw_flash(camera_x)
     player.draw_recovery(camera_x)
     draw_sword_stroke(player,camera_x)
+    draw_heavy(player,camera_x)
     draw_buffs(player, camera_x)
     for bomb in player.bombs:
         bomb.draw(camera_x)

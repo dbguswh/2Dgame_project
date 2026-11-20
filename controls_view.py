@@ -25,7 +25,11 @@ def fonts():
 
 def weapon_status(player):
     if player.bomb_aim is not None:return '광탄 조준 중',(227,207,150)
-    if player.weapon!='ring':return 'W 3연격 · ↑ W 올려 베기',(159,178,193)
+    if player.weapon!='ring':
+        if player.heavy_charge is not None:
+            return ('충전 완료 · D 놓기' if player.heavy_charge.ready else '강공격 충전 중'),(245,211,139)
+        if player.heavy_cooldown>0:return f'D 대기 {player.heavy_cooldown:.1f}초 · W 연격',(159,178,193)
+        return 'W 연격 · ↑ W 대공',(159,178,193)
     if player.halo is not None and player.halo.active:
         return '비행 중 · 복귀 후 1초 대기',(220,189,123)
     if player.halo_cooldown>0:
@@ -50,6 +54,7 @@ def draw_controls(player,font):
     font.draw(20,82,'광륜' if player.weapon=='ring' else '광검',(239,219,176))
     status,color=weapon_status(player)
     small.draw(88,82,status,color)
+    if player.weapon=='sword':keycap('D','충전 강공격',304,82,small,key_font)
     if player.ring_unlocked:keycap('A','무기 전환',446,82,small,key_font)
     aiming=player.halo_aim is not None or player.bomb_aim is not None
     if aiming:
