@@ -48,6 +48,11 @@ class SubstationScene:
                 with blended():glow(x,y+60,12,color,alpha=65)
         x,y=stage.charger_position
         if -75<x-camera_x<width+75:self.sprite('charger',x-camera_x,y,88,66)
+        x,y=stage.emergency_position;x-=camera_x
+        if -65<x<width+65:
+            self.sprite('charger',x,y,68,44,opacity=.55 if stage.emergency_used else 1)
+            color=(86,104,113) if stage.emergency_used else (138,214,226)
+            pico2d.draw_line(x-11,y+47,x+7,y+47,*color)
         for box in stage.supply_boxes:
             if -60<box.x-camera_x<width+60:box.draw(camera_x)
         if not stage.battery_pack_collected:

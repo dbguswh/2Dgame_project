@@ -23,6 +23,10 @@ def draw_labels(stage,font,camera_x):
         if 80<x<880:label(small,x,y+137 if i==0 else y-31,f'{i+1}번 차단기 · '+('복구' if stage.breakers[i] else '배전실'),GREEN if stage.breakers[i] else GOLD,178)
     x=stage.charger_position[0]-camera_x
     if 70<x<890:label(small,x,212,'비상 배터리 충전',(143,207,216),154)
+    x=stage.emergency_position[0]-camera_x
+    if 80<x<880:
+        label(small,x,235,'핵실 비상전원 · '+('소진' if stage.emergency_used else '1회'),
+              (139,157,164) if stage.emergency_used else (139,211,223),180)
     x=stage.core_position[0]-camera_x
     if 90<x<870:
         text={'PROTECTED':'그림자 핵 · 보호 중','EXPOSED':f'핵 약화 {stage.core_hits}/2 · 섬광 공격','WEAKENED':'핵 약화 완료','SEALED':'그림자 핵 봉쇄 완료'}[stage.core_state]

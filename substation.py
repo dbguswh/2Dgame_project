@@ -23,6 +23,8 @@ class SubstationStage(Stage):
         self.breakers = [False,False]
         self.breaker_positions = ((1568,96),(2816,288))
         self.charger_position = (240,96)
+        self.emergency_position=(3496,96)
+        self.emergency_used=False
         self.call_positions = ((1664,96),(1936,288))
         self.checkpoints = ((1648,96),(1936,288))
         self.lift = Elevator(upper_y=288)
@@ -37,6 +39,7 @@ class SubstationStage(Stage):
         self.sealed=False
         self.seal_elapsed=0.0
         self.player_feet=96
+        self.player_battery=100
         self.visual_time = 0
         self.power_restore_elapsed = 0
         self.upper_gallery = Solid(1856,268,2880,288,True)
@@ -106,6 +109,21 @@ class SubstationStage(Stage):
         if not self.both_breakers or not self.guard_complete('core'):return 'PROTECTED'
         return 'WEAKENED' if self.core_hits>=2 else 'EXPOSED'
 
+    @property
+    def core_energy_required(self):
+        return max(0,2-self.core_hits)*20
+
+    def emergency_charge(self,player):
+        if self.emergency_used:player.notice='비상전원 사용 완료 · 입구 충전기는 반복 사용 가능'
+        elif self.core_state!='EXPOSED':player.notice='핵을 노출한 뒤 약화용 비상전원을 사용할 수 있습니다'
+        elif player.battery>=self.core_energy_required:player.notice='핵 약화에 필요한 배터리는 이미 확보했습니다'
+        else:
+            amount=self.core_energy_required-player.battery
+            player.battery=self.core_energy_required
+            self.emergency_used=True
+            player.notice=f'핵 약화용 비상전원 +{amount} · 1회 사용 완료'
+        self.player_battery=player.battery
+
     def flash_targets(self,player):
         x,y=self.core_position;body=(x-28,y+42,x+28,y+104)
         pulse=player.flash_effect
@@ -129,6 +147,7 @@ class SubstationStage(Stage):
 
     def before_update(self, player):
         self.player_feet=player.feet_y
+        self.player_battery=player.battery
         # 호출 중인 차에 뒤늦게 착지한 경우도 실제 바닥과 함께 운반한다.
         if self.lift.moving and self.lift.rider is None and self.lift.on_platform(player):
             self.lift.attach(player)
@@ -168,6 +187,7 @@ class SubstationStage(Stage):
         if self.lift.on_platform(player):
             return 'ride',(self.lift.x,self.lift.y),None
         targets = [('charger',self.charger_position,None)]
+        targets.append(('emergency',self.emergency_position,None))
         targets.append(('seal',self.seal_position,None))
         targets += [('breaker',pos,i) for i,pos in enumerate(self.breaker_positions) if not self.breakers[i]]
         targets += [('call',pos,i) for i,pos in enumerate(self.call_positions)]
@@ -183,6 +203,7 @@ class SubstationStage(Stage):
         if kind == 'charger':
             player.battery = player.max_battery
             player.notice = '독립 비상 전원 · 배터리 충전 완료'
+        elif kind=='emergency':self.emergency_charge(player)
         elif kind == 'breaker':
             if obj == 1 and not self.breakers[0]:
                 player.notice = '하부 1번 차단기를 먼저 작동하세요'
@@ -224,6 +245,11 @@ class SubstationStage(Stage):
         kind,pos,obj = target
         if kind == 'supply':
             text = f'E: {ITEM_NAMES[obj.item]} 보급함'
+        elif kind=='emergency':
+            text=('사용 완료 · 입구 충전기 이용' if self.emergency_used else
+                  '핵 노출 후 사용 가능' if self.core_state!='EXPOSED' else
+                  '필요한 배터리 확보 완료' if player.battery>=self.core_energy_required else
+                  f'E: 핵 약화용 {self.core_energy_required}까지 1회 보충')
         elif kind == 'breaker':
             text = f'E: {obj+1}번 차단기 작동' if self.guard_complete('lower' if obj==0 else 'upper') else '금색 표식 침입자 처치 필요'
         elif kind=='seal':text='E: 그림자 핵 봉쇄' if self.core_state=='WEAKENED' else '핵을 약화하면 봉쇄 단말기 활성화'
@@ -245,6 +271,9 @@ class SubstationStage(Stage):
             return '상부 고압실 · 금색 표식 침입자를 처치하세요' if not self.guard_complete('upper') else '상부 고압실 · 2번 차단기를 작동하세요'
         if not self.guard_complete('core'):
             return '핵 봉쇄실 · 동쪽 하강 계단으로 이동하세요' if self.player_feet>200 else '핵 봉쇄실 · 금색 표식 침입자를 처치하세요'
+        if self.core_hits<2 and self.player_battery<self.core_energy_required:
+            return ('배터리 부족 · 핵 왼쪽 비상전원에서 E로 1회 보충하세요' if not self.emergency_used
+                    else '비상전원 소진 · 입구 충전기로 돌아가 배터리를 충전하세요')
         return f'그림자 핵 · 정면에서 섬광으로 약화하세요 ({self.core_hits}/2)' if self.core_hits<2 else '핵 약화 완료 · 오른쪽 봉쇄 단말기에서 E'
 
     def navigation_target(self,player):
@@ -258,6 +287,8 @@ class SubstationStage(Stage):
         else:
             if player.feet_y>200:return (3008,192,'동쪽 하강 계단')
             group='core';goal=(*self.core_position,'그림자 핵 · 섬광 공격') if self.core_hits<2 else (*self.seal_position,'봉쇄 단말기 · E')
+            if self.core_hits<2 and player.battery<self.core_energy_required:
+                goal=(*self.charger_position,'입구 반복 충전기') if self.emergency_used else (*self.emergency_position,'핵 약화용 비상전원 · E')
         for identity in self.guard_groups[group]:
             if identity not in self.defeated_guards:
                 e=next(e for e in self.enemy_placements if e.identity==identity)
@@ -270,7 +301,7 @@ class SubstationStage(Stage):
 
     def capture_state(self):
         return (tuple(self.breakers),self.lift.snapshot(),self.core_gate.progress,self.power_restore_elapsed,
-                tuple(sorted(self.defeated_guards)),self.core_hits,self.sealed,self.seal_elapsed)
+                tuple(sorted(self.defeated_guards)),self.core_hits,self.sealed,self.seal_elapsed,self.emergency_used)
 
     def restore_state(self, state):
         if state:
@@ -278,7 +309,8 @@ class SubstationStage(Stage):
             self.breakers = list(breakers)
             self.lift.restore(lift)
             self.defeated_guards=set(extra[0]) if extra else set()
-            self.core_hits,self.sealed,self.seal_elapsed=extra[1:] if extra else (0,False,0)
+            self.core_hits,self.sealed,self.seal_elapsed=extra[1:4] if extra else (0,False,0)
+            self.emergency_used=extra[4] if len(extra)>4 else False
 
     def restore_after_death(self):
         self.core_flash=0
