@@ -1,0 +1,1 @@
+{"image":"core_guardian.png","source_size":[1536,1024],"reference_height":432,"frames":[{"bounds":[0,0,512,512],"anchor":[256,460]},{"bounds":[512,0,1024,512],"anchor":[768,459]},{"bounds":[1024,0,1536,512],"anchor":[1280,468]},{"bounds":[0,512,512,1024],"anchor":[256,960]},{"bounds":[512,512,1024,1024],"anchor":[768,960]},{"bounds":[1024,512,1536,1024],"anchor":[1280,961]}]}

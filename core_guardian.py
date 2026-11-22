@@ -1,0 +1,148 @@
+"""핵실 전용 수호자. 예고·갑각 노출·두 단계 패턴을 가진 최종 교전."""
+from brute import Brute
+from combat import front_box
+from guardian_wave import GroundWave
+
+
+class CoreGuardian(Brute):
+    kind='guardian'
+    MAX_HEALTH=280
+
+    def __init__(self,*args,**kwargs):
+        super().__init__(*args,**kwargs)
+        self.motion.width,self.motion.height=64,124
+        self.awake=False;self.phase_shown=False;self.pattern_index=0
+        self.extra_wave=0;self.wave_delay=0;self.strike_hit=False
+        self.recovery_duration=1.4;self.state='DORMANT'
+
+    @property
+    def phase(self):return 2 if self.health<=self.max_health/2 else 1
+
+    @property
+    def guarding(self):
+        return (self.alive and self.armor_open_remaining<=0 and
+                self.state not in ('RECOVER','STUNNED','RETREAT','LIGHT_WAIT','DARK_PATROL','PHASE_SHIFT'))
+
+    def reset(self):
+        super().reset()
+        self.awake=False;self.phase_shown=False;self.pattern_index=0
+        self.extra_wave=0;self.wave_delay=0;self.strike_hit=False
+        self.recovery_duration=1.4;self.state='DORMANT'
+
+    def cancel_preparation(self):
+        self.extra_wave=0;self.attack_event=self.shot_event=None;self.shot_target=None
+        self.strike_hit=True
+
+    def take_damage(self,*args,**kwargs):
+        if not self.awake:return False
+        hit=super().take_damage(*args,**kwargs)
+        if not self.alive:
+            self.cancel_preparation();self.clear_projectiles()
+        return hit
+
+    def receive_weapon(self,*args,**kwargs):
+        if not self.awake:return False
+        hit=super().receive_weapon(*args,**kwargs)
+        if hit and self.state=='STUNNED':self.cancel_preparation()
+        return hit
+
+    def receive_flash(self,*args,**kwargs):
+        hit=super().receive_flash(*args,**kwargs)
+        if hit:self.cancel_preparation()
+        return hit
+
+    def receive_bomb(self,*args,**kwargs):
+        hit=super().receive_bomb(*args,**kwargs)
+        if hit:self.cancel_preparation();self.recovery_duration=1.5
+        return hit
+
+    def mark_attack_contact(self):self.strike_hit=True
+
+    def get_attack_box(self):
+        if not self.alive or self.state!='BOSS_SLAM' or self.strike_hit:return None
+        return front_box(self.x,self.face_dir,8,136,self.feet_y,self.feet_y+90,self.solids)
+
+    def recover(self,duration):
+        self.cancel_preparation();self.recovery_duration=duration;self._enter('RECOVER');self.is_moving=False
+
+    def release_wave(self):
+        self.bolts.append(GroundWave(self.x+self.face_dir*48,self.feet_y,self.face_dir,280 if self.phase==2 else 230))
+
+    def update(self,dt,player,stage,light=None):
+        dt=max(0,dt);self.solids=stage.solids;self.active_light=light
+        self.escape_route=(3200,3808);self.attack_event=self.shot_event=None
+        self.block_flash=max(0,self.block_flash-dt)
+        self.armor_open_remaining=max(0,self.armor_open_remaining-dt)
+        was_stunned=self.stun_remaining>0
+        self.stun_remaining=max(0,self.stun_remaining-dt)
+        if self.impact is not None:
+            self.impact.update(dt)
+            if not self.impact.active:self.impact=None
+        if self.alive and light is not None and light.illuminates(self.get_bb()):
+            self.hit_pause.reset();self.knockback_remaining=0
+        frozen=self.hit_pause.remaining>0;dt=self.hit_pause.consume(dt)
+        if frozen and dt<=0:return
+        self.state_time+=dt;self.hurt_time=max(0,self.hurt_time-dt)
+        if not self.alive:
+            self.is_moving=False
+            if self.state_time>=.8:self.state='DEAD'
+            return
+        if not getattr(stage,'boss_active',False):
+            self.awake=False;self.is_moving=False;return
+        self.awake=True
+        self._update_knockback(dt)
+        if light is not None and light.active and light.illuminates(self.get_bb()):self.cancel_preparation()
+        if self._update_light_response(dt,player,stage,light):return
+        if was_stunned:
+            self.cancel_preparation();self.is_moving=False
+            if self.stun_remaining<=0:self.recover(1.4)
+            return
+        if self.phase==2 and not self.phase_shown:
+            self.phase_shown=True;self.cancel_preparation();self._enter('PHASE_SHIFT');return
+        if self.state=='PHASE_SHIFT':
+            self.is_moving=False
+            if self.state_time>=.75-1e-8:self.recover(1.4)
+            return
+        if self.state in ('DORMANT','PATROL','RETREAT','LIGHT_WAIT','DARK_PATROL','STUNNED'):
+            self.recover(.6);return
+        if self.state=='RECOVER':
+            self.is_moving=False
+            if self.state_time>=self.recovery_duration-1e-8:self._enter('BOSS_CHASE')
+            return
+        if self.state=='BOSS_CHASE':
+            self.face_dir=1 if player.x>self.x else -1
+            if self.pattern_index%2==0:
+                if abs(player.x-self.x)>118:
+                    self._move(dt,self.face_dir,85 if self.phase==2 else 72,stage);return
+                self._enter('SLAM_WINDUP')
+            else:self._enter('WAVE_WINDUP')
+            self.pattern_index+=1;self.is_moving=False;return
+        if self.state=='SLAM_WINDUP':
+            if self.state_time>=(.65 if self.phase==2 else .85)-1e-8:
+                self._enter('BOSS_SLAM');self.strike_hit=False
+            return
+        if self.state=='BOSS_SLAM':
+            if self.state_time<.24:self.attack_event=self.get_attack_box()
+            else:self.recover(1.4)
+            return
+        if self.state=='WAVE_WINDUP':
+            if self.state_time>=(.8 if self.phase==2 else 1)-1e-8:
+                self.release_wave();self.extra_wave=1 if self.phase==2 else 0
+                self.wave_delay=.45;self._enter('WAVE_RELEASE')
+            return
+        if self.state=='WAVE_RELEASE':
+            self.wave_delay-=dt
+            if self.extra_wave and self.wave_delay<=1e-8:
+                self.release_wave();self.extra_wave=0
+            if not self.extra_wave and self.state_time>=.5:self.recover(1.5)
+
+    def draw(self,camera_x=0,signals=True):
+        if self.state=='DEAD':return
+        from enemy_art import draw_enemy
+        frame=5 if not self.alive else 4 if self.hurt_time>0 or self.state=='PHASE_SHIFT' else 1 if self.state=='SLAM_WINDUP' else 2 if self.state=='BOSS_SLAM' else 3 if self.state in ('WAVE_WINDUP','WAVE_RELEASE') else 0
+        draw_enemy(self,'core_guardian',frame,camera_x,opacity_scale=.65 if not self.awake else 1)
+        if signals:self.draw_signals(camera_x)
+
+    def draw_signals(self,camera_x=0,show_health=True):
+        from guardian_view import draw_guardian_signals
+        draw_guardian_signals(self,camera_x)
