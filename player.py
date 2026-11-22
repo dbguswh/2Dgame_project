@@ -954,6 +954,7 @@ class Player:
             return False
         self.health -= 1
         self.hit_pause.reset()
+        self.context_motion=None
         self.cancel_bomb_aim()
         self.cancel_halo_aim()
         self.cancel_heavy_charge()

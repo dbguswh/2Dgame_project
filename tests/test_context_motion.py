@@ -97,3 +97,20 @@ class ContextMotionTests(unittest.TestCase):
         self.p.x,self.p.feet_y=self.s.seal_position;self.s.interact(self.p)
         self.assertFalse(self.s.sealed);self.s.update(.8);self.s.interact(self.p)
         self.assertTrue(self.s.sealed)
+
+    def test_damage_and_restart_clear_interaction_pose_without_granting_immunity(self):
+        self.p.invulnerability=0;self.p.begin_context('console',.45)
+        self.assertTrue(self.p.take_damage());self.assertEqual(self.p.health,2)
+        self.assertIsNone(self.p.context_motion)
+        self.p.begin_context('arrive',.28);self.g.restart_stage()
+        self.assertIsNone(self.p.context_motion)
+
+    def test_pause_during_seal_freezes_light_injection_and_preserves_paid_energy(self):
+        self.s.breakers=[True,True];self.s.defeated_guards.update(self.s.guard_groups['core'])
+        self.s.core_cut=True;self.s.core_cut_elapsed=.8;self.p.battery=0
+        self.p.x,self.p.feet_y=self.s.seal_position;self.s.interact(self.p);self.g.update(.9)
+        old=(self.s.seal_elapsed,self.p.context_motion.elapsed,self.p.battery)
+        self.tap(pico2d.SDLK_ESCAPE);self.g.update(3)
+        self.assertEqual(old,(self.s.seal_elapsed,self.p.context_motion.elapsed,self.p.battery))
+        self.tap(pico2d.SDLK_ESCAPE);self.g.update(.2)
+        self.assertGreater(self.s.seal_elapsed,old[0]);self.assertEqual(self.p.battery,0)
