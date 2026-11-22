@@ -18,6 +18,7 @@ def label(font,x,y,text,color=GOLD,width=150):
 
 def draw_labels(stage,font,camera_x):
     small,_=fonts()
+    if stage.boss_started and not stage.guard_complete('core'):return
     for i,(wx,y) in enumerate(stage.breaker_positions):
         x=wx-camera_x
         if 80<x<880:label(small,x,y+137 if i==0 else y-31,f'{i+1}번 차단기 · '+('복구' if stage.breakers[i] else '배전실'),GREEN if stage.breakers[i] else GOLD,178)
@@ -36,6 +37,9 @@ def draw_labels(stage,font,camera_x):
 
 
 def draw_guidance(stage,player,camera_x):
+    from guardian_view import draw_arena_signals
+    draw_arena_signals(stage,camera_x)
+    if stage.boss_started and not stage.guard_complete('core'):return
     small,_=fonts();wx,y,name=stage.navigation_target(player);x=wx-camera_x
     near=abs(wx-player.x)<=48 and abs(y-player.feet_y)<=8
     if not near and not stage.controls_locked:

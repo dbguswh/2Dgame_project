@@ -6,7 +6,7 @@ from halo import HALO_COOLDOWN
 
 def restore_enemies(enemies, stage):
     for enemy in enemies:
-        if stage.fixture_powered or stage.is_temporarily_lit(enemy.get_bb()):
+        if stage.fixture_powered or getattr(stage,'is_permanently_defeated',lambda identity:False)(enemy.identity) or stage.is_temporarily_lit(enemy.get_bb()):
             enemy.dissolve()
             # 진입·부활 시 이미 밝은 곳에는 소멸 중인 적도 새로 표시하지 않는다.
             enemy.state='DEAD'

@@ -21,12 +21,12 @@ class EnemyVariantTests(unittest.TestCase):
 
     def test_stage_compositions_and_respawn_actor_types(self):
         for stage,expected in ((HospitalStage(),{'shade':9,'wraith':2}),
-                               (SubstationStage(),{'shade':4,'brute':5,'wraith':1})):
+                               (SubstationStage(),{'shade':4,'brute':4,'guardian':1,'wraith':1})):
             self.assertEqual(Counter(e.kind for e in stage.enemy_placements),expected)
             for placement in stage.enemy_placements:
                 actor=create_enemy(placement)
                 actor.health=0;actor.reset()
-                self.assertEqual(actor.health,140 if placement.kind=='brute' else 100)
+                self.assertEqual(actor.health,280 if placement.kind=='guardian' else 140 if placement.kind=='brute' else 100)
 
     def test_brute_front_blocks_but_rear_and_recovery_are_vulnerable(self):
         b=Brute(500,96,combat_bounds=(0,1000));b.face_dir=-1

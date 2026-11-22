@@ -33,6 +33,7 @@ def draw_choices(font, items, selection, start_y=270):
 def draw_game(game, font, show_hud=True):
     player, stage = game.player, game.stage
     camera_x = camera_offset(player.x, stage.width, SCREEN_WIDTH)
+    if hasattr(stage,'camera_position'):camera_x=stage.camera_position(player,camera_x)
     shake = sum(enemy.impact.shake_x for enemy in game.enemies if enemy.impact is not None)
     camera_x = max(0, min(stage.width - SCREEN_WIDTH, camera_x + max(-3, min(3, shake))))
     reveal=game.bridge_reveal
@@ -111,6 +112,9 @@ def draw_game(game, font, show_hud=True):
         prompt_x = max(20, min(SCREEN_WIDTH - 220, x - camera_x - 55))
         font.draw(prompt_x, min(y + 132, 430), label, (255, 223, 137))
     draw_controls(player,font)
+    if stage.stage_id=='substation':
+        from guardian_view import draw_boss_hud
+        draw_boss_hud(stage,font)
     small,_=control_fonts()
     for slot, label in enumerate(('치료제', '속도', '광탄', '보호막')):
         x = 616 + slot * 82

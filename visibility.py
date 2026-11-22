@@ -79,6 +79,9 @@ def build_field(stage, player, camera_x, width=960, height=540):
                  144, 136, 0.68)
     start_x, start_y = stage.start
     field.reveal(start_x - camera_x, start_y + 88, 172, 184, 0.78)
+    # 자체 발광 설비/보스의 시인성은 전투용 고정 조명·R 판정과 분리한다.
+    for x,y,rx,ry,strength in getattr(stage,'visual_reveals',()):
+        field.reveal(x-camera_x,y,rx,ry,strength)
     permanent_regions=getattr(stage,'permanent_light_regions',())
     for region in getattr(stage, 'local_light_regions', getattr(stage, 'fixed_light_regions', ())):
         permanent=region in permanent_regions

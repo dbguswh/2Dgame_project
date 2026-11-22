@@ -19,7 +19,9 @@ class SubstationRouteTests(unittest.TestCase):
         self.p.x,self.p.feet_y=pos;self.p.motion.on_ground=True;self.p.motion.velocity_y=0
 
     def kill(self,index):
-        e=self.g.enemies[index];e.take_damage(amount=e.max_health)
+        e=self.g.enemies[index]
+        if e.kind=='guardian':e.awake=True
+        e.take_damage(amount=e.max_health)
         self.s.update_combat_seals(self.g.enemies)
 
     def interact(self,pos):

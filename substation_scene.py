@@ -29,6 +29,8 @@ class SubstationScene:
             x=i*960-camera_x
             if x+960>=0 and x<=width:self.image.clip_draw(*self.data['frames'][key],x+480,336,960,480)
         self.floor(camera_x,width)
+        from guardian_view import draw_arena
+        draw_arena(stage,camera_x)
         self.network(stage,camera_x)
         for solid in stage.base_solids[1:]:
             if solid.right<camera_x or solid.left>camera_x+width:continue
