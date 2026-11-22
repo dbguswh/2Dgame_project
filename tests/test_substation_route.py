@@ -136,6 +136,7 @@ class SubstationRouteTests(unittest.TestCase):
         self.g.update(2.01);self.assertEqual(self.g.state,'ENDING')
         self.assertTrue(all(p.state=='SEALED' for p in self.s.respawns.points))
         old=self.s.capture_state();self.g.update(5);self.assertEqual(self.s.capture_state(),old)
+        tap(self.g,pico2d.SDLK_SPACE)
         tap(self.g,pico2d.SDLK_e)
         self.assertEqual(self.g.state,'PLAY');self.assertFalse(self.g.stage.sealed)
 

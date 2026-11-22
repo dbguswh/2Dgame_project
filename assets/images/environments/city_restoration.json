@@ -1,0 +1,6 @@
+{
+  "image": "city_restoration.png",
+  "source_size": [1536, 1024],
+  "dark": [0, 512, 1536, 512],
+  "restored": [0, 0, 1536, 512]
+}

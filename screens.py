@@ -72,6 +72,10 @@ def draw_game(game, font, show_hud=True):
     if reveal is not None and reveal.active:
         reveal.draw(font,SCREEN_WIDTH,SCREEN_HEIGHT)
         return
+    if getattr(stage,'sealed',False):
+        from ending_view import draw_seal
+        draw_seal(stage,camera_x,font)
+        return
     if game.show_debug:
         stage.draw_debug(camera_x)
         player.draw_debug(camera_x)
@@ -143,15 +147,12 @@ def draw_session(game, font, menu_font, title_font):
         else:draw_management(game, font, menu_font)
     elif game.state=='TRANSITION':
         draw_stage_transition(game,font,menu_font)
+    elif game.state=='ENDING':
+        from ending_view import draw_ending
+        draw_ending(game,font,menu_font)
     elif game.state in ('PLAY', 'PAUSED', 'STAGE_CLEAR', 'TRANSITION','ENDING'):
         draw_game(game, font, show_hud=game.state=='PLAY')
-        if game.state=='ENDING':
-            from upgrades import CORE_UPGRADES
-            minutes,seconds=divmod(int(game.play_time),60)
-            equipment='·'.join(u.name for u in CORE_UPGRADES if u.key in game.player.core_upgrades) or '기본 장비'
-            choice_overlay(menu_font,'도시 전력 복구 완료',('변전소 다시하기','타이틀로','나가기'),
-                           game.selection,f'복구 {len(game.completed_stage_ids)}/3 · {equipment} · {minutes:02}:{seconds:02}',escape_label='타이틀')
-        elif game.state == 'PAUSED':
+        if game.state == 'PAUSED':
             warning='구간 진행과 자원을 초기화합니다.' if game.selection==1 else ''
             choice_overlay(menu_font,'일시정지',game.PAUSE_ITEMS,game.selection,
                            '플레이 시간과 모든 효과가 멈춰 있습니다.',warning)

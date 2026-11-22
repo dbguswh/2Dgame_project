@@ -5,6 +5,7 @@ import pico2d
 from enemy import Shade
 from enemy_factory import create_enemy
 from bridge_reveal import BridgeReveal
+from restoration_ending import RestorationEnding
 from player import Player
 from residential import ResidentialStage
 from hospital import HospitalStage
@@ -38,6 +39,7 @@ class GameSession:
         self.transition_swapped = False
         self.bridge_reveal = None
         self.weapon_tip_open = False
+        self.ending = None
 
     @property
     def running(self):
@@ -60,6 +62,7 @@ class GameSession:
         self.state = 'PLAY'
 
     def restart_stage(self):
+        self.ending = None
         self.weapon_tip_open=False
         self.bridge_reveal = None
         self.completed_stage_ids.discard(self.stage.stage_id)
@@ -176,6 +179,10 @@ class GameSession:
                     self.state = 'QUIT'
 
         elif self.state=='ENDING' and new_press:
+            if self.ending is not None and not self.ending.ready:
+                if event.key==pico2d.SDLK_ESCAPE:self.ending.paused=not self.ending.paused
+                elif event.key==pico2d.SDLK_SPACE and self.ending.skip():self.clear_input()
+                return
             if event.key in (pico2d.SDLK_UP,pico2d.SDLK_DOWN):
                 self.selection=(self.selection+(-1 if event.key==pico2d.SDLK_UP else 1))%3
             elif event.key==pico2d.SDLK_ESCAPE:self.return_to_title()
@@ -262,6 +269,9 @@ class GameSession:
         if self.state == 'TITLE':
             self.title_time += max(0.0,min(delta_time,.1))
             return
+        if self.state=='ENDING':
+            if self.ending is not None:self.ending.update(delta_time)
+            return
         if self.state == 'TRANSITION':
             self.transition_elapsed = min(self.TRANSITION_TIME, self.transition_elapsed + max(0, delta_time))
             if self.transition_elapsed >= self.TRANSITION_TIME/2 and not self.transition_swapped:
@@ -289,8 +299,9 @@ class GameSession:
             if self.stage.completed:
                 self.completed_stage_ids.add(self.stage.stage_id)
                 self.state = 'ENDING' if self.stage.stage_id=='substation' else 'STAGE_CLEAR'
+                if self.state=='ENDING':self.ending=RestorationEnding()
                 self.selection = 0
-                self.player.clear_input()
+                self.clear_input()
 
     def _finish_bridge_reveal(self):
         self.stage.apply_rewards(self.player)
@@ -299,6 +310,7 @@ class GameSession:
         self.records.remember(self.player,self.stage)
 
     def close_world(self):
+        self.ending=None
         self.weapon_tip_open=False
         self.bridge_reveal=None
         self.title_time = 0.0

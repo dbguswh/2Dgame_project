@@ -23,6 +23,8 @@ def clear_resources():
     clear_cases()
     from title_view import clear_resources as clear_title
     clear_title()
+    from ending_view import clear_resources as clear_ending
+    clear_ending()
     from enemy_art import clear_resources as clear_new_actors
     clear_new_actors()
     from controls_view import clear_resources as clear_controls
