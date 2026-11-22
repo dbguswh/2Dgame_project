@@ -174,6 +174,18 @@ class Wraith(Shade):
         if not self.alive:return
         import pico2d
         from effects import blended,glow
+        if self.hurt_time>0:
+            # 피격 자세가 어둠에 묻히지 않도록 짧게 드러낸다. 전투 빛은 추가하지 않는다.
+            from enemy_art import draw_enemy
+            from math import pi
+            ratio=self.hurt_time/max(.001,self.hurt_duration)
+            draw_enemy(self,'wraith',5,camera_x,opacity_scale=.7*ratio,
+                       rotation=-self.hit_direction*.12*pi*ratio,recoil=self.hit_direction*9*ratio)
+            with blended():
+                for dy in (14,38):
+                    x=self.x-camera_x-self.hit_direction*33
+                    pico2d.draw_line(x,self.feet_y+dy,x-self.hit_direction*14,self.feet_y+dy+5,
+                                      255,220,174,a=int(210*ratio))
         with blended():
             # 몸통 전체를 밝히지 않고 눈에 띄는 핵만 남겨 공중 위협을 읽게 한다.
             glow(self.x-camera_x,self.feet_y+24,5,(234,75,186),alpha=105)
