@@ -64,3 +64,9 @@ class EndingSessionTests(unittest.TestCase):
         self.g.update(9);self.assertTrue(self.g.ending.ready)
         self.assertEqual(self.g.state,'ENDING');self.tap(pico2d.SDLK_DOWN);self.tap(pico2d.SDLK_e)
         self.assertEqual(self.g.state,'TITLE');self.assertIsNone(self.g.ending)
+
+    def test_held_e_remains_held_across_skip_and_cannot_restart(self):
+        key(self.g,pico2d.SDLK_e);self.g.update(2);self.tap(pico2d.SDLK_SPACE)
+        key(self.g,pico2d.SDLK_e);self.assertEqual(self.g.state,'ENDING')
+        key(self.g,pico2d.SDLK_e,False);self.tap(pico2d.SDLK_e)
+        self.assertEqual(self.g.state,'PLAY')

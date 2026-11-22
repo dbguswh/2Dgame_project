@@ -62,6 +62,9 @@ class GameSession:
         self.state = 'PLAY'
 
     def restart_stage(self):
+        if self.ending is not None:
+            from ending_view import clear_resources
+            clear_resources()
         self.ending = None
         self.weapon_tip_open=False
         self.bridge_reveal = None
@@ -181,7 +184,7 @@ class GameSession:
         elif self.state=='ENDING' and new_press:
             if self.ending is not None and not self.ending.ready:
                 if event.key==pico2d.SDLK_ESCAPE:self.ending.paused=not self.ending.paused
-                elif event.key==pico2d.SDLK_SPACE and self.ending.skip():self.clear_input()
+                elif event.key==pico2d.SDLK_SPACE and self.ending.skip():self.player.clear_input()
                 return
             if event.key in (pico2d.SDLK_UP,pico2d.SDLK_DOWN):
                 self.selection=(self.selection+(-1 if event.key==pico2d.SDLK_UP else 1))%3
@@ -301,7 +304,7 @@ class GameSession:
                 self.state = 'ENDING' if self.stage.stage_id=='substation' else 'STAGE_CLEAR'
                 if self.state=='ENDING':self.ending=RestorationEnding()
                 self.selection = 0
-                self.clear_input()
+                self.player.clear_input()
 
     def _finish_bridge_reveal(self):
         self.stage.apply_rewards(self.player)
@@ -310,6 +313,9 @@ class GameSession:
         self.records.remember(self.player,self.stage)
 
     def close_world(self):
+        if self.ending is not None:
+            from ending_view import clear_resources
+            clear_resources()
         self.ending=None
         self.weapon_tip_open=False
         self.bridge_reveal=None
