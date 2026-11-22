@@ -289,7 +289,13 @@ class GameSession:
                 if not self.bridge_reveal.active:self._finish_bridge_reveal()
                 return
             was_powered=self.stage.fixture_powered
+            lift=getattr(self.stage,'lift',None)
+            was_riding=lift is not None and lift.moving and lift.rider is self.player
             update_world(delta_time, self.player, self.enemies, self.stage, self.records)
+            if was_riding and not lift.moving and not self.stage.controls_locked:
+                # 탑승 중 누른 이동만 도착 뒤 이어 받는다. 공격/점프/E는 재생하지 않는다.
+                movement={pico2d.SDLK_LEFT,pico2d.SDLK_RIGHT,pico2d.SDLK_LSHIFT,pico2d.SDLK_RSHIFT}
+                self.player.pressed_keys.update(self.pressed_keys & movement)
             if self.stage.stage_id=='residential' and not was_powered and self.stage.fixture_powered:
                 self.bridge_reveal=BridgeReveal.start(self.player,self.stage)
                 self.player.clear_input()
