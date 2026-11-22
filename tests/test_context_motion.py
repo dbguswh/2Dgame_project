@@ -50,6 +50,7 @@ class ContextMotionTests(unittest.TestCase):
     def test_failed_breaker_has_no_success_pose_and_charge_does(self):
         self.p.x,self.p.feet_y=self.s.breaker_positions[0];self.s.interact(self.p)
         self.assertIsNone(self.p.context_motion)
+        self.s.breakers[0]=True
         self.p.x,self.p.feet_y=self.s.charger_position;self.p.battery=0;self.s.interact(self.p)
         self.assertEqual(self.p.battery,100);self.assertEqual(self.p.context_motion.kind,'console')
 

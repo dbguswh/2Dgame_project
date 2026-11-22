@@ -23,7 +23,7 @@ class SubstationStage(Stage):
         self.start = (160,96)
         self.breakers = [False,False]
         self.breaker_positions = ((1568,96),(2816,288))
-        self.charger_position = (240,96)
+        self.charger_position = (1920,96)
         self.emergency_position=(3496,96)
         self.emergency_used=False
         self.call_positions = ((1664,96),(1936,288))
@@ -142,7 +142,7 @@ class SubstationStage(Stage):
         return 0 if self.core_cut else 10
 
     def emergency_charge(self,player):
-        if self.emergency_used:player.notice='비상전원 사용 완료 · 입구 충전기는 반복 사용 가능'
+        if self.emergency_used:player.notice='비상전원 사용 완료 · 승강기 하부 충전소 이용'
         elif self.core_state!='EXPOSED':player.notice='핵 노출 후 봉인 절단용 비상전원을 사용할 수 있습니다'
         elif player.battery>=self.core_energy_required:player.notice='광륜 봉인 절단에 필요한 배터리는 이미 확보했습니다'
         else:
@@ -252,9 +252,12 @@ class SubstationStage(Stage):
         kind,position,obj = target
         operated=False
         if kind == 'charger':
-            player.battery = player.max_battery
-            player.notice = '독립 비상 전원 · 배터리 충전 완료'
-            operated=True
+            if not self.breakers[0]:
+                player.notice='1번 차단기를 복구하면 충전소를 사용할 수 있습니다'
+            else:
+                player.battery = player.max_battery
+                player.notice = '배터리 충전소 · 최대 충전 완료'
+                operated=True
         elif kind=='emergency':
             before=player.battery;self.emergency_charge(player);operated=player.battery>before
         elif kind == 'breaker':
@@ -305,7 +308,7 @@ class SubstationStage(Stage):
         if kind == 'supply':
             text = f'E: {ITEM_NAMES[obj.item]} 보급함'
         elif kind=='emergency':
-            text=('사용 완료 · 입구 충전기 이용' if self.emergency_used else
+            text=('사용 완료 · 승강기 하부 충전소 이용' if self.emergency_used else
                   '핵 노출 후 사용 가능' if self.core_state!='EXPOSED' else
                   '필요한 배터리 확보 완료' if player.battery>=self.core_energy_required else
                   f'E: 광륜용 배터리 {self.core_energy_required}까지 1회 보충')
@@ -316,7 +319,8 @@ class SubstationStage(Stage):
             text = ('1번 차단기 전원 필요' if not self.breakers[0] else '승강기 이동 중' if self.lift.moving
                     else 'E: 반대 층으로 이동' if kind == 'ride' else 'E: 승강기 호출')
         else:
-            text = 'E: 배터리 충전'
+            text = 'E: 배터리 최대 충전' if self.breakers[0] else '1번 차단기 복구 후 충전 가능'
+        if kind=='charger':return pos[0],pos[1]+20,text
         return *pos,text
 
     @property
@@ -332,7 +336,7 @@ class SubstationStage(Stage):
             return '핵 수호자 · 예고를 피하고 갑각이 열릴 때 반격하세요' if self.boss_started else '핵 봉쇄실 · 동쪽 하강 계단으로 진입하세요'
         if not self.core_cut and self.player_battery<self.core_energy_required:
             return ('배터리 부족 · 핵 왼쪽 비상전원에서 E로 1회 보충하세요' if not self.emergency_used
-                    else '비상전원 소진 · 입구 충전기로 돌아가 배터리를 충전하세요')
+                    else '비상전원 소진 · 승강기 하부 충전소로 돌아가세요')
         return '그림자 핵 · 광륜으로 금색 봉인 고리를 끊으세요' if not self.core_cut else '봉인 해제 · 오른쪽 단말기에서 E로 빛 주입'
 
     def navigation_target(self,player):
@@ -348,7 +352,7 @@ class SubstationStage(Stage):
             if not self.guard_complete('core'):return (3504,96,'핵 수호자') if self.boss_started else (3232,96,'핵 봉쇄실 진입')
             group='core';goal=(*self.core_position,'봉인 고리 · 광륜') if not self.core_cut else (*self.seal_position,'빛 주입 단말기 · E')
             if not self.core_cut and player.battery<self.core_energy_required:
-                goal=(*self.charger_position,'입구 반복 충전기') if self.emergency_used else (*self.emergency_position,'광륜용 비상전원 · E')
+                goal=(*self.charger_position,'승강기 하부 충전소') if self.emergency_used else (*self.emergency_position,'광륜용 비상전원 · E')
         for identity in self.guard_groups[group]:
             if identity not in self.defeated_guards:
                 e=next(e for e in self.enemy_placements if e.identity==identity)

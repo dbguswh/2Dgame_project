@@ -53,7 +53,16 @@ class SubstationScene:
                 pico2d.draw_line(x+3,y+60,x+11,y+60,*color)
                 with blended():glow(x,y+60,12,color,alpha=65)
         x,y=stage.charger_position
-        if -75<x-camera_x<width+75:self.sprite('charger',x-camera_x,y,88,66)
+        if -75<x-camera_x<width+75:
+            sx=x-camera_x
+            # 승강기 프레임·호출 패널과 떨어진 아래층 정비 벽면이다.
+            pico2d.draw_rectangle(sx-44,y,sx+44,y+103,24,41,53,filled=True)
+            segment((sx-44,y+104),(sx+44,y+104),(111,133,139),3)
+            self.sprite('charger',sx,y,88,66,opacity=1 if stage.breakers[0] else .55)
+            color=(139,224,228) if stage.breakers[0] else (231,184,99)
+            for dx in (-33,33):
+                segment((sx+dx,y+88),(sx+dx,y+94),color,3)
+            with blended():glow(sx,y+72,20,color,alpha=55)
         x,y=stage.emergency_position;x-=camera_x
         if -65<x<width+65:
             self.sprite('charger',x,y,68,44,opacity=.55 if stage.emergency_used else 1)

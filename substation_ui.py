@@ -24,7 +24,8 @@ def draw_labels(stage,font,camera_x):
         x=wx-camera_x
         if 80<x<880:label(small,x,y+137 if i==0 else y-31,f'{i+1}번 차단기 · '+('복구' if stage.breakers[i] else '배전실'),GREEN if stage.breakers[i] else GOLD,178)
     x=stage.charger_position[0]-camera_x
-    if 70<x<890:label(small,x,212,'비상 배터리 충전',(143,207,216),154)
+    if 70<x<890:label(small,x,212,'배터리 충전소' if stage.breakers[0] else '충전소 · 전원 대기',
+                           (143,207,216) if stage.breakers[0] else GOLD,178)
     x=stage.emergency_position[0]-camera_x
     if 80<x<880:
         label(small,x,235,'광륜용 비상전원 · '+('소진' if stage.emergency_used else '1회'),

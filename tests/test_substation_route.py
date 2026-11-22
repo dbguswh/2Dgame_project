@@ -74,7 +74,7 @@ class SubstationRouteTests(unittest.TestCase):
         targets=[(b.x,b.feet_y) for b in self.s.supply_boxes]+[self.s.charger_position,self.s.seal_position]
         for x,y in targets:
             self.assertTrue(any(f.left+12<=x<=f.right-12 and f.top==y for f in self.s.base_solids),(x,y))
-        self.p.battery=0;self.interact(self.s.charger_position)
+        self.s.breakers[0]=True;self.p.battery=0;self.interact(self.s.charger_position)
         self.assertEqual(self.p.battery,self.p.max_battery)
 
     def test_fallen_player_is_guided_to_ground_call_panel_when_lift_is_upstairs(self):
@@ -91,7 +91,7 @@ class SubstationRouteTests(unittest.TestCase):
         self.assertEqual(self.p.battery,60)
         self.s.collect_pickups(self.p);self.assertEqual(self.p.battery,60)
 
-    def test_empty_battery_can_walk_back_from_core_and_jump_both_ground_covers(self):
+    def test_empty_battery_can_walk_back_from_core_to_lower_service_bay(self):
         self.energize();m=Motion(3360,96)
         def move(target):
             direction=1 if target>m.x else -1
@@ -104,7 +104,7 @@ class SubstationRouteTests(unittest.TestCase):
             for _ in range(120):
                 m.step(1/120,0,self.s.solids,self.s.width)
                 if m.on_ground:break
-        hop(3288);move(1024);hop(944);move(240)
+        hop(3288);move(self.s.charger_position[0])
         self.assertEqual(m.feet_y,96)
         self.p.battery=0;self.interact((m.x,m.feet_y))
         self.assertEqual(self.p.battery,self.p.max_battery)
