@@ -89,7 +89,10 @@ class SubstationStage(Stage):
     def visual_reveals(self):
         boss=self.boss_actor
         if boss is None or not boss.alive or not self.boss_started:return ()
-        return ((boss.x,boss.feet_y+76,164,137,.3+.25*min(1,self.boss_intro/1.1)),)
+        devices=self.boss_devices
+        return ((boss.x,boss.feet_y+76,164,137,.3+.25*min(1,self.boss_intro/1.1)),
+                (3296,168,85,115,.88 if not devices.overload_used else .38),
+                (3472,devices.coil_y+20 if devices.coil_state in ('WARNING','FALLING') else 280,90,110,.9))
 
     def is_permanently_defeated(self,identity):
         return identity in self.guard_groups['core'] and self.guard_complete('core')

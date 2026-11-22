@@ -35,6 +35,9 @@ def draw_game(game, font, show_hud=True):
     camera_x = camera_offset(player.x, stage.width, SCREEN_WIDTH)
     if hasattr(stage,'camera_position'):camera_x=stage.camera_position(player,camera_x)
     shake = sum(enemy.impact.shake_x for enemy in game.enemies if enemy.impact is not None)
+    if stage.stage_id=='substation':
+        from boss_devices_view import camera_shake
+        shake+=camera_shake(stage)
     camera_x = max(0, min(stage.width - SCREEN_WIDTH, camera_x + max(-3, min(3, shake))))
     reveal=game.bridge_reveal
     if reveal is not None and reveal.active:camera_x=reveal.camera_x
