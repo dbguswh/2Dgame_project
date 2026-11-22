@@ -23,6 +23,7 @@ class Wraith(Shade):
         self.dive_target=None
         self.dive_hit=False
         self.dive_cooldown=1.2
+        self.reel_remaining=0
         self.state='FLY_PATROL'
         self.can_shoot=False
 
@@ -34,6 +35,17 @@ class Wraith(Shade):
         self.dive_target=None
         self.dive_hit=False
         self.dive_cooldown=1.2
+        self.reel_remaining=0
+
+    def receive_weapon(self,direction,point,kind='sword',heavy=False):
+        hit=super().receive_weapon(direction,point,kind,heavy)
+        if hit and self.alive and kind=='ring':
+            self.dive_target=None;self.dive_hit=True;self.attack_event=None
+            self.reel_remaining=.32
+            self.hurt_duration=self.hurt_time=.32
+            self.dive_cooldown=max(self.dive_cooldown,1.2)
+            if self.stun_remaining<=0:self._enter('REEL')
+        return hit
 
     def _free(self,x,y):
         box=(x-24,y,x+24,y+48)
@@ -83,11 +95,13 @@ class Wraith(Shade):
         self.clock+=max(0,dt)
         self.state_time+=max(0,dt)
         self.hurt_time=max(0,self.hurt_time-dt)
+        self.reel_remaining=max(0,self.reel_remaining-dt)
         self.dive_cooldown=max(0,self.dive_cooldown-dt)
         if not self.alive:
             if self.state_time>=.8:self.state='DEAD'
             return
         if light is not None and light.illuminates(self.get_bb()):
+            self.reel_remaining=0
             self._enter('RETREAT') if self.state!='RETREAT' else None
             self.dive_target=None;self.dive_cooldown=1.5
             candidates=[]
@@ -103,6 +117,11 @@ class Wraith(Shade):
             self.stun_remaining=max(0,self.stun_remaining-dt)
             self._enter('STUNNED') if self.state!='STUNNED' else None
             return
+        if self.reel_remaining>0:
+            self.attack_event=None;self.is_moving=False
+            return
+        if self.state=='REEL':
+            self._enter('FLY_PATROL')
         if self.state in ('STUNNED','RETREAT'):
             self._enter('FLY_PATROL');self.dive_cooldown=1.0
         if self.state=='DIVE_WINDUP':
@@ -145,7 +164,10 @@ class Wraith(Shade):
         if self.state=='DEAD':return
         from enemy_art import draw_enemy
         frame=5 if not self.alive or self.hurt_time>0 or self.state=='RECOVER' else 4 if self.state=='DIVE' else 3 if self.state=='DIVE_WINDUP' else int(self.clock*7)%3
-        draw_enemy(self,'wraith',frame,camera_x)
+        from math import pi
+        ratio=self.hurt_time/max(.001,self.hurt_duration)
+        draw_enemy(self,'wraith',frame,camera_x,rotation=-self.hit_direction*.12*pi*ratio,
+                   recoil=self.hit_direction*9*ratio)
         if signals:self.draw_signals(camera_x)
 
     def draw_signals(self,camera_x=0,show_health=True):
