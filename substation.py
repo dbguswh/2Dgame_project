@@ -9,6 +9,7 @@ from inventory import MEDKIT, LIGHT_BOMB, SHIELD, ITEM_NAMES
 from respawn import RespawnDirector
 from elevator import Elevator
 from power_doors import PowerDoor
+from boss_devices import BossDevices,OVERLOAD
 
 
 class SubstationStage(Stage):
@@ -31,6 +32,7 @@ class SubstationStage(Stage):
         self.core_gate = PowerDoor('substation-core',2912)
         self.arena_gate=PowerDoor('substation-arena',3168,progress=1)
         self.boss_started=False;self.boss_intro=0;self.boss_actor=None
+        self.boss_devices=BossDevices()
         self.guard_groups={'lower':('substation-shade-0','substation-shade-2'),
                            'upper':('substation-shade-7',),'core':('substation-shade-8',)}
         self.defeated_guards=set()
@@ -147,6 +149,9 @@ class SubstationStage(Stage):
         self.player_battery=player.battery
 
     def flash_targets(self,player):
+        if player.flash_effect is not None:
+            devices=[target for target in self.boss_devices.targets(self,'flash') if overlaps(player.flash_effect.box,target[1])]
+            if devices:return devices
         x,y=self.core_position;body=(x-28,y+42,x+28,y+104)
         pulse=player.flash_effect
         if (self.core_state=='EXPOSED' and abs(player.feet_y-y)<=8 and pulse is not None
@@ -155,10 +160,19 @@ class SubstationStage(Stage):
         return []
 
     def receive_stage_flash(self,identity,player):
+        if identity==OVERLOAD:
+            self.boss_devices.activate(identity,self,player)
+            return
         if identity!='substation-core' or self.core_state!='EXPOSED':return
         self.core_hits=min(2,self.core_hits+1);self.core_flash=.28
         player.notice='핵 약화 완료' if self.core_hits==2 else '핵 저항력 감소 (1/2)'
         player.notice_time=2
+
+    def ring_targets(self,player):return self.boss_devices.targets(self,'ring')
+
+    def receive_stage_ring(self,identity,player):return self.boss_devices.activate(identity,self,player)
+
+    def resolve_attack_devices(self,player):self.boss_devices.resolve_impact(self,player)
 
     @property
     def fixed_light_regions(self):
@@ -183,6 +197,7 @@ class SubstationStage(Stage):
     def update(self, delta_time):
         dt = max(0,delta_time)
         self.visual_time += dt
+        self.boss_devices.update(dt)
         self.core_flash=max(0,self.core_flash-dt)
         self.lift.update(dt)
         self.core_gate.update(dt,self.both_breakers)
@@ -334,7 +349,7 @@ class SubstationStage(Stage):
     def capture_state(self):
         return (tuple(self.breakers),self.lift.snapshot(),self.core_gate.progress,self.power_restore_elapsed,
                 tuple(sorted(self.defeated_guards)),self.core_hits,self.sealed,self.seal_elapsed,self.emergency_used,
-                (self.boss_started,self.boss_intro,self.arena_gate.progress))
+                (self.boss_started,self.boss_intro,self.arena_gate.progress),self.boss_devices.snapshot())
 
     def restore_state(self, state):
         if state:
@@ -345,12 +360,14 @@ class SubstationStage(Stage):
             self.core_hits,self.sealed,self.seal_elapsed=extra[1:4] if extra else (0,False,0)
             self.emergency_used=extra[4] if len(extra)>4 else False
             self.boss_started,self.boss_intro,self.arena_gate.progress=extra[5] if len(extra)>5 else (False,0,1)
+            self.boss_devices.restore(extra[6] if len(extra)>6 else None)
 
     def restore_after_death(self):
         self.core_flash=0
         self.lift.reset_lower()
         self.core_gate.progress = 1 if self.both_breakers else 0
         self.boss_started=False;self.boss_intro=0;self.arena_gate.progress=1
+        if not self.guard_complete('core'):self.boss_devices.reset()
         self.update(0)
 
     def draw(self, camera_x, screen_width, screen_height):

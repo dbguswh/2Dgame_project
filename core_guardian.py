@@ -14,13 +14,14 @@ class CoreGuardian(Brute):
         self.awake=False;self.phase_shown=False;self.pattern_index=0
         self.extra_wave=0;self.wave_delay=0;self.strike_hit=False
         self.recovery_duration=1.4;self.state='DORMANT'
+        self.environment_open_remaining=0;self.environment_stun_remaining=0;self.device_lockout_remaining=0
 
     @property
     def phase(self):return 2 if self.health<=self.max_health/2 else 1
 
     @property
     def guarding(self):
-        return (self.alive and self.armor_open_remaining<=0 and
+        return (self.alive and self.armor_open_remaining<=0 and self.environment_open_remaining<=0 and
                 self.state not in ('RECOVER','STUNNED','RETREAT','LIGHT_WAIT','DARK_PATROL','PHASE_SHIFT'))
 
     def reset(self):
@@ -28,6 +29,21 @@ class CoreGuardian(Brute):
         self.awake=False;self.phase_shown=False;self.pattern_index=0
         self.extra_wave=0;self.wave_delay=0;self.strike_hit=False
         self.recovery_duration=1.4;self.state='DORMANT'
+        self.environment_open_remaining=0;self.environment_stun_remaining=0;self.device_lockout_remaining=0
+
+    @property
+    def can_receive_device(self):
+        return (self.awake and self.alive and self.stun_remaining<=0 and self.armor_open_remaining<=0
+                and self.environment_open_remaining<=0 and self.device_lockout_remaining<=0
+                and self.state not in ('STUNNED','PHASE_SHIFT','RETREAT','LIGHT_WAIT','DARK_PATROL'))
+
+    def receive_environment(self,duration,stagger):
+        if not self.can_receive_device:return False
+        self.cancel_preparation();self.hit_pause.reset();self.knockback_remaining=0
+        self.environment_open_remaining=duration;self.environment_stun_remaining=stagger
+        self.device_lockout_remaining=duration+1.5
+        self._enter('DEVICE_STUN');self.is_moving=False
+        return True
 
     def cancel_preparation(self):
         self.extra_wave=0;self.attack_event=self.shot_event=None;self.shot_target=None
@@ -90,12 +106,20 @@ class CoreGuardian(Brute):
         if not getattr(stage,'boss_active',False):
             self.awake=False;self.is_moving=False;return
         self.awake=True
+        self.environment_open_remaining=max(0,self.environment_open_remaining-dt)
+        self.device_lockout_remaining=max(0,self.device_lockout_remaining-dt)
+        device_stunned=self.environment_stun_remaining>0
+        self.environment_stun_remaining=max(0,self.environment_stun_remaining-dt)
         self._update_knockback(dt)
         if light is not None and light.active and light.illuminates(self.get_bb()):self.cancel_preparation()
         if self._update_light_response(dt,player,stage,light):return
         if was_stunned:
             self.cancel_preparation();self.is_moving=False
             if self.stun_remaining<=0:self.recover(1.4)
+            return
+        if device_stunned:
+            self.cancel_preparation();self.is_moving=False
+            if self.environment_stun_remaining<=0:self.recover(max(.1,self.environment_open_remaining))
             return
         if self.phase==2 and not self.phase_shown:
             self.phase_shown=True;self.cancel_preparation();self._enter('PHASE_SHIFT');return

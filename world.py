@@ -57,7 +57,10 @@ def update_world(delta_time, player, enemies, stage, records=None):
         ring.update(delta_time,player,stage.solids)
         if not ring.active:
             player.halo_cooldown=max(player.halo_cooldown,HALO_COOLDOWN)
-        candidates=ring.candidates([(e.identity,e.get_bb()) for e in enemies if e.alive],stage.solids)
+        device_targets=getattr(stage,'ring_targets',lambda player:[])(player)
+        candidates=ring.candidates([(e.identity,e.get_bb()) for e in enemies if e.alive]+device_targets,stage.solids)
+        for identity,_ in device_targets:
+            if identity in candidates and stage.receive_stage_ring(identity,player):ring.hits.add(identity)
         for enemy in enemies:
             if enemy.alive and enemy.identity in candidates:
                 direction,point=candidates[enemy.identity]
@@ -108,6 +111,7 @@ def update_world(delta_time, player, enemies, stage, records=None):
             player.notice = ('강공격 명중 · 방어 붕괴' if breaker and enemy.alive and getattr(enemy,'armor_open_remaining',0)>0 else
                              '강공격 명중' if breaker else '회전 베기 명중' if spin else '침입자 처치' if not enemy.alive else '침입자 명중')
             player.notice_time = 1.0
+    if hasattr(stage,'resolve_attack_devices'):stage.resolve_attack_devices(player)
     if hasattr(stage,'update_combat_seals'):
         stage.update_combat_seals(enemies)
         if records is not None:records.remember(player,stage)
