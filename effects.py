@@ -25,6 +25,8 @@ def clear_resources():
     clear_title()
     from ending_view import clear_resources as clear_ending
     clear_ending()
+    from context_motion_view import clear_resources as clear_context
+    clear_context()
     from enemy_art import clear_resources as clear_new_actors
     clear_new_actors()
     from controls_view import clear_resources as clear_controls

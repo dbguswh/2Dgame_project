@@ -41,6 +41,7 @@ class Elevator:
         player.clear_input()
         player.motion.velocity_y = 0
         player.is_moving = False
+        player.begin_context('lift',self.duration,elapsed=self.elapsed)
 
     def board(self, player):
         if self.moving or not self.on_platform(player):

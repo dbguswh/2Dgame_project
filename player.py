@@ -153,6 +153,7 @@ class Player:
         self.halo_release_requested = False
         self.halo_air_direction = 0
         self.halo_air_speed = MOVE_SPEED
+        self.context_motion = None
 
     @property
     def x(self):
@@ -227,6 +228,15 @@ class Player:
         self.weapon_change_requested = False
         self.cancel_halo_aim()
         self.cancel_heavy_charge()
+
+    def begin_context(self,kind,duration,direction=None,elapsed=0):
+        from context_motion import ContextMotion
+        self.clear_input()
+        self.attack_elapsed=None;self.finisher_motion=None
+        self.combo_window=0;self.combo_queued=False;self.light_cast=0
+        self.hit_pause.reset();self.is_moving=False
+        self.face_dir=self.face_dir if direction is None else direction
+        self.context_motion=ContextMotion(kind,duration,self.face_dir,elapsed)
 
     def cancel_heavy_charge(self):
         self.heavy_charge=None
@@ -547,6 +557,7 @@ class Player:
 
     @property
     def animation_state(self):
+        if self.context_motion is not None:return 'context_'+self.context_motion.kind
         if self.heavy_charge is not None:return 'heavy_charge'
         if self.is_attacking and self.attack_kind=='heavy':return 'heavy_attack'
         if self.halo_aim is not None:return 'bomb_aim'
@@ -619,6 +630,11 @@ class Player:
         return min(candidates, key=lambda target: abs((target[1][0] + target[1][2]) / 2 - self.x))[0]
 
     def update(self, delta_time, area_width, solids=None, light_regions=None):
+        if self.context_motion is not None:
+            m=self.context_motion
+            acting=(self.pressed_keys or self.jump_requested or self.attack_requested or self.flash_requested
+                    or self.light_requested or self.heavy_start_requested or self.interaction_requested)
+            if m.interruptible and acting or not m.update(delta_time):self.context_motion=None
         self.heavy_cooldown=max(0,self.heavy_cooldown-delta_time)
         self.halo_cooldown=max(0,self.halo_cooldown-max(0,delta_time))
         speed_factor = self.item_effects.update(delta_time)
@@ -776,6 +792,8 @@ class Player:
     def draw(self, camera_x=0):
         if self.invulnerability > 0 and int(self.invulnerability * 12) % 2:
             return
+        from context_motion_view import draw_context
+        if draw_context(self,camera_x):return
         state = self.animation_state
         from sword_carry import carried_frame
         carried=carried_frame(self,state)
@@ -917,6 +935,7 @@ class Player:
 
     def _return_after_fall(self):
         self.health -= 1
+        self.context_motion=None
         self.cancel_bomb_aim()
         if self.health <= 0:
             self._respawn()
@@ -965,6 +984,7 @@ class Player:
         self.reset_actions_after_return()
 
     def reset_actions_after_return(self, invulnerability=1.0, clear_consumable_effects=True):
+        self.context_motion=None
         heavy_cooling=self.heavy_charge is not None or self.attack_kind=='heavy' or self.heavy_cooldown>0
         self.heavy_cooldown=power_strike.COOLDOWN if invulnerability>0 and heavy_cooling else 0
         cooling=self.halo is not None or self.halo_cooldown>0
