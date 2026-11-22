@@ -42,6 +42,7 @@ def draw_guidance(stage,player,camera_x):
     from guardian_view import draw_arena_signals
     draw_arena_signals(stage,camera_x)
     if stage.boss_started and not stage.guard_complete('core'):return
+    if stage.lift.moving and stage.lift.rider is player:return
     small,_=fonts();wx,y,name=stage.navigation_target(player);x=wx-camera_x
     near=abs(wx-player.x)<=48 and abs(y-player.feet_y)<=8
     if not near and not stage.controls_locked:

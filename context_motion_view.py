@@ -1,26 +1,61 @@
-"""추가8포즈를 실제 발바닥 기준에 맞추며 장착 무기는 덧그리지 않는다."""
+"""장착 무기를 유지한 대기·조작 자세를 같은 발 기준으로 연결한다."""
 import json
 from pathlib import Path
 import pico2d
 
 ROOT=Path(__file__).resolve().parent/'assets/images/characters'
-_image=_data=None
+_assets={}
 
 
 def clear_resources():
-    global _image,_data
-    _image=_data=None
+    _assets.clear()
+
+
+def weapon_frame(player,index=0):
+    kind=player.weapon
+    if kind not in _assets:
+        data=json.loads((ROOT/f'player_interact_{kind}.json').read_text(encoding='utf8'))
+        _assets[kind]=(data,pico2d.load_image(str(ROOT/data['image'])))
+    data,image=_assets[kind]
+    return data,image,data['frames'][index]
+
+
+def hand_offset(player,index=0):
+    data,_,f=weapon_frame(player,index);s=96/data['reference_height']
+    ax,ay=f['feet'];hx,hy=f['hand'];h=f['rect'][3]
+    return (hx-ax)*s,(h-hy-ay)*s
+
+
+def lantern_position(player):
+    motion=player.context_motion
+    data,_,f=weapon_frame(player,motion.interaction_frame if motion is not None else 0)
+    s=96/data['reference_height'];ax,ay=f['feet'];hx,hy=f['lantern'];h=f['rect'][3]
+    return player.x+(hx-ax)*s*player.face_dir,player.feet_y+(h-hy-ay)*s
+
+
+def flash_origin(player):
+    data,_,f=weapon_frame(player,1)
+    s=96/data['reference_height'];ax,ay=f['feet']
+    return player.x+(414-ax)*s*player.face_dir,player.feet_y+(512-175-ay)*s
 
 
 def draw_context(player,camera_x):
-    global _image,_data
     motion=player.context_motion
-    if motion is None:return False
-    if _image is None:
-        _data=json.loads((ROOT/'player_interactions.json').read_text(encoding='utf8'))
-        _image=pico2d.load_image(str(ROOT/_data['image']))
-    f=_data['frames'][motion.frame];l,b,w,h=f['rect'];ax,ay=f['feet'];s=96/_data['reference_height']
-    direction=motion.direction
-    _image.clip_composite_draw(l,b,w,h,0,'h' if direction<0 else '',
-        player.x-camera_x+(w/2-ax)*s*direction,player.feet_y+(h/2-ay)*s,w*s,h*s)
+    if motion is not None:
+        if motion.uses_equipped_stance:return False
+        index=motion.interaction_frame
+    elif player.bomb_aim is not None:index=0
+    elif player.is_attacking and player.attack_kind in ('flash','bomb'):
+        index=1 if player.attack_elapsed<.18 else 2 if player.attack_elapsed<.26 else 0
+    elif player.light_cast>0:index=0 if player.light_cast>.12 else 2 if player.light_cast>.04 else 0
+    else:return False
+    data,image,f=weapon_frame(player,index)
+    l,b,w,h=f['rect'];ax,ay=f['feet'];s=96/data['reference_height']
+    direction=motion.direction if motion is not None else player.face_dir
+    def body():
+        image.clip_composite_draw(l,b,w,h,0,'h' if direction<0 else '',
+            player.x-camera_x+(w/2-ax)*s*direction,player.feet_y+(h/2-ay)*s,w*s,h*s)
+    body()
+    from halo_view import draw_carried_halo
+    draw_carried_halo(player,camera_x,body,hand_offset(player,index))
     return True

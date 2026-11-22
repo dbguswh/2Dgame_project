@@ -1,29 +1,36 @@
 """손 위치를 따라 휴대한 광륜과 조준·실제 도달 경로를 보여준다."""
 
 import pico2d
+from math import sin,cos
 from halo import preview_path
 from effects import blended,glow
 from enemy_art import draw_halo
 
 
-def carried_halo_pose(player):
-    if (player.weapon!='ring' or player.is_attacking or player.light_cast>0
-            or player.halo_aim is not None or player.bomb_aim is not None
+def carried_halo_pose(player,hand_offset=None):
+    if (player.weapon!='ring' or player.is_attacking and player.attack_kind not in ('flash','bomb')
+            or player.halo_aim is not None
             or player.halo is not None and player.halo.active):return None
     # 원본 동작의 빈손 위치를 발 기준으로 추적한다. 손이 원의 윗부분을 덮는다.
     state=player.animation_state
-    if state=='run':
+    if hand_offset is None and (state=='idle' or player.context_motion is not None and player.context_motion.uses_equipped_stance):
+        from context_motion_view import hand_offset as pose_hand
+        hand_offset=pose_hand(player)
+    if hand_offset is not None:dx,hand_y=hand_offset
+    elif state=='run':
         dx,hand_y=((-25,48),(4,54),(6,57),(1,48),(3,57),(-21,50))[player.walk_frame]
     elif state=='walk':
         dx,hand_y=((-23,42),(-15,41),(-10,41),(-4,43),(0,42),(-2,42))[player.walk_frame]
     elif state.startswith('jump_'):
         dx,hand_y=((-26,51),(-29,39),(-28,50))[('jump_rise','jump_apex','jump_fall').index(state)]
     else:dx,hand_y=-24,42
-    return player.x+dx*player.face_dir,player.feet_y+hand_y-10
+    dx,dy=dx*player.face_dir,hand_y-10
+    angle=player.context_motion.lean if player.context_motion is not None and player.context_motion.uses_equipped_stance else 0
+    return player.x+dx*cos(angle)-dy*sin(angle),player.feet_y+dx*sin(angle)+dy*cos(angle)
 
 
-def draw_carried_halo(player,camera_x,draw_hand=None):
-    pose=carried_halo_pose(player)
+def draw_carried_halo(player,camera_x,draw_hand=None,hand_offset=None):
+    pose=carried_halo_pose(player,hand_offset)
     if pose is None:return
     x,y=pose
     # 회전/독립 흔들림 없이 잡고 있는 자세. 실제 비행과 구분한다.

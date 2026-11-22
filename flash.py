@@ -30,10 +30,11 @@ class FlashPulse:
     def update(self, delta_time):
         self.age += delta_time
 
-    def draw(self, camera_x=0):
+    def draw(self, camera_x=0,origin=None):
         if not self.active:
             return
         x, y = self.x - camera_x + self.direction * 38, self.feet_y + 54
+        if origin is not None:x,y=origin[0]-camera_x,origin[1]
         strength = max(0.0, 1 - self.age / 0.18)
         if self.box is not None:
             left, bottom, right, top = self.box

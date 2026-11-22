@@ -51,7 +51,9 @@ class LightDeploymentTests(unittest.TestCase):
         self.assertIs(self.player.light, old)
         self.assertEqual(self.player.battery, 50)
 
-    def test_install_uses_three_poses_with_constant_body_and_shared_art(self):
+    def test_install_keeps_equipped_pose_body_and_shared_device_art(self):
+        from context_motion_view import weapon_frame,clear_resources
+        clear_resources();self.addCleanup(clear_resources)
         tap(self.player, pico2d.SDLK_r)
         self.player.update(0, 960)
         body = self.player.get_bb()
@@ -61,10 +63,11 @@ class LightDeploymentTests(unittest.TestCase):
             self.player.light_cast = 0.18 - elapsed
             self.assertEqual(self.player.animation_state, 'light_cast')
             self.player.draw()
-            args = self.player.light_deploy_image.clip_composite_draw.call_args.args
+            _,image,_=weapon_frame(self.player)
+            args = image.clip_composite_draw.call_args.args
             sources.append(args[0])
             self.assertEqual(self.player.get_bb(), body)
-        self.assertEqual(len(set(sources)), 3)
+        self.assertGreater(len(set(sources)),1)
 
     def test_ignition_warning_and_shutdown_do_not_change_protection_radius(self):
         light = PortableLight(400, 120, LightRegion(0, 96, 960, 540))

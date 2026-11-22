@@ -45,7 +45,9 @@ def draw_core_ritual(stage,player,camera_x):
     if stage.sealed:
         # 전용 포즈의 랜턴 위치에서 실제 핵으로 연결한다. 얼굴 방향도 핵을 향한다.
         strength=min(1,max(0,(seal-.3)/.4))*(1-collapse)
-        origin=(player.x-camera_x-40,player.feet_y+63)
+        from context_motion_view import lantern_position
+        lx,ly=lantern_position(player)
+        origin=(lx-camera_x,ly)
         with blended():
             if strength>0:
                 for dy in (-5,0,5):

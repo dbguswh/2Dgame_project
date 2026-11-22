@@ -632,8 +632,10 @@ class Player:
     def update(self, delta_time, area_width, solids=None, light_regions=None):
         if self.context_motion is not None:
             m=self.context_motion
-            acting=(self.pressed_keys or self.jump_requested or self.attack_requested or self.flash_requested
-                    or self.light_requested or self.heavy_start_requested or self.interaction_requested)
+            acting=(pico2d.SDLK_LEFT in self.pressed_keys or pico2d.SDLK_RIGHT in self.pressed_keys
+                    or self.jump_requested or self.attack_requested or self.flash_requested or self.light_requested
+                    or self.heavy_start_requested or self.interaction_requested or self.weapon_change_requested
+                    or self.use_medkit_requested or self.bomb_start_requested)
             if m.interruptible and acting or not m.update(delta_time):self.context_motion=None
         self.heavy_cooldown=max(0,self.heavy_cooldown-delta_time)
         self.halo_cooldown=max(0,self.halo_cooldown-max(0,delta_time))
@@ -794,9 +796,13 @@ class Player:
             return
         from context_motion_view import draw_context
         if draw_context(self,camera_x):return
-        state = self.animation_state
+        riding=self.context_motion is not None and self.context_motion.uses_equipped_stance
+        state = 'idle' if riding else self.animation_state
         from sword_carry import carried_frame
-        carried=carried_frame(self,state)
+        if state=='idle':
+            from context_motion_view import weapon_frame
+            carried=weapon_frame(self)
+        else:carried=carried_frame(self,state)
         if state in ('heavy_charge','heavy_attack'):
             data,image=self.heavy_data,self.heavy_image
             index=(1 if self.heavy_charge.elapsed>=.3 else 0) if state=='heavy_charge' else power_strike.POSES[self.attack_frame]
@@ -854,7 +860,7 @@ class Player:
             scale = DRAW_HEIGHT / SOURCE_HEIGHT
 
         center_offset = (width / 2 - feet_x) * scale
-        angle = self.attack_lean
+        angle = self.context_motion.lean if riding else self.attack_lean
         dx, dy = center_offset * self.face_dir, (height / 2 - feet_y) * scale
         # 셀 중심이 아니라 발을 회전축으로 삼아 기울어져도 바닥이 흔들리지 않는다.
         body_draw_args=(
@@ -1020,7 +1026,8 @@ class Player:
 
     def draw_flash(self, camera_x=0):
         if self.flash_effect is not None:
-            self.flash_effect.draw(camera_x)
+            from context_motion_view import flash_origin
+            self.flash_effect.draw(camera_x,flash_origin(self))
 
     def draw_recovery(self, camera_x=0):
         if self.heal_effect <= 0:
