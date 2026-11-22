@@ -1,7 +1,6 @@
 """손 위치를 따라 휴대한 광륜과 조준·실제 도달 경로를 보여준다."""
 
 import pico2d
-from math import sin,cos
 from halo import preview_path
 from effects import blended,glow
 from enemy_art import draw_halo
@@ -15,7 +14,9 @@ def carried_halo_pose(player,hand_offset=None):
     state=player.animation_state
     if hand_offset is None and (state=='idle' or player.context_motion is not None and player.context_motion.uses_equipped_stance):
         from context_motion_view import hand_offset as pose_hand
-        hand_offset=pose_hand(player)
+        motion=player.context_motion
+        riding=motion is not None and motion.uses_equipped_stance and motion.frame not in (0,7)
+        hand_offset=pose_hand(player,motion.frame if riding else 0,riding)
     if hand_offset is not None:dx,hand_y=hand_offset
     elif state=='run':
         dx,hand_y=((-25,48),(4,54),(6,57),(1,48),(3,57),(-21,50))[player.walk_frame]
@@ -25,8 +26,7 @@ def carried_halo_pose(player,hand_offset=None):
         dx,hand_y=((-26,51),(-29,39),(-28,50))[('jump_rise','jump_apex','jump_fall').index(state)]
     else:dx,hand_y=-24,42
     dx,dy=dx*player.face_dir,hand_y-10
-    angle=player.context_motion.lean if player.context_motion is not None and player.context_motion.uses_equipped_stance else 0
-    return player.x+dx*cos(angle)-dy*sin(angle),player.feet_y+dx*sin(angle)+dy*cos(angle)
+    return player.x+dx,player.feet_y+dy
 
 
 def draw_carried_halo(player,camera_x,draw_hand=None,hand_offset=None):

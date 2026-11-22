@@ -796,8 +796,7 @@ class Player:
             return
         from context_motion_view import draw_context
         if draw_context(self,camera_x):return
-        riding=self.context_motion is not None and self.context_motion.uses_equipped_stance
-        state = 'idle' if riding else self.animation_state
+        state = self.animation_state
         from sword_carry import carried_frame
         if state=='idle':
             from context_motion_view import weapon_frame
@@ -860,7 +859,7 @@ class Player:
             scale = DRAW_HEIGHT / SOURCE_HEIGHT
 
         center_offset = (width / 2 - feet_x) * scale
-        angle = self.context_motion.lean if riding else self.attack_lean
+        angle = self.attack_lean
         dx, dy = center_offset * self.face_dir, (height / 2 - feet_y) * scale
         # 셀 중심이 아니라 발을 회전축으로 삼아 기울어져도 바닥이 흔들리지 않는다.
         body_draw_args=(

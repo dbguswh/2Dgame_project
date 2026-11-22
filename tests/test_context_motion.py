@@ -23,7 +23,7 @@ class ContextMotionTests(unittest.TestCase):
         self.tap(pico2d.SDLK_e);self.g.update(0)
         self.assertEqual(self.p.context_motion.frame,0)
         x=self.p.x
-        for dt,expected in ((.2,0),(.4,0),(.72,0)):
+        for dt,expected in ((.2,2),(.4,4),(.72,5)):
             self.g.update(dt)
             self.assertEqual(self.p.context_motion.frame,expected)
             self.assertEqual(self.p.feet_y,self.s.lift.y);self.assertEqual(self.p.x,x)

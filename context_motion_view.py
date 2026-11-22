@@ -11,17 +11,17 @@ def clear_resources():
     _assets.clear()
 
 
-def weapon_frame(player,index=0):
-    kind=player.weapon
-    if kind not in _assets:
-        data=json.loads((ROOT/f'player_interact_{kind}.json').read_text(encoding='utf8'))
-        _assets[kind]=(data,pico2d.load_image(str(ROOT/data['image'])))
-    data,image=_assets[kind]
+def weapon_frame(player,index=0,riding=False):
+    kind=player.weapon;key=('lift' if riding else 'interact',kind)
+    if key not in _assets:
+        data=json.loads((ROOT/f'player_{key[0]}_{kind}.json').read_text(encoding='utf8'))
+        _assets[key]=(data,pico2d.load_image(str(ROOT/data['image'])))
+    data,image=_assets[key]
     return data,image,data['frames'][index]
 
 
-def hand_offset(player,index=0):
-    data,_,f=weapon_frame(player,index);s=96/data['reference_height']
+def hand_offset(player,index=0,riding=False):
+    data,_,f=weapon_frame(player,index,riding);s=96/data['reference_height']
     ax,ay=f['feet'];hx,hy=f['hand'];h=f['rect'][3]
     return (hx-ax)*s,(h-hy-ay)*s
 
@@ -41,15 +41,18 @@ def flash_origin(player):
 
 def draw_context(player,camera_x):
     motion=player.context_motion
+    riding=False
     if motion is not None:
-        if motion.uses_equipped_stance:return False
         index=motion.frame
+        if motion.uses_equipped_stance:
+            riding=index not in (0,7)
+            if not riding:index=0
     elif player.bomb_aim is not None:index=0
     elif player.is_attacking and player.attack_kind in ('flash','bomb'):
         index=1 if player.attack_elapsed<.18 else 2 if player.attack_elapsed<.26 else 0
     elif player.light_cast>0:index=0 if player.light_cast>.12 else 2 if player.light_cast>.04 else 0
     else:return False
-    data,image,f=weapon_frame(player,index)
+    data,image,f=weapon_frame(player,index,riding)
     l,b,w,h=f['rect'];ax,ay=f['feet'];s=96/data['reference_height']
     direction=motion.direction if motion is not None else player.face_dir
     def body():
@@ -57,5 +60,5 @@ def draw_context(player,camera_x):
             player.x-camera_x+(w/2-ax)*s*direction,player.feet_y+(h/2-ay)*s,w*s,h*s)
     body()
     from halo_view import draw_carried_halo
-    draw_carried_halo(player,camera_x,body,hand_offset(player,index))
+    draw_carried_halo(player,camera_x,body,hand_offset(player,index,riding))
     return True

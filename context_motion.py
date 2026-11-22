@@ -1,6 +1,5 @@
 """이동 판정과 분리한 탑승·설비 조작·봉쇄의 상황별 몸동작."""
 from dataclasses import dataclass
-from math import sin,pi
 
 
 @dataclass
@@ -12,7 +11,7 @@ class ContextMotion:
 
     @property
     def frame(self):
-        return 0 if self.uses_equipped_stance else self.interaction_frame
+        return self.ride_frame if self.uses_equipped_stance else self.interaction_frame
 
     def update(self,dt):
         self.elapsed+=max(0,dt)
@@ -29,10 +28,12 @@ class ContextMotion:
     def uses_equipped_stance(self):return self.kind in ('lift','arrive')
 
     @property
-    def lean(self):
-        # 무릎/손 포즈를 교체하지 않고 발을 축으로1도 미만만 중심을 잡는다.
-        if self.kind=='lift':return sin(2*pi*min(1,self.elapsed/self.duration))*.012*self.direction
-        return 0.
+    def ride_frame(self):
+        if self.kind=='arrive':return 6 if self.elapsed<.1 else 1 if self.elapsed<.18 else 7
+        t=max(0,min(1,self.elapsed/self.duration))
+        for end,frame in ((.055,0),(.12,1),(.21,2),(.29,3),(.74,4),(.82,3),(.94,5),(1.01,6)):
+            if t<end:return frame
+        return 6
 
     @property
     def interaction_frame(self):

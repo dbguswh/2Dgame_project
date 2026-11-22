@@ -22,17 +22,30 @@ class MotionContinuityTests(unittest.TestCase):
             p=patch(name,value);p.start();self.addCleanup(p.stop)
         self.p=Player(400,96)
 
-    def test_sword_stays_in_same_source_pose_and_feet_anchor_through_ride(self):
-        p=self.p;p.draw();data,image,f=weapon_frame(p)
-        before=image.clip_composite_draw.call_args.args
-        for facing in (-1,1):
-            for kind,elapsed in (('lift',0),('lift',.23),('lift',.7),('lift',1.4),('arrive',.2)):
-                p.begin_context(kind,1.5 if kind=='lift' else .28,direction=facing,elapsed=elapsed)
-                p.draw();args=image.clip_composite_draw.call_args.args
-                self.assertEqual(args[:4],before[:4]);self.assertLessEqual(abs(args[4]),.012)
-                l,b,w,h=f['rect'];ax,ay=f['feet'];s=96/data['reference_height']
-                dx=(w/2-ax)*s*facing;dy=(h/2-ay)*s
-                self.assertAlmostEqual(args[7]-dx*sin(args[4])-dy*cos(args[4]),p.feet_y)
+    def test_lift_draws_distinct_bracing_frames_with_fixed_foot_anchor(self):
+        p=self.p
+        for weapon in ('sword','ring'):
+            p.weapon=weapon;used=set()
+            for facing in (-1,1):
+                for kind,elapsed in (('lift',0),('lift',.1),('lift',.23),('lift',.5),('lift',.7),('lift',1.3),('lift',1.45),('arrive',.2)):
+                    p.begin_context(kind,1.5 if kind=='lift' else .28,direction=facing,elapsed=elapsed)
+                    index=p.context_motion.frame;riding=index not in (0,7)
+                    data,image,f=weapon_frame(p,index if riding else 0,riding)
+                    calls=image.clip_composite_draw.call_count;p.draw()
+                    self.assertGreater(image.clip_composite_draw.call_count,calls)
+                    args=image.clip_composite_draw.call_args.args;used.add((image.asset_path,args[:4]))
+                    self.assertEqual(args[:4],tuple(f['rect']));self.assertEqual(args[4],0)
+                    l,b,w,h=f['rect'];ax,ay=f['feet'];s=96/data['reference_height']
+                    dx=(w/2-ax)*s*facing;dy=(h/2-ay)*s
+                    self.assertAlmostEqual(args[7]-dx*sin(args[4])-dy*cos(args[4]),p.feet_y)
+            self.assertGreaterEqual(len(used),6)
+
+    def test_riding_art_has_visible_knee_compression_without_large_size_jump(self):
+        for weapon in ('sword','ring'):
+            self.p.weapon=weapon;data,_,_=weapon_frame(self.p,0,True)
+            heights=[(512-f['feet'][1]-f['head_top'])*96/data['reference_height'] for f in data['frames']]
+            self.assertGreater(max(heights)-min(heights),4)
+            self.assertLessEqual(max(heights)-min(heights),10)
 
     def test_ring_remains_in_hand_on_lift_console_flash_and_deploy(self):
         p=self.p;p.weapon='ring'
