@@ -23,7 +23,7 @@ class ContextMotionTests(unittest.TestCase):
         self.tap(pico2d.SDLK_e);self.g.update(0)
         self.assertEqual(self.p.context_motion.frame,0)
         x=self.p.x
-        for dt,expected in ((.2,1),(.4,2),(.72,3)):
+        for dt,expected in ((.2,0),(.4,0),(.72,0)):
             self.g.update(dt)
             self.assertEqual(self.p.context_motion.frame,expected)
             self.assertEqual(self.p.feet_y,self.s.lift.y);self.assertEqual(self.p.x,x)
@@ -67,7 +67,7 @@ class ContextMotionTests(unittest.TestCase):
         self.s.core_cut=True;self.s.core_cut_elapsed=.8;self.p.battery=0
         self.p.x,self.p.feet_y=self.s.seal_position;self.s.interact(self.p)
         self.assertEqual(self.p.face_dir,-1);self.assertTrue(self.s.sealed)
-        for dt,frame in ((.15,4),(.35,5),(.4,6),(.85,7)):
+        for dt,frame in ((.15,1),(.35,3),(.4,4),(.85,5)):
             self.g.update(dt);self.assertEqual(self.p.context_motion.frame,frame)
             self.assertEqual(self.p.battery,0);self.assertEqual(self.p.x,3736)
 

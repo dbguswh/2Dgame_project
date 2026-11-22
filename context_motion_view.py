@@ -28,7 +28,7 @@ def hand_offset(player,index=0):
 
 def lantern_position(player):
     motion=player.context_motion
-    data,_,f=weapon_frame(player,motion.interaction_frame if motion is not None else 0)
+    data,_,f=weapon_frame(player,motion.frame if motion is not None else 0)
     s=96/data['reference_height'];ax,ay=f['feet'];hx,hy=f['lantern'];h=f['rect'][3]
     return player.x+(hx-ax)*s*player.face_dir,player.feet_y+(h-hy-ay)*s
 
@@ -43,7 +43,7 @@ def draw_context(player,camera_x):
     motion=player.context_motion
     if motion is not None:
         if motion.uses_equipped_stance:return False
-        index=motion.interaction_frame
+        index=motion.frame
     elif player.bomb_aim is not None:index=0
     elif player.is_attacking and player.attack_kind in ('flash','bomb'):
         index=1 if player.attack_elapsed<.18 else 2 if player.attack_elapsed<.26 else 0

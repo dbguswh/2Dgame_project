@@ -12,12 +12,7 @@ class ContextMotion:
 
     @property
     def frame(self):
-        t=self.elapsed
-        if self.kind=='lift':
-            return 0 if t<.12 else 1 if t<.3 else 3 if t>=self.duration-.22 else 2
-        if self.kind=='arrive':return 3 if t<.12 else 7
-        if self.kind=='seal':return 4 if t<.3 else 5 if t<.7 else 6 if t<1.65 else 7
-        return 4 if t<.24 else 7
+        return 0 if self.uses_equipped_stance else self.interaction_frame
 
     def update(self,dt):
         self.elapsed+=max(0,dt)
