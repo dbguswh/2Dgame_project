@@ -17,6 +17,7 @@ def label(font,x,y,text,color=GOLD,width=150):
 
 
 def draw_labels(stage,font,camera_x):
+    if stage.sealed:return
     small,_=fonts()
     if stage.boss_started and not stage.guard_complete('core'):return
     for i,(wx,y) in enumerate(stage.breaker_positions):
@@ -26,11 +27,11 @@ def draw_labels(stage,font,camera_x):
     if 70<x<890:label(small,x,212,'비상 배터리 충전',(143,207,216),154)
     x=stage.emergency_position[0]-camera_x
     if 80<x<880:
-        label(small,x,235,'핵실 비상전원 · '+('소진' if stage.emergency_used else '1회'),
+        label(small,x,235,'광륜용 비상전원 · '+('소진' if stage.emergency_used else '1회'),
               (139,157,164) if stage.emergency_used else (139,211,223),180)
     x=stage.core_position[0]-camera_x
     if 90<x<870:
-        text={'PROTECTED':'그림자 핵 · 보호 중','EXPOSED':f'핵 약화 {stage.core_hits}/2 · 섬광 공격','WEAKENED':'핵 약화 완료','SEALED':'그림자 핵 봉쇄 완료'}[stage.core_state]
+        text={'PROTECTED':'그림자 핵 · 보호 중','EXPOSED':'광륜으로 봉인 고리 절단','WEAKENED':'봉인 해제 · 단말기 E','SEALED':'빛 주입 · 핵 붕괴'}[stage.core_state]
         label(small,x,315,text,GREEN if stage.sealed else GOLD,232)
     x=stage.seal_position[0]-camera_x
     if 60<x<920:label(small,min(884,x),214,'봉쇄 단말기',GREEN if stage.core_state=='WEAKENED' or stage.sealed else (161,148,172),122)
@@ -51,23 +52,8 @@ def draw_guidance(stage,player,camera_x):
             glow(x,top,12,GOLD,alpha=60)
             segment((x-7,top+4),(x,top-3),GOLD,2)
             segment((x,top-3),(x+7,top+4),GOLD,2)
-    x=stage.core_position[0]-camera_x
-    if -130<x<1090:
-        state=stage.core_state
-        color=GREEN if stage.sealed else PURPLE
-        with blended():
-            glow(x,184,64,color,alpha=35 if stage.sealed else 55 if state=='WEAKENED' else 100)
-            if state=='PROTECTED':
-                pico2d.draw_circle(x,184,66,*PURPLE,a=140)
-                for dx in (-49,49):segment((x+dx,136),(x+dx,232),PURPLE,2)
-            if stage.core_flash>0:glow(x,184,79,(245,237,197),alpha=230*stage.core_flash/.28)
-        # 핵 자체의 발광은 시야 마스크 위에 그린다. 전투 조명 판정은 만들지 않는다.
-        if stage.scene is not None:
-            stage.scene.sprite('core',x,142,84,opacity=.18 if stage.sealed else .7 if state=='WEAKENED' else 1)
-        if state in ('EXPOSED','WEAKENED'):
-            pico2d.draw_rectangle(x-35,283,x+35,288,32,36,50,filled=True)
-            end=x-35+70*(2-stage.core_hits)/2
-            if end>x-35:pico2d.draw_rectangle(x-35,283,end,288,174,111,216,filled=True)
+    from core_ritual_view import draw_core_ritual
+    draw_core_ritual(stage,player,camera_x)
     if stage.core_state=='WEAKENED':
         x=stage.seal_position[0]-camera_x
         with blended():glow(x,150,28,GREEN,alpha=80)

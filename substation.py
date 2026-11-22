@@ -38,7 +38,8 @@ class SubstationStage(Stage):
         self.defeated_guards=set()
         self.core_position=(3616,96)
         self.seal_position=(3736,96)
-        self.core_hits=0
+        self.core_cut=False
+        self.core_cut_elapsed=0.
         self.core_flash=0.0
         self.sealed=False
         self.seal_elapsed=0.0
@@ -134,46 +135,46 @@ class SubstationStage(Stage):
     def core_state(self):
         if self.sealed:return 'SEALED'
         if not self.both_breakers or not self.guard_complete('core'):return 'PROTECTED'
-        return 'WEAKENED' if self.core_hits>=2 else 'EXPOSED'
+        return 'WEAKENED' if self.core_cut else 'EXPOSED'
 
     @property
     def core_energy_required(self):
-        return max(0,2-self.core_hits)*20
+        return 0 if self.core_cut else 10
 
     def emergency_charge(self,player):
         if self.emergency_used:player.notice='비상전원 사용 완료 · 입구 충전기는 반복 사용 가능'
-        elif self.core_state!='EXPOSED':player.notice='핵을 노출한 뒤 약화용 비상전원을 사용할 수 있습니다'
-        elif player.battery>=self.core_energy_required:player.notice='핵 약화에 필요한 배터리는 이미 확보했습니다'
+        elif self.core_state!='EXPOSED':player.notice='핵 노출 후 봉인 절단용 비상전원을 사용할 수 있습니다'
+        elif player.battery>=self.core_energy_required:player.notice='광륜 봉인 절단에 필요한 배터리는 이미 확보했습니다'
         else:
             amount=self.core_energy_required-player.battery
             player.battery=self.core_energy_required
             self.emergency_used=True
-            player.notice=f'핵 약화용 비상전원 +{amount} · 1회 사용 완료'
+            player.notice=f'봉인 절단용 비상전원 +{amount} · 1회 사용 완료'
         self.player_battery=player.battery
 
     def flash_targets(self,player):
         if player.flash_effect is not None:
             devices=[target for target in self.boss_devices.targets(self,'flash') if overlaps(player.flash_effect.box,target[1])]
             if devices:return devices
-        x,y=self.core_position;body=(x-28,y+42,x+28,y+104)
-        pulse=player.flash_effect
-        if (self.core_state=='EXPOSED' and abs(player.feet_y-y)<=8 and pulse is not None
-                and overlaps(pulse.box,body)):
-            return [('substation-core',body)]
         return []
 
     def receive_stage_flash(self,identity,player):
         if identity==OVERLOAD:
             self.boss_devices.activate(identity,self,player)
             return
-        if identity!='substation-core' or self.core_state!='EXPOSED':return
-        self.core_hits=min(2,self.core_hits+1);self.core_flash=.28
-        player.notice='핵 약화 완료' if self.core_hits==2 else '핵 저항력 감소 (1/2)'
-        player.notice_time=2
+    def ring_targets(self,player):
+        targets=self.boss_devices.targets(self,'ring')
+        if self.core_state=='EXPOSED':
+            x,y=self.core_position
+            targets.append(('core-seal-ring',(x-28,y+54,x+28,y+122)))
+        return targets
 
-    def ring_targets(self,player):return self.boss_devices.targets(self,'ring')
-
-    def receive_stage_ring(self,identity,player):return self.boss_devices.activate(identity,self,player)
+    def receive_stage_ring(self,identity,player):
+        if identity!='core-seal-ring':return self.boss_devices.activate(identity,self,player)
+        if self.core_state!='EXPOSED':return False
+        self.core_cut=True;self.core_cut_elapsed=0;self.core_flash=.6
+        player.notice,player.notice_time='봉인 고리 절단 · 오른쪽 단말기로 이동하세요',2
+        return True
 
     def resolve_attack_devices(self,player):self.boss_devices.resolve_impact(self,player)
 
@@ -202,6 +203,7 @@ class SubstationStage(Stage):
         self.visual_time += dt
         self.boss_devices.update(dt)
         self.core_flash=max(0,self.core_flash-dt)
+        if self.core_cut:self.core_cut_elapsed=min(.8,self.core_cut_elapsed+dt)
         self.lift.update(dt)
         self.core_gate.update(dt,self.both_breakers)
         if self.boss_started:self.boss_intro=min(1.1,self.boss_intro+dt)
@@ -247,11 +249,14 @@ class SubstationStage(Stage):
         target = self._target(player)
         if target is None:
             return False
-        kind,_,obj = target
+        kind,position,obj = target
+        operated=False
         if kind == 'charger':
             player.battery = player.max_battery
             player.notice = '독립 비상 전원 · 배터리 충전 완료'
-        elif kind=='emergency':self.emergency_charge(player)
+            operated=True
+        elif kind=='emergency':
+            before=player.battery;self.emergency_charge(player);operated=player.battery>before
         elif kind == 'breaker':
             if obj == 1 and not self.breakers[0]:
                 player.notice = '하부 1번 차단기를 먼저 작동하세요'
@@ -261,11 +266,14 @@ class SubstationStage(Stage):
                 self.breakers[obj] = True
                 player.checkpoint_position = self.checkpoints[obj]
                 player.notice = '하부 배전 복구 · 승강기 가동' if obj == 0 else '상부 배전 복구 · 침입자 생성 종료'
+                operated=True
         elif kind=='seal':
-            if self.core_state!='WEAKENED':player.notice='두 차단기·핵실 표식 적 처치·핵 섬광 약화가 필요합니다'
+            if self.core_state!='WEAKENED':player.notice='수호자 처치 후 광륜으로 핵의 봉인 고리를 끊으세요'
+            elif self.core_cut_elapsed<.8:player.notice='봉인 고리가 해체되고 있습니다'
             else:
                 self.sealed=self.fixture_powered=True;self.seal_elapsed=self.power_restore_elapsed=0
-                player.clear_input();player.notice='그림자 핵 봉쇄 · 도시 전력망 복구'
+                player.begin_context('seal',2,direction=-1)
+                player.notice='랜턴 연결 · 그림자 핵에 빛 주입'
         elif kind in ('ride','call'):
             if not self.breakers[0]:
                 player.notice = '하부 1번 차단기로 승강기 전원을 공급하세요'
@@ -276,10 +284,12 @@ class SubstationStage(Stage):
                 player.notice = '승강기 이동 중 · 도착 후 내리세요'
             elif self.lift.call(self.call_positions[obj][1]):
                 player.notice = '승강기 호출 · 도착 후 플랫폼 위에서 E'
+                operated=True
             else:
                 player.notice = '승강기 도착 · 플랫폼 위에서 E로 탑승 이동'
         elif kind == 'supply' and obj.open():
             player.notice = f'{ITEM_NAMES[obj.item]} 보급함 개봉 · 아이템을 회수하세요'
+        if operated:player.begin_context('console',.45,direction=1 if position[0]>=player.x else -1)
         player.notice_time = 2.2
         self.update(0)
         return True
@@ -298,10 +308,10 @@ class SubstationStage(Stage):
             text=('사용 완료 · 입구 충전기 이용' if self.emergency_used else
                   '핵 노출 후 사용 가능' if self.core_state!='EXPOSED' else
                   '필요한 배터리 확보 완료' if player.battery>=self.core_energy_required else
-                  f'E: 핵 약화용 {self.core_energy_required}까지 1회 보충')
+                  f'E: 광륜용 배터리 {self.core_energy_required}까지 1회 보충')
         elif kind == 'breaker':
             text = f'E: {obj+1}번 차단기 작동' if self.guard_complete('lower' if obj==0 else 'upper') else '금색 표식 침입자 처치 필요'
-        elif kind=='seal':text='E: 그림자 핵 봉쇄' if self.core_state=='WEAKENED' else '핵을 약화하면 봉쇄 단말기 활성화'
+        elif kind=='seal':text='E: 빛 주입 · 핵 붕괴' if self.core_state=='WEAKENED' else '광륜으로 봉인 고리를 끊으세요'
         elif kind in ('ride','call'):
             text = ('1번 차단기 전원 필요' if not self.breakers[0] else '승강기 이동 중' if self.lift.moving
                     else 'E: 반대 층으로 이동' if kind == 'ride' else 'E: 승강기 호출')
@@ -320,10 +330,10 @@ class SubstationStage(Stage):
             return '상부 고압실 · 금색 표식 침입자를 처치하세요' if not self.guard_complete('upper') else '상부 고압실 · 2번 차단기를 작동하세요'
         if not self.guard_complete('core'):
             return '핵 수호자 · 예고를 피하고 갑각이 열릴 때 반격하세요' if self.boss_started else '핵 봉쇄실 · 동쪽 하강 계단으로 진입하세요'
-        if self.core_hits<2 and self.player_battery<self.core_energy_required:
+        if not self.core_cut and self.player_battery<self.core_energy_required:
             return ('배터리 부족 · 핵 왼쪽 비상전원에서 E로 1회 보충하세요' if not self.emergency_used
                     else '비상전원 소진 · 입구 충전기로 돌아가 배터리를 충전하세요')
-        return f'그림자 핵 · 정면에서 섬광으로 약화하세요 ({self.core_hits}/2)' if self.core_hits<2 else '핵 약화 완료 · 오른쪽 봉쇄 단말기에서 E'
+        return '그림자 핵 · 광륜으로 금색 봉인 고리를 끊으세요' if not self.core_cut else '봉인 해제 · 오른쪽 단말기에서 E로 빛 주입'
 
     def navigation_target(self,player):
         if self.sealed:return (*self.seal_position,'도시 전력 복구')
@@ -336,9 +346,9 @@ class SubstationStage(Stage):
         else:
             if player.feet_y>200:return (3008,192,'동쪽 하강 계단')
             if not self.guard_complete('core'):return (3504,96,'핵 수호자') if self.boss_started else (3232,96,'핵 봉쇄실 진입')
-            group='core';goal=(*self.core_position,'그림자 핵 · 섬광 공격') if self.core_hits<2 else (*self.seal_position,'봉쇄 단말기 · E')
-            if self.core_hits<2 and player.battery<self.core_energy_required:
-                goal=(*self.charger_position,'입구 반복 충전기') if self.emergency_used else (*self.emergency_position,'핵 약화용 비상전원 · E')
+            group='core';goal=(*self.core_position,'봉인 고리 · 광륜') if not self.core_cut else (*self.seal_position,'빛 주입 단말기 · E')
+            if not self.core_cut and player.battery<self.core_energy_required:
+                goal=(*self.charger_position,'입구 반복 충전기') if self.emergency_used else (*self.emergency_position,'광륜용 비상전원 · E')
         for identity in self.guard_groups[group]:
             if identity not in self.defeated_guards:
                 e=next(e for e in self.enemy_placements if e.identity==identity)
@@ -351,8 +361,8 @@ class SubstationStage(Stage):
 
     def capture_state(self):
         return (tuple(self.breakers),self.lift.snapshot(),self.core_gate.progress,self.power_restore_elapsed,
-                tuple(sorted(self.defeated_guards)),self.core_hits,self.sealed,self.seal_elapsed,self.emergency_used,
-                (self.boss_started,self.boss_intro,self.arena_gate.progress),self.boss_devices.snapshot())
+                tuple(sorted(self.defeated_guards)),self.core_cut,self.sealed,self.seal_elapsed,self.emergency_used,
+                (self.boss_started,self.boss_intro,self.arena_gate.progress),self.boss_devices.snapshot(),self.core_cut_elapsed)
 
     def restore_state(self, state):
         if state:
@@ -360,13 +370,16 @@ class SubstationStage(Stage):
             self.breakers = list(breakers)
             self.lift.restore(lift)
             self.defeated_guards=set(extra[0]) if extra else set()
-            self.core_hits,self.sealed,self.seal_elapsed=extra[1:4] if extra else (0,False,0)
+            cut,self.sealed,self.seal_elapsed=extra[1:4] if extra else (False,False,0)
+            self.core_cut=cut if isinstance(cut,bool) else cut>=2
             self.emergency_used=extra[4] if len(extra)>4 else False
             self.boss_started,self.boss_intro,self.arena_gate.progress=extra[5] if len(extra)>5 else (False,0,1)
             self.boss_devices.restore(extra[6] if len(extra)>6 else None)
+            self.core_cut_elapsed=extra[7] if len(extra)>7 else .8 if self.core_cut else 0
 
     def restore_after_death(self):
         self.core_flash=0
+        self.core_cut_elapsed=.8 if self.core_cut else 0
         self.lift.reset_lower()
         self.core_gate.progress = 1 if self.both_breakers else 0
         self.boss_started=False;self.boss_intro=0;self.arena_gate.progress=1

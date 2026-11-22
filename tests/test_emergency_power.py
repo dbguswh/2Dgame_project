@@ -20,24 +20,24 @@ class EmergencyPowerTests(unittest.TestCase):
         self.assertEqual(self.p.battery,0);self.assertFalse(self.s.emergency_used)
 
     def test_replenishes_only_missing_core_energy_once(self):
-        self.expose();self.p.battery=17;self.p.health=1
+        self.expose();self.p.battery=3;self.p.health=1
         self.s.interact(self.p)
-        self.assertEqual((self.p.battery,self.p.health),(40,1));self.assertTrue(self.s.emergency_used)
+        self.assertEqual((self.p.battery,self.p.health),(10,1));self.assertTrue(self.s.emergency_used)
         self.p.battery=0;self.s.interact(self.p)
         self.assertEqual(self.p.battery,0)
 
-    def test_one_remaining_hit_receives_only_twenty(self):
-        self.expose();self.s.core_hits=1;self.p.battery=0;self.s.interact(self.p)
-        self.assertEqual(self.p.battery,20)
+    def test_empty_reserve_only_replenishes_one_halo(self):
+        self.expose();self.p.battery=0;self.s.interact(self.p)
+        self.assertEqual(self.p.battery,10)
 
     def test_sufficient_energy_is_never_reduced_or_consumed(self):
         self.expose()
-        for value in (40,70,100):
+        for value in (10,40,70,100):
             self.p.battery=value;self.s.interact(self.p)
             self.assertEqual(self.p.battery,value);self.assertFalse(self.s.emergency_used)
 
     def test_weakened_core_does_not_consume_emergency(self):
-        self.expose();self.s.core_hits=2;self.p.battery=0;self.s.interact(self.p)
+        self.expose();self.s.core_cut=True;self.p.battery=0;self.s.interact(self.p)
         self.assertEqual(self.p.battery,0);self.assertFalse(self.s.emergency_used)
 
     def test_death_keeps_usage_and_battery_but_restart_resets(self):

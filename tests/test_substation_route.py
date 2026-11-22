@@ -36,6 +36,13 @@ class SubstationRouteTests(unittest.TestCase):
         tap(self.p,pico2d.SDLK_q);update_world(0,self.p,self.g.enemies,self.s,self.g.records)
         for _ in range(105):update_world(1/120,self.p,self.g.enemies,self.s,self.g.records)
 
+    def throw(self,face=1):
+        self.at((3488,96));self.p.face_dir=face;self.p.weapon='ring'
+        event=pico2d.Event(pico2d.SDL_KEYDOWN);event.key=pico2d.SDLK_w;self.p.handle_event(event)
+        update_world(1/120,self.p,self.g.enemies,self.s,self.g.records)
+        event=pico2d.Event(pico2d.SDL_KEYUP);event.key=pico2d.SDLK_w;self.p.handle_event(event)
+        for _ in range(300):update_world(1/120,self.p,self.g.enemies,self.s,self.g.records)
+
     def test_running_to_breaker_cannot_skip_marked_combat(self):
         self.interact(self.s.breaker_positions[0]);self.assertFalse(self.s.breakers[0])
         self.kill(0);self.interact(self.s.breaker_positions[0]);self.assertFalse(self.s.breakers[0])
@@ -108,29 +115,24 @@ class SubstationRouteTests(unittest.TestCase):
         self.assertEqual(m.feet_y,96);self.assertGreater(m.x,3190)
         self.assertEqual([f.top for f in self.s.descending_steps],[240,192,144])
 
-    def test_core_requires_both_breakers_and_core_guard_before_flash(self):
+    def test_core_requires_both_breakers_and_core_guard_before_halo(self):
         self.p.invulnerability=100
-        self.flash();self.assertEqual(self.s.core_hits,0)
-        self.energize();self.flash();self.assertEqual(self.s.core_hits,0)
-        self.kill(8);self.flash();self.assertEqual(self.s.core_hits,1)
-        self.assertEqual(self.s.core_state,'EXPOSED')
+        self.throw();self.assertFalse(self.s.core_cut)
+        self.energize();self.throw();self.assertFalse(self.s.core_cut)
+        self.kill(8);self.throw();self.assertTrue(self.s.core_cut)
+        self.assertEqual(self.s.core_state,'WEAKENED')
 
-    def test_flash_prioritizes_exposed_core_and_checks_facing_and_floor(self):
+    def test_q_never_cuts_core_and_halo_must_really_fly_into_it(self):
         self.energize();self.kill(8);self.p.invulnerability=100
-        self.flash(face=-1);self.assertEqual(self.s.core_hits,0)
-        self.flash((3488,288));self.assertEqual(self.s.core_hits,0)
-        self.p.battery=100
-        # 비행형이 Q 범위 안에 있어도 노출 핵을 우선한다.
-        flying=self.g.enemies[9];flying.motion.x=3560;flying.motion.feet_y=140
-        health=flying.health
-        self.flash();self.assertEqual(self.s.core_hits,1)
-        self.assertEqual(flying.health,health)
+        self.flash();self.flash();self.assertFalse(self.s.core_cut)
+        self.throw(face=-1);self.assertFalse(self.s.core_cut)
+        self.throw();self.assertTrue(self.s.core_cut)
 
     def test_final_terminal_cannot_skip_weakening_and_ending_freezes_world(self):
         self.energize();self.kill(8);self.p.invulnerability=100
         self.interact(self.s.seal_position);self.assertFalse(self.s.sealed)
-        self.flash();self.flash()
-        self.assertEqual(self.s.core_state,'WEAKENED');self.assertEqual(self.p.battery,60)
+        self.throw()
+        self.assertEqual(self.s.core_state,'WEAKENED');self.assertEqual(self.p.battery,90)
         self.interact(self.s.seal_position);self.assertTrue(self.s.sealed)
         self.assertFalse(self.s.completed)
         self.g.update(2.01);self.assertEqual(self.g.state,'ENDING')
@@ -140,13 +142,13 @@ class SubstationRouteTests(unittest.TestCase):
         tap(self.g,pico2d.SDLK_e)
         self.assertEqual(self.g.state,'PLAY');self.assertFalse(self.g.stage.sealed)
 
-    def test_death_preserves_guard_records_breakers_and_core_hits_but_restart_resets(self):
+    def test_death_preserves_guard_records_breakers_and_core_cut_but_restart_resets(self):
         self.energize();self.kill(8);self.p.invulnerability=100
-        self.flash();self.g.records.remember(self.p,self.s)
+        self.throw();self.g.records.remember(self.p,self.s)
         self.g.records.restore_after_death(self.p,self.s);restore_enemies(self.g.enemies,self.s)
-        self.assertEqual(self.s.core_hits,1);self.assertTrue(self.s.guard_complete('core'))
+        self.assertTrue(self.s.core_cut);self.assertTrue(self.s.guard_complete('core'))
         self.assertTrue(self.s.both_breakers);self.assertEqual(self.s.lift.y,96)
-        self.assertEqual(self.p.battery,80)
+        self.assertEqual(self.p.battery,90)
         self.g.restart_stage()
-        self.assertEqual(self.s.core_hits,0);self.assertFalse(any(self.s.breakers))
+        self.assertFalse(self.s.core_cut);self.assertFalse(any(self.s.breakers))
         self.assertFalse(self.s.defeated_guards)

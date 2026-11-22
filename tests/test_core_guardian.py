@@ -110,11 +110,11 @@ class GuardianTests(unittest.TestCase):
             wave=GroundWave(3300,96,1);wave.update(1,wall,self.p,light,fixed)
             self.assertFalse(wave.active);self.assertFalse(wave.consume_hit())
 
-    def test_zero_battery_can_break_armor_and_core_reserve_still_supplies_forty(self):
+    def test_zero_battery_can_break_armor_and_core_reserve_supplies_one_halo(self):
         self.begin();self.p.battery=0
         self.assertTrue(self.b.receive_weapon(1,(3504,150),'breaker'));self.assertEqual(self.b.health,210)
         self.b.take_damage(amount=210);self.s.update_combat_seals(self.g.enemies)
-        self.s.emergency_charge(self.p);self.assertEqual(self.p.battery,40)
+        self.s.emergency_charge(self.p);self.assertEqual(self.p.battery,10)
 
     def test_boss_visibility_never_becomes_a_combat_light(self):
         from visibility import build_field
