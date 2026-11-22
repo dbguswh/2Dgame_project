@@ -16,6 +16,8 @@ class SubstationScene:
         data=json.loads((ROOT/'substation_equipment.json').read_text(encoding='utf8'))
         self.equipment=pico2d.load_image(str(ROOT/data['image']))
         self.frames={f['name']:f['clip'] for f in data['frames']}
+        data=json.loads((ROOT/'boss_devices.json').read_text(encoding='utf8'))
+        self.device_image=pico2d.load_image(str(ROOT/data['image']));self.device_frames=data['frames']
 
     def sprite(self,name,x,bottom,height,width=None,opacity=1,crop=1):
         l,b,w,h=self.frames[name];h=int(h*crop)
@@ -31,6 +33,8 @@ class SubstationScene:
         self.floor(camera_x,width)
         from guardian_view import draw_arena
         draw_arena(stage,camera_x)
+        from boss_devices_view import draw_devices
+        draw_devices(stage,camera_x)
         self.network(stage,camera_x)
         for solid in stage.base_solids[1:]:
             if solid.right<camera_x or solid.left>camera_x+width:continue

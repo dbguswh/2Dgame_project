@@ -38,6 +38,8 @@ def draw_arena(stage,camera_x):
 
 
 def draw_arena_signals(stage,camera_x):
+    from boss_devices_view import draw_signals
+    draw_signals(stage,camera_x)
     boss=stage.boss_actor
     if boss is not None and boss.alive:
         # 핵에서 수호자의 실제 몸통으로 이어지는 연결은 장식 발광이며 전투 빛이 아니다.
@@ -82,8 +84,9 @@ def draw_guardian_signals(boss,camera_x):
         if boss.phase==2:
             glow(x,y+83,18,PURPLE,alpha=100)
             for dx in (-1,1):segment((x+dx*3,y+65),(x+dx*15,y+92),PURPLE,2)
-        if boss.armor_open_remaining>0 or boss.state in ('RECOVER','PHASE_SHIFT'):
+        if boss.armor_open_remaining>0 or boss.environment_open_remaining>0 or boss.state in ('RECOVER','PHASE_SHIFT'):
             pico2d.draw_line(x-21,y+130,x+21,y+130,*OPEN,a=200)
+        if boss.environment_open_remaining>0:glow(x,y+83,25,OPEN,alpha=130)
 
 
 def draw_boss_hud(stage,font):
@@ -91,10 +94,13 @@ def draw_boss_hud(stage,font):
     if boss is None or not stage.boss_started or stage.guard_complete('core'):return
     small,_=fonts();left,right=280,700
     with blended():
-        pico2d.draw_rectangle(left-16,386,right+16,425,8,15,25,a=220,filled=True)
+        pico2d.draw_rectangle(left-16,364,right+16,425,8,15,25,a=220,filled=True)
     font.draw(left,415,'핵 수호자',(233,210,245))
-    small.draw(right-104,415,'갑각 균열' if boss.phase==2 else '핵과 연결',(194,154,226))
+    text=f'갑각 노출 {boss.environment_open_remaining:.1f}초' if boss.environment_open_remaining>0 else '갑각 균열' if boss.phase==2 else '핵과 연결'
+    small.draw(right-142,415,text,OPEN if boss.environment_open_remaining>0 else (194,154,226))
     pico2d.draw_rectangle(left,394,right,402,44,32,55,filled=True)
     amount=(right-left)*max(0,boss.health)/boss.max_health
     if amount>0:pico2d.draw_rectangle(left,394,left+amount,402,175,100,215,filled=True)
     pico2d.draw_rectangle(left,394,right,402,137,106,154)
+    from boss_devices_view import draw_device_status
+    draw_device_status(stage,small)
