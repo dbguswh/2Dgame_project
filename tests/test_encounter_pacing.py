@@ -5,6 +5,7 @@ from substation import SubstationStage
 from physics import Motion
 from player import Player
 from wraith import Wraith
+from enemy_factory import create_enemy
 
 
 class EncounterPacingTests(unittest.TestCase):
@@ -38,3 +39,18 @@ class EncounterPacingTests(unittest.TestCase):
             self.assertEqual(e[front].feet_y,e[support].feet_y)
         self.assertEqual(len(e),10)
         self.assertEqual(s.guard_groups['upper'],('substation-shade-7',))
+
+    @patch('pico2d.load_image',return_value=Mock())
+    def test_roof_guard_can_cross_small_cover_in_both_directions_without_widening_bounds(self,_):
+        s=ResidentialStage();p=Player(1680,288)
+        for direction in (1,-1):
+            e=create_enemy(s.enemy_placements[2])
+            e.motion.x=1408 if direction>0 else 1552
+            e.face_dir=direction;p.x=1680 if direction>0 else 1320
+            heights=[]
+            for _ in range(720):
+                e.update(1/120,p,s);heights.append(e.feet_y)
+            self.assertGreater(max(heights),288)
+            self.assertGreater(e.x,1504) if direction>0 else self.assertLess(e.x,1456)
+            self.assertAlmostEqual(e.feet_y,288)
+            self.assertEqual(e.combat_bounds,(1280,1712))

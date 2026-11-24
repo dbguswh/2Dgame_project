@@ -59,6 +59,7 @@ class Shade:
         self.is_moving = False
         self.walk_distance = 0.0
         self.solids = []
+        self.step_obstacles = ()
         self.state_time = 0.0
         self.attack_event = None
         self.hurt_time = 0.0
@@ -328,16 +329,20 @@ class Shade:
                for s in self.solids):
             return True
         # 지정된 연결 구간에서만 낮은 발판으로 내려간다. 깊은 낭떠러지는 허용하지 않는다.
-        return self.escape_bounds is not None and any(
+        on_small_obstacle=any(abs(self.feet_y-s.top)<EPSILON and
+                              self.x+BODY_WIDTH/2>=s.left and self.x-BODY_WIDTH/2<=s.right
+                              for s in self.step_obstacles)
+        return (self.escape_bounds is not None or on_small_obstacle) and any(
             s.left <= probe <= s.right and 0 < self.feet_y - s.top <= 64
             for s in self.solids)
 
     def _step_onto_connector(self, x, direction):
         """연결 통로의 작은 턱은 밟고, 48px 턱은 뛰어오른다. 벽·천장은 통과하지 않는다."""
-        if self.escape_bounds is None or not self.motion.on_ground:
+        if (self.escape_bounds is None and not self.step_obstacles) or not self.motion.on_ground:
             return False
         original_y = self.feet_y
-        for solid in sorted(self.solids, key=lambda s: s.top):
+        candidates=self.solids if self.escape_bounds is not None else self.step_obstacles
+        for solid in sorted(candidates, key=lambda s: s.top):
             if not 0 < solid.top-original_y <= 48:
                 continue
             probe = x + direction*(BODY_WIDTH/2+2)
@@ -516,6 +521,7 @@ class Shade:
 
     def update(self, delta_time, player, stage, light=None):
         self.solids = stage.solids
+        self.step_obstacles = getattr(stage,'enemy_step_obstacles',())
         self.active_light = light
         self.escape_route = getattr(stage, 'light_retreat_bounds', {}).get(self.identity)
         self.attack_event = None

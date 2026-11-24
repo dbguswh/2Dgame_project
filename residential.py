@@ -69,6 +69,7 @@ class ResidentialStage(Stage):
                             Solid(2240,320,2352,self.FUSE_PEAK_Y,one_way=True))
         self.supply_ledges = (Solid(1376, 128, 1520, 144, one_way=True),)
         self.roof_cover=Solid(1456,self.UPPER_FLOOR_Y,1504,self.UPPER_FLOOR_Y+32)
+        self.enemy_step_obstacles=(self.roof_cover,)
         # 아래 골목에서 옥상/정비실 연결로로 다시 올라가는 동쪽 계단식 발판.
         self.lower_walkways = (Solid(1664,128,1744,144,one_way=True),
                                Solid(1736,176,1816,192,one_way=True),
