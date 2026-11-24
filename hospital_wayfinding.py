@@ -10,6 +10,10 @@ DIM=(67,99,109)
 
 def route(stage,key):
     """계단 착지점과 연결된 복도. 위치는 충돌 지형에서 가져온다."""
+    if key=='B':
+        return [stage.fixture_position,stage.call_positions[0],(stage.lift.x,96),
+                (stage.lift.x,288),(1936,288),(2112,288),(2192,240),(2288,288),(2480,288),
+                (stage.part_positions['B'][0],288)]
     ledges=stage.ascent_ledges if key=='A' else stage.maintenance_ledges
     gallery=stage.archive_gallery if key=='A' else stage.maintenance_gallery
     end=stage.part_positions[key]
@@ -138,7 +142,7 @@ def draw_path_signals(stage,player,camera_x,width=960):
             # 현재 탐색 구역의 상판을 밝게 구분하여 오를 발판을 배경에서 분리한다.
             if active and not carrying and (key!='A' or stage.ward.activated):
                 ledges=stage.ascent_ledges if key=='A' else stage.maintenance_ledges
-                galleries=stage.archive_pieces if key=='A' else (stage.maintenance_gallery,)
+                galleries=stage.archive_pieces if key=='A' else (*stage.transfer_pieces,stage.maintenance_gallery)
                 if key=='A' and not stage.ward.hatch_open:galleries=(*galleries,stage.ward.hatch_solid)
                 for solid in (*ledges,*galleries):
                     a,b=max(0,solid.left-camera_x),min(width,solid.right-camera_x)

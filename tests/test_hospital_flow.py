@@ -52,8 +52,8 @@ class HospitalFlowTests(unittest.TestCase):
         self.assertIsNone(self.s.powered_circuit)
         self.assertIn('정전',circuit_status(self.s,'A'))
 
-    def test_real_q_kills_unlock_both_orders_and_exit_after_dark_returns(self):
-        for order in (('A','B'),('B','A')):
+    def test_real_q_kills_unlock_a_then_b_and_exit_after_dark_returns(self):
+        for order in (('A','B'),):
             self.g=GameSession(HospitalStage);self.g.start_game();self.g.update(0)
             self.s,self.p=self.g.stage,self.g.player
             for key in order:

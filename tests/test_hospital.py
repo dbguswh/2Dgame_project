@@ -79,8 +79,8 @@ class HospitalTests(unittest.TestCase):
         self.assertTrue(bolt.absorbed)
         self.assertFalse(bolt.consume_hit())
 
-    def test_either_part_order_requires_both_and_grants_reward_once(self):
-        for order in (('A', 'B'), ('B', 'A')):
+    def test_a_then_b_requires_both_and_grants_reward_once(self):
+        for order in (('A', 'B'),):
             self.s = HospitalStage()
             self.p.fragments = 0
             for i, key in enumerate(order):
@@ -151,7 +151,7 @@ class HospitalTests(unittest.TestCase):
             update_world(1/60, self.p, enemies, self.s)
         self.assertFalse(enemies[2].alive)
         self.assertEqual(point.remaining, 9)
-        self.interact(self.s.terminal_position)
+        self.s.parts['A']=True
         for _ in range(541):
             update_world(1/60, self.p, enemies, self.s)
         self.assertEqual(point.state, 'WARNING')
@@ -159,7 +159,7 @@ class HospitalTests(unittest.TestCase):
         for _ in range(61):
             update_world(1/60, self.p, enemies, self.s)
         self.assertTrue(enemies[2].alive)
-        self.assertFalse(enemies[4].alive)
+        self.assertTrue(enemies[4].alive)
         self.s.fixture_powered = True
         update_world(0, self.p, enemies, self.s)
         self.assertTrue(all(p.state == 'SEALED' for p in self.s.respawns.points))
@@ -202,7 +202,7 @@ class HospitalTests(unittest.TestCase):
         m=Motion(1800,96);m.jump()
         for _ in range(100):m.step(1/120,1,self.s.solids,self.s.width,speed=RUN_SPEED*1.3)
         self.assertLessEqual(m.x,self.s.doors['B'].solid.left-12)
-        self.interact(self.s.terminal_position);self.s.update(.55)
+        self.s.installed['A']=True;self.s.circuit='B';self.s.update(.55)
         m=Motion(2112,96)
         for x,y,takeoff in ((2176,144,2112),(2288,192,2224),(2384,240,2320),(2480,288,2416)):
             self.walk(m,takeoff);self.hop(m,x,y)

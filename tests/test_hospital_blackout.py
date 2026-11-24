@@ -38,8 +38,8 @@ class HospitalBlackoutTests(unittest.TestCase):
         restore_enemies(enemies,self.s)
         return enemies
 
-    def test_take_return_install_in_both_orders_lights_only_repaired_branch(self):
-        for first,second in (('A','B'),('B','A')):
+    def test_take_return_install_in_a_then_b_order_lights_only_repaired_branch(self):
+        for first,second in (('A','B'),):
             self.s=HospitalStage();self.p=Player(*self.s.start)
             self.take(first);self.s.update(.55)
             self.assertIsNone(self.s.powered_circuit)

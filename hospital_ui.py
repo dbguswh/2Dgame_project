@@ -35,6 +35,7 @@ def draw_guidance(stage,player,camera_x):
     from hospital_wayfinding import draw_path_signals,draw_part_station
     draw_path_signals(stage,player,camera_x)
     for key in ('A','B'):draw_part_station(stage,key,camera_x,signals=True,player=player)
+    if stage.controls_locked:return
     wx,y,_=stage.navigation_target(player)
     x=wx-camera_x
     color=GREEN if stage.fixture_powered else GOLD

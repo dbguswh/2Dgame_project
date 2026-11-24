@@ -46,6 +46,8 @@ class HospitalScene:
                 self.draw_trolley(solid, camera_x)
         from hospital_ward_view import draw_ward
         draw_ward(stage,camera_x,width)
+        from hospital_transfer_view import draw_transfer
+        draw_transfer(stage,camera_x,width)
         # 천장 전선과 벽면 조명은 회로 A/B를 따라 켜진다.
         for x in range(160, stage.width, 256):
             if -40 <= x-camera_x <= width+40:

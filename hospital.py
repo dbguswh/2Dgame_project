@@ -10,6 +10,7 @@ from fragment_cache import FragmentCache
 from inventory import MEDKIT, LIGHT_BOMB, SHIELD, ITEM_NAMES
 from respawn import RespawnDirector
 from hospital_ward import QuarantineWard
+from elevator import Elevator
 
 
 class HospitalStage(Stage):
@@ -37,6 +38,14 @@ class HospitalStage(Stage):
         self.return_checkpoints = {'A': (384,288), 'B': (2816,288)}
         self.blackout_remaining = 0.0
         self.ward=QuarantineWard()
+        self.lift=Elevator(upper_y=288)
+        self.call_positions=((1712,96),(1936,288))
+        self.transfer_gate=PowerDoor('hospital-transfer',1888,feet_y=288,height=144)
+        self.transfer_gallery=Solid(1856,268,2432,288,True)
+        # 연결 복도를 살짝 낮춘 중간 발판으로 끊어 귀환 시 아래 운반대에 내려갈 수 있다.
+        self.transfer_pieces=(Solid(1856,268,2144,288,True),
+                              Solid(2160,224,2224,240,True),
+                              Solid(2224,268,2432,288,True))
         self.part_positions = {'A': (384, 304), 'B': (2816, 304)}
         self.latch_positions = {'A': (1088,96), 'B': (1952,96)}
         self.doors = {'A': PowerDoor('hospital-a', 1136, progress=1),
@@ -60,7 +69,8 @@ class HospitalStage(Stage):
         self.maintenance_gallery = Solid(2432,268,2848,288,True)
         self.cover_solids = (self.ascent_ledges[0],self.maintenance_ledges[0],self.ward_cover)
         self.base_solids = [Solid(0, 0, self.width, 96), *self.ascent_ledges,
-                            *self.archive_pieces,self.ward_cover,*self.maintenance_ledges,self.maintenance_gallery]
+                            *self.archive_pieces,self.ward_cover,*self.maintenance_ledges,self.maintenance_gallery,
+                            *self.transfer_pieces]
         self.light_regions = [LightRegion(0,96,1152,540), LightRegion(1152,96,1344,540),
                               LightRegion(1344,96,1664,540), LightRegion(1664,96,1920,540),
                               LightRegion(1920,96,2880,540)]
@@ -70,7 +80,7 @@ class HospitalStage(Stage):
                 (528,288,(448,608),False), (304,96,(128,336),True),
                 (1248,96,(1184,1312),False), (1008,96,(880,1120),False),
                 (1776,96,(1696,1872),False), (2048,96,(1952,2120),True),
-                (2544,288,(2464,2640),False), (2288,96,(2080,2320),False),
+                (2544,288,(2464,2640),False), (2208,288,(2016,2416),False),
                 (960,96,(880,1120),False), (2768,288,(2656,2816),True),
                 (576,96,(448,704),False))))
         # 순찰은 교전 구역 안에서 하고, 빛을 피할 때만 연결된 계단·복도까지 이동한다.
@@ -86,6 +96,12 @@ class HospitalStage(Stage):
 
     def before_update(self,player):
         self.in_hub=1312<=player.x<=1696
+        if self.lift.moving and self.lift.rider is None and self.lift.on_platform(player):
+            self.lift.attach(player)
+
+    @property
+    def controls_locked(self):
+        return self.lift.moving and self.lift.rider is not None
 
     @property
     def local_light_regions(self):
@@ -105,6 +121,7 @@ class HospitalStage(Stage):
 
     @property
     def powered_circuit(self):
+        if self.circuit=='B' and not self.installed['A']:return None
         return None if self.parts[self.circuit] or self.installed[self.circuit] else self.circuit
 
     @property
@@ -112,6 +129,7 @@ class HospitalStage(Stage):
         return next((k for k in ('A','B') if self.parts[k] and not self.returned[k]),None)
 
     def door_should_open(self, key):
+        if key=='B' and not self.installed['A']:return False
         return self.fixture_powered or key != 'exit' and (self.installed[key] or self.powered_circuit == key or self.parts[key])
 
     def corridor_points(self, key):
@@ -150,8 +168,11 @@ class HospitalStage(Stage):
             self.power_restore_elapsed = min(1.2, self.power_restore_elapsed + dt)
         for key, door in self.doors.items():
             door.update(dt,self.door_should_open(key))
+        self.transfer_gate.update(dt,self.installed['A'])
+        self.lift.update(dt)
         self.ward.update(dt,self.parts['A'])
-        self.solids = self.base_solids + self.ward.solids + [d.solid for d in self.doors.values() if d.blocks_corridor and not d.is_open]
+        self.solids = self.base_solids + self.ward.solids + [self.lift.solid] + [d.solid for d in self.doors.values() if d.blocks_corridor and not d.is_open]
+        if not self.transfer_gate.is_open:self.solids.append(self.transfer_gate.solid)
         for box in self.supply_boxes:
             box.update(dt)
         self.fragment_cache.update(dt)
@@ -193,6 +214,9 @@ class HospitalStage(Stage):
 
     def detach_part(self,key,player):
         if self.parts[key]:return False
+        if key=='B' and not self.installed['A']:
+            player.notice,player.notice_time='A 구역을 복구해 B 진입 전원을 연결하세요',2
+            return False
         if self.carried_key is not None:
             player.notice,player.notice_time='운반 중인 부품을 중앙에 먼저 설치하세요',2
             return False
@@ -222,6 +246,9 @@ class HospitalStage(Stage):
 
     def install_part(self,player):
         key=self.carried_key
+        if key=='B' and not self.installed['A']:
+            player.notice='A 구역을 먼저 복구하세요'
+            return
         if key is None or not self.returned[key]:
             player.notice='상층 부품을 회수해 중앙 복구 장치로 가져오세요'
             return
@@ -235,7 +262,7 @@ class HospitalStage(Stage):
             player.notice='병원 복구 완료 · 전력 조각 +2'
         else:
             self.circuit='B' if key=='A' else 'A'
-            player.notice=f'{key} 구역 복구 · 침입자 생성 종료'
+            player.notice='A 구역 복구 · 동쪽 이송 승강대 가동'
         player.checkpoint_position=self.start
 
     def apply_rewards(self, player):
@@ -244,9 +271,12 @@ class HospitalStage(Stage):
             self.reward_claimed = True
 
     def _target(self, player):
-        if not player.motion.on_ground or player.is_attacking or player.light_cast > 0:
+        if self.controls_locked or not player.motion.on_ground or player.is_attacking or player.light_cast > 0:
             return None
+        if self.installed['A'] and self.lift.on_platform(player):
+            return 'ride',(self.lift.x,self.lift.y),None
         targets = [('exit', self.exit_position, None)]
+        targets += [('call',pos,i) for i,pos in enumerate(self.call_positions)]
         if not self.ward.activated:targets.append(('ward',self.ward.power_position,None))
         targets += [('part',(x,y-16),key) for key,(x,y) in self.part_positions.items() if not self.parts[key]]
         if not self.fixture_powered:
@@ -265,6 +295,20 @@ class HospitalStage(Stage):
         if target is None:
             return False
         kind, _, obj = target
+        if kind in ('ride','call'):
+            if not self.installed['A']:
+                player.notice='A 구역 복구 후 이송 승강대를 사용할 수 있습니다'
+            elif self.lift.moving:
+                player.notice='이송 승강대 이동 중'
+            elif kind=='ride':
+                self.lift.board(player)
+                player.notice='이송 승강대 · 상층 연결 복도' if self.lift.target_y==288 else '이송 승강대 · 아래층'
+            elif self.lift.call(self.call_positions[obj][1]):
+                player.notice='이송 승강대 호출'
+            else:player.notice='플랫폼 위에서 E로 이동하세요'
+            player.notice_time=1.8
+            self.update(0)
+            return True
         if kind=='ward':
             if self.circuit!='A' or self.carried_key:
                 player.notice='A 회로를 선택한 뒤 병동 전원을 작동하세요'
@@ -284,8 +328,8 @@ class HospitalStage(Stage):
             elif any(self.installed.values()):
                 player.notice = f'다음 목적지: {self.circuit} 구역 · 금색 안내를 따라가세요'
             else:
-                self.circuit = 'B' if self.circuit == 'A' else 'A'
-                player.notice = f'{self.circuit} 구역 진입 전원 · 상층 부품을 회수하세요'
+                self.circuit = 'A'
+                player.notice = 'A 의료 창고 복구 후 B 이송 승강대가 가동됩니다'
         elif kind == 'repair':
             self.install_part(player)
         elif kind == 'cache':
@@ -318,7 +362,9 @@ class HospitalStage(Stage):
         if kind=='repair' and not self.carried_key:return None
         if kind=='exit' and not self.fixture_powered:return None
         labels = {'ward':'E: 비상전원' if self.ward.guard_cleared else '표식 침입자 처치 필요',
-                  'terminal': 'E: 회로 선택',
+                  'ride':'E: 이송 승강대 이동',
+                  'call': 'E: 이송 승강대 호출' if self.installed['A'] else 'A 구역 복구 후 가동',
+                  'terminal': 'E: 진입 전원 확인',
                   'repair': 'E: 부품 설치',
                   'cache': 'E: 선택 보급고 · 조각 +1',
                   'exit': 'E: 변전소로 이동'}
@@ -345,10 +391,12 @@ class HospitalStage(Stage):
         destination='A 의료 창고' if key=='A' else 'B 응급 정비실'
         if key=='A' and not self.ward.activated:
             return '격리 병동 · 비상전원을 작동하세요' if self.ward.guard_cleared else '격리 병동 · 아래층 표식 침입자를 처치하세요'
+        if key=='B':return 'B 응급 정비실 · 이송 승강대로 상층 진입 · 전원 모듈 회수'
         if not self.room_cleared[key]:return f'{destination} · 금색 표식 침입자를 처치하세요'
         return f'{destination} · 상층의 부품 앞에서 E로 회수하세요'
 
     def navigation_target(self,player):
+        if self.controls_locked:return (self.lift.x,self.lift.y,'이송 승강대 이동 중')
         if self.fixture_powered:return (*self.exit_position,'변전소 연결 통로')
         if self.carried_key:
             if self.carried_key=='A' and 600<=player.x<880:return (816,144,'운반대를 넘어 중앙 복귀')
@@ -359,6 +407,11 @@ class HospitalStage(Stage):
             return (*self.fixture_position,'중앙 복구 장치')
         key=self.circuit
         if key=='A' and not self.ward.activated:return (*self.ward.power_position,'격리 병동 비상전원')
+        if key=='B' and player.feet_y<280 and player.x<2144:
+            if not self.lift.moving and abs(self.lift.y-96)>8:return (*self.call_positions[0],'이송 승강대 호출')
+            return (self.lift.x,96,'이송 승강대 · 플랫폼 위 E')
+        if key=='B' and 2112<=player.x<2240 and player.feet_y>=192:
+            return (2288,288,'연결 발판을 건너 정비실로')
         if player.feet_y<280:
             route=((816,144),(704,192),(656,240),(576,288)) if key=='A' else ((2192,144),(2288,192),(2384,240),(2480,288))
             x,y=next(((x,y) for x,y in route if y>player.feet_y+8),route[-1])
@@ -369,7 +422,7 @@ class HospitalStage(Stage):
     def capture_state(self):
         return (self.circuit, tuple(self.parts.values()), tuple(self.return_open.values()),
                 tuple(d.progress for d in self.doors.values()), self.power_restore_elapsed, self.record_time,
-                tuple(self.returned.values()),self.blackout_remaining,tuple(self.room_cleared.values()),tuple(self.installed.values()),self.ward.snapshot())
+                tuple(self.returned.values()),self.blackout_remaining,tuple(self.room_cleared.values()),tuple(self.installed.values()),self.ward.snapshot(),self.lift.snapshot(),self.transfer_gate.progress)
 
     def restore_state(self, state):
         if not state:
@@ -382,10 +435,15 @@ class HospitalStage(Stage):
         self.return_open = dict(zip(('A', 'B'), latches))
         self.returned = dict(zip(('A','B'),returned))
         self.ward.restore(installed[1] if len(installed)>1 else None,self.parts['A'])
+        if len(installed)>2:self.lift.restore(installed[2])
+        else:self.lift.reset_lower()
+        self.transfer_gate.progress=installed[3] if len(installed)>3 else float(self.installed['A'])
         for door, progress in zip(self.doors.values(), doors):
             door.progress = progress
 
     def restore_after_death(self):
+        self.lift.reset_lower()
+        self.transfer_gate.progress=float(self.installed['A'])
         if self.fixture_powered:
             self.power_restore_elapsed = 1.2
         for key, door in self.doors.items():
