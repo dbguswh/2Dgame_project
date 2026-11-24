@@ -55,11 +55,10 @@ class HospitalScene:
                 self.draw_wall_lamp(x-camera_x, 390, lit)
         for key, door in stage.doors.items():
             if -60 < door.x-camera_x < width+60:
-                equipment.draw_door(door,camera_x,stage.door_should_open(key))
                 if key=='exit':
-                    for dx,circuit in ((-13,'A'),(13,'B')):
-                        color=(149,224,177) if stage.installed[circuit] else (118,85,78)
-                        pico2d.draw_circle(round(door.x-camera_x+dx),round(door.feet_y+146),5,*color,filled=True)
+                    from hospital_access_view import draw_exit
+                    draw_exit(stage,camera_x)
+                else:equipment.draw_door(door,camera_x,stage.door_should_open(key))
         equipment.draw_terminal(stage,camera_x)
         equipment.draw_repair_device(stage,camera_x)
         for key, (wx, y) in stage.part_positions.items():

@@ -1,0 +1,61 @@
+{
+  "image": "hospital_access.png",
+  "size": [
+    1536,
+    1024
+  ],
+  "alpha_range": [
+    0,
+    254
+  ],
+  "frames": {
+    "exit_frame": {
+      "clip": [
+        68,
+        520,
+        375,
+        499
+      ]
+    },
+    "left_leaf": {
+      "clip": [
+        690,
+        536,
+        156,
+        463
+      ]
+    },
+    "right_leaf": {
+      "clip": [
+        1202,
+        536,
+        156,
+        463
+      ]
+    },
+    "corridor": {
+      "clip": [
+        106,
+        25,
+        301,
+        457
+      ]
+    },
+    "shutter_panel": {
+      "clip": [
+        670,
+        21,
+        196,
+        469
+      ]
+    },
+    "shutter_guides": {
+      "clip": [
+        1090,
+        16,
+        394,
+        478
+      ]
+    }
+  }
+}

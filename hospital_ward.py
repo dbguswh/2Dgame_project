@@ -1,44 +1,43 @@
-"""독립 예비전원으로 여는 상층 셔터와 퓨즈 분리 시 열리는 귀환 해치."""
-from physics import Solid
+"""독립 예비전원의 짧은 시동 뒤 상층 셔터를 권취한다."""
 from power_doors import PowerDoor
 
 
 class QuarantineWard:
     power_position=(224,96)
     guard_identity='hospital-shade-10'
-    hatch_solid=Solid(448,268,544,288,True)
-    hatch_position=(496,288)
+    STARTUP_TIME=.18
+    OPEN_TIME=1.0
 
     def __init__(self):
         self.activated=False
         self.guard_cleared=False
-        self.gate=PowerDoor('hospital-ward-shutter',608,feet_y=192,height=236,duration=1)
-        self.hatch_progress=0.0
+        self.gate=PowerDoor('hospital-ward-shutter',608,feet_y=192,height=236,
+                            duration=self.OPEN_TIME-self.STARTUP_TIME)
+        self.power_elapsed=0.0
 
-    @property
-    def hatch_open(self):return self.hatch_progress>=1-1e-8
-
-    def update(self,dt,part_removed):
-        self.gate.update(dt,self.activated)
-        if part_removed:self.hatch_progress=min(1,self.hatch_progress+max(0,dt)/.8)
+    def update(self,dt):
+        self.power_elapsed=min(self.OPEN_TIME,self.power_elapsed+max(0,dt)) if self.activated else 0
+        self.gate.progress=max(0,min(1,(self.power_elapsed-self.STARTUP_TIME)/self.gate.duration))
 
     @property
     def solids(self):
-        result=[]
-        if not self.gate.is_open:result.append(self.gate.solid)
-        if not self.hatch_open:result.append(self.hatch_solid)
-        return result
+        return [] if self.gate.is_open else [self.gate.solid]
 
     def snapshot(self):
-        return self.activated,self.guard_cleared,self.gate.progress,self.hatch_progress
+        # 네 번째 값은 예전 해치 기록 자리다. 과거 스냅샷을 읽되 바닥에는 적용하지 않는다.
+        return self.activated,self.guard_cleared,self.gate.progress,0.0,self.power_elapsed
 
     def restore(self,state,part_removed=False):
         if state is not None:
-            self.activated,self.guard_cleared,self.gate.progress,self.hatch_progress=state
+            self.activated,self.guard_cleared,progress=state[:3]
+            self.power_elapsed=(state[4] if len(state)>4 else
+                                self.STARTUP_TIME+progress*self.gate.duration if self.activated else 0)
+            self.update(0)
         else:
             self.activated=self.guard_cleared=part_removed
-            self.gate.progress=self.hatch_progress=1 if part_removed else 0
+            self.power_elapsed=self.OPEN_TIME if part_removed else 0
+            self.update(0)
 
-    def stabilize(self,part_removed):
-        self.gate.progress=1 if self.activated else 0
-        self.hatch_progress=1 if part_removed else 0
+    def stabilize(self,part_removed=False):
+        self.power_elapsed=self.OPEN_TIME if self.activated else 0
+        self.update(0)

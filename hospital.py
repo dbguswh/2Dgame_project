@@ -62,7 +62,7 @@ class HospitalStage(Stage):
         self.ascent_ledges = (Solid(752,96,880,144), Solid(656,176,752,192,True),
                               Solid(608,224,688,240,True))
         self.archive_gallery = Solid(64,268,608,288,True)
-        self.archive_pieces=(Solid(64,268,448,288,True),Solid(544,268,608,288,True))
+        self.archive_pieces=(self.archive_gallery,)
         self.ward_cover=Solid(352,96,416,128)
         self.maintenance_ledges = (Solid(2144,96,2240,144), Solid(2240,176,2336,192,True),
                                    Solid(2336,224,2432,240,True))
@@ -170,7 +170,7 @@ class HospitalStage(Stage):
             door.update(dt,self.door_should_open(key))
         self.transfer_gate.update(dt,self.installed['A'])
         self.lift.update(dt)
-        self.ward.update(dt,self.parts['A'])
+        self.ward.update(dt)
         self.solids = self.base_solids + self.ward.solids + [self.lift.solid] + [d.solid for d in self.doors.values() if d.blocks_corridor and not d.is_open]
         if not self.transfer_gate.is_open:self.solids.append(self.transfer_gate.solid)
         for box in self.supply_boxes:
@@ -360,7 +360,7 @@ class HospitalStage(Stage):
         # 잠긴 설비의 상태는 셔터·소켓·표시등으로 보여 주고 상시 설명 문구를 띄우지 않는다.
         if kind=='supply' and self.supply_lock_reason(obj):return None
         if kind=='repair' and not self.carried_key:return None
-        if kind=='exit' and not self.fixture_powered:return None
+        if kind=='exit':return None
         labels = {'ward':'E: 비상전원' if self.ward.guard_cleared else '표식 침입자 처치 필요',
                   'ride':'E: 이송 승강대 이동',
                   'call': 'E: 이송 승강대 호출' if self.installed['A'] else 'A 구역 복구 후 가동',
@@ -386,7 +386,7 @@ class HospitalStage(Stage):
         pending = self.carried_key
         if pending:
             return (f'{pending} 부품 운반 · 중앙 복구 장치에 E로 설치하세요' if self.returned[pending]
-                    else f'{pending} 부품 회수 완료 · 아래층 길로 중앙 복구 장치에 돌아가세요')
+                    else f'{pending} 부품 회수 완료 · 중앙 복구 장치에 돌아가 설치하세요')
         key=self.circuit
         destination='A 의료 창고' if key=='A' else 'B 응급 정비실'
         if key=='A' and not self.ward.activated:
@@ -398,13 +398,7 @@ class HospitalStage(Stage):
     def navigation_target(self,player):
         if self.controls_locked:return (self.lift.x,self.lift.y,'이송 승강대 이동 중')
         if self.fixture_powered:return (*self.exit_position,'변전소 연결 통로')
-        if self.carried_key:
-            if self.carried_key=='A' and 600<=player.x<880:return (816,144,'운반대를 넘어 중앙 복귀')
-            if player.feet_y>144:
-                if self.carried_key=='A':return (*self.ward.hatch_position,'열린 해치로 아래 병동 귀환') if player.feet_y>=280 else (496,96,'아래 병동으로 내려가기')
-                return (2400,240,'계단을 내려가 중앙 복귀') if player.feet_y>=280 else (2112,96,'중앙 방향으로 내려가기')
-            if self.carried_key=='A' and player.x<600:return (816,144,'운반대를 넘어 중앙 복귀')
-            return (*self.fixture_position,'중앙 복구 장치')
+        if self.carried_key:return (*self.fixture_position,'중앙 복구 장치')
         key=self.circuit
         if key=='A' and not self.ward.activated:return (*self.ward.power_position,'격리 병동 비상전원')
         if key=='B' and player.feet_y<280 and player.x<2144:

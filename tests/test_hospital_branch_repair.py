@@ -75,8 +75,8 @@ class HospitalBranchRepairTests(unittest.TestCase):
 
     def test_current_waypoint_changes_from_stairs_to_return_to_remaining_wing_to_exit(self):
         self.assertEqual(self.s.navigation_target(self.p)[:2],self.s.ward.power_position)
-        self.recover('A');self.assertEqual(self.s.navigation_target(self.p)[:2],self.s.ward.hatch_position)
-        self.at((640,240));self.assertEqual(self.s.navigation_target(self.p)[:2],(816,144))
+        self.recover('A');self.assertEqual(self.s.navigation_target(self.p)[:2],self.s.fixture_position)
+        self.at((640,240));self.assertEqual(self.s.navigation_target(self.p)[:2],self.s.fixture_position)
         self.at((1000,96));self.assertEqual(self.s.navigation_target(self.p)[:2],self.s.fixture_position)
         self.install();self.assertEqual(self.s.navigation_target(self.p)[:2],(1792,96))
         self.recover('B');self.install();self.s.update(.6)

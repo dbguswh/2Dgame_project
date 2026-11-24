@@ -111,45 +111,17 @@ def draw_part(key,x,floor,opacity=1):
 
 
 def draw_path_signals(stage,player,camera_x,width=960):
-    carrying=stage.carried_key
-    for key in ('A','B'):
-        points=route(stage,key)
-        active=path_active(stage,key)
-        repaired=stage.installed[key]
-        if carrying==key:
-            # 귀환은 올라온 상층 대신 아래 복도로 중앙을 향한다.
-            points=[(496,96),(704,96),(816,144),(920,96),stage.fixture_position] if key=='A' else [(stage.part_positions[key][0],96),stage.fixture_position]
-            active=True
-        color=GREEN if repaired else AMBER if active else DIM
-        alpha=205 if active else 85 if repaired else 48
-        with blended():
-            for (ax,ay),(bx,by) in zip(points,points[1:]):
-                # 수평 바닥 가장자리에 삽입한 유도등. 높이가 바뀌는 틈은 계단 끝점으로 표시한다.
-                if ay==by:
-                    left,right=sorted((ax,bx))
-                    for wx in range(int(left)+16,int(right),44):
-                        sx=wx-camera_x
-                        if not 8<sx<width-8:continue
-                        direction=1 if bx>ax else -1
-                        if carrying:direction=1 if stage.fixture_position[0]>wx else -1
-                        arrow(sx,ay+7,direction,color,4,alpha)
-                elif active:
-                    for wx,wy in ((ax,ay),(bx,by)):
-                        sx=wx-camera_x
-                        if 0<sx<width:
-                            pico2d.draw_line(sx-12,wy+2,sx+12,wy+2,*color,a=alpha)
-                            glow(sx,wy+3,13,color,alpha=38,squash=.35)
-            # 현재 탐색 구역의 상판을 밝게 구분하여 오를 발판을 배경에서 분리한다.
-            if active and not carrying and (key!='A' or stage.ward.activated):
-                ledges=stage.ascent_ledges if key=='A' else stage.maintenance_ledges
-                galleries=stage.archive_pieces if key=='A' else (*stage.transfer_pieces,stage.maintenance_gallery)
-                if key=='A' and not stage.ward.hatch_open:galleries=(*galleries,stage.ward.hatch_solid)
-                for solid in (*ledges,*galleries):
-                    a,b=max(0,solid.left-camera_x),min(width,solid.right-camera_x)
-                    if a<b:pico2d.draw_line(a,solid.top,b,solid.top,*color,a=160)
-    # 복구 시 두 소켓에 불이 들어온 뒤 출구까지 짧은 녹색 동선이 이어진다.
-    if stage.fixture_powered:
-        fx,fy=stage.fixture_position;ex,ey=stage.exit_position
-        with blended():
-            for wx in range(int(fx)+20,int(ex),28):arrow(wx-camera_x,ey+7,1,GREEN,5)
-            glow(ex-camera_x,ey+74,46,GREEN,alpha=65,squash=1.7)
+    #  현재 바닥/착지면만 구분한다. 귀환에는 중간 경로 화살표를 찍지 않는다.
+    if stage.carried_key or stage.fixture_powered:return
+    key=stage.circuit
+    if key=='A' and not stage.ward.activated:return
+    ledges=stage.ascent_ledges if key=='A' else stage.maintenance_ledges
+    galleries=stage.archive_pieces if key=='A' else (*stage.transfer_pieces,stage.maintenance_gallery)
+    with blended():
+        for solid in (*ledges,*galleries):
+            a,b=max(0,solid.left-camera_x),min(width,solid.right-camera_x)
+            if a>=b:continue
+            pico2d.draw_line(a,solid.top,b,solid.top,*AMBER,a=110)
+            for wx in (solid.left+8,solid.right-8):
+                x=wx-camera_x
+                if 0<x<width:pico2d.draw_line(x-3,solid.top+1,x+3,solid.top+1,*AMBER,a=170)
