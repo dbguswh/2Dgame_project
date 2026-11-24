@@ -30,17 +30,17 @@ class HospitalTransitionTests(unittest.TestCase):
         self.management()
         tap(self.g, pico2d.SDLK_e)
         tap(self.g, pico2d.SDLK_RIGHT)
-        self.assertEqual(self.g.selection, 3)
+        self.assertEqual(self.g.selection, 6)
         key(self.g, pico2d.SDLK_e)
 
-    def test_departure_requires_completion_and_upgrade_and_fades_without_world_time(self):
+    def test_departure_requires_completion_but_upgrade_is_optional_and_fades_without_world_time(self):
         g = self.g
         self.assertFalse(g.depart())
         self.management()
-        self.assertFalse(g.depart())
+        self.assertTrue(g.can_depart)
         tap(g, pico2d.SDLK_e)
         self.assertTrue(g.can_depart)
-        self.assertEqual(g.selection, 2)
+        self.assertEqual(g.selection, 5)
         tap(g, pico2d.SDLK_RIGHT)
         key(g, pico2d.SDLK_e)
         self.assertEqual(g.state, 'TRANSITION')
@@ -82,7 +82,7 @@ class HospitalTransitionTests(unittest.TestCase):
         key(g, pico2d.SDLK_e, False)
         tap(g, pico2d.SDLK_e)
         g.update(0)
-        self.assertEqual(g.stage.circuit, 'B')
+        self.assertEqual(g.stage.circuit, 'A')
         g.stage.parts['B'] = True
         p.battery = 0
         p.inventory.counts[LIGHT_BOMB] = 0

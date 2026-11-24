@@ -4,7 +4,7 @@ from unittest.mock import Mock, patch
 import pico2d
 
 from session import GameSession
-from upgrades import CAPACITY, FOCUS
+from upgrades import CAPACITY, FOCUS, MAP_SELECTION, DEPART_SELECTION, SUPPLY_START
 
 
 def key(game, code, down=True):
@@ -83,8 +83,8 @@ class ManagementTests(unittest.TestCase):
         tap(self.game, pico2d.SDLK_e)
         tap(self.game, pico2d.SDLK_e)
         self.assertIs(self.game.management_visit, visit)
-        tap(self.game, pico2d.SDLK_RIGHT)
-        tap(self.game, pico2d.SDLK_RIGHT)  # 병원 출발 항목 다음 치료제로 순환
+        tap(self.game, pico2d.SDLK_LEFT)
+        tap(self.game, pico2d.SDLK_LEFT)  # 지도 항목에서 치료제로 이동
         tap(self.game, pico2d.SDLK_e)
         self.assertEqual((self.p.fragments, self.p.core_upgrades), (3, {FOCUS}))
         self.assertEqual(self.p.medkits, 1)
@@ -93,9 +93,9 @@ class ManagementTests(unittest.TestCase):
         self.enter()
         self.p.fragments = 3
         tap(self.game, pico2d.SDLK_e)
-        self.assertEqual(self.game.selection, 2)
-        tap(self.game, pico2d.SDLK_RIGHT)
-        tap(self.game, pico2d.SDLK_RIGHT)
+        self.assertEqual(self.game.selection, MAP_SELECTION)
+        tap(self.game, pico2d.SDLK_LEFT)
+        tap(self.game, pico2d.SDLK_LEFT)
         tap(self.game, pico2d.SDLK_e)
         self.assertEqual((self.p.fragments, self.p.medkits), (0, 1))
         self.assertEqual(self.game.records.latest.inventory_counts, (1, 0, 0, 0))
@@ -111,10 +111,10 @@ class ManagementTests(unittest.TestCase):
         for _ in range(3):
             key(self.game, pico2d.SDLK_e)
         self.assertEqual(self.game.state, 'MANAGEMENT')
-        self.assertEqual((self.game.selection, self.p.fragments, self.p.medkits), (2, 4, 0))
+        self.assertEqual((self.game.selection, self.p.fragments, self.p.medkits), (MAP_SELECTION, 4, 0))
         key(self.game, pico2d.SDLK_e, False)
-        tap(self.game, pico2d.SDLK_RIGHT)
-        tap(self.game, pico2d.SDLK_RIGHT)
+        tap(self.game, pico2d.SDLK_LEFT)
+        tap(self.game, pico2d.SDLK_LEFT)
         key(self.game, pico2d.SDLK_e)
         for _ in range(3):
             key(self.game, pico2d.SDLK_e)
@@ -139,7 +139,7 @@ class ManagementTests(unittest.TestCase):
         self.enter()
         key(self.game, pico2d.SDLK_LEFT)
         key(self.game, pico2d.SDLK_LEFT)
-        self.assertEqual(self.game.selection, 2)
+        self.assertEqual(self.game.selection, DEPART_SELECTION)
         key(self.game, pico2d.SDLK_LEFT, False)
         tap(self.game, pico2d.SDLK_RIGHT)
         self.assertEqual(self.game.selection, 0)
@@ -170,3 +170,30 @@ class ManagementTests(unittest.TestCase):
         tap(self.game, pico2d.SDLK_e)
         self.assertEqual(self.p.core_upgrades, {CAPACITY})
         self.assertEqual(self.game.player.core_upgrades, set())
+
+    def test_no_purchase_departure_preserves_fragments_and_unlocks_ring(self):
+        self.enter()
+        self.assertTrue(self.game.can_depart)
+        self.assertFalse(self.game.management_visit.completed)
+        tap(self.game,pico2d.SDLK_LEFT)
+        self.assertEqual(self.game.selection,DEPART_SELECTION)
+        tap(self.game,pico2d.SDLK_e)
+        self.game.update(2)
+        self.assertEqual(self.game.stage.stage_id,'hospital')
+        self.assertEqual((self.p.fragments,self.p.core_upgrades),(2,set()))
+        self.assertTrue(self.p.ring_unlocked)
+
+    def test_spend_all_on_supply_then_depart_without_upgrade(self):
+        self.enter()
+        for _ in range(SUPPLY_START):tap(self.game,pico2d.SDLK_RIGHT)
+        tap(self.game,pico2d.SDLK_e)
+        self.assertEqual((self.p.medkits,self.p.fragments),(1,1))
+        tap(self.game,pico2d.SDLK_LEFT)
+        tap(self.game,pico2d.SDLK_e)  # 광탄 구매
+        self.assertEqual((self.p.inventory.counts[2],self.p.fragments),(1,0))
+        tap(self.game,pico2d.SDLK_RIGHT)
+        tap(self.game,pico2d.SDLK_e)
+        self.game.update(2)
+        self.assertEqual((self.p.medkits,self.p.inventory.counts[2],self.p.fragments),(1,1,0))
+        self.assertEqual(self.p.core_upgrades,set())
+        self.assertEqual(self.game.records.entry.inventory_counts,(1,0,1,0))

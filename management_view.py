@@ -6,7 +6,8 @@ import pico2d
 
 from effects import blended, glow, polygon, segment
 from item_art import draw_item
-from upgrades import CORE_UPGRADES, FOCUS, SPREAD, SUPPLY_OFFERS
+from upgrades import (CORE_UPGRADES, FOCUS, SPREAD, SUPPLY_OFFERS,
+                      SUPPLY_START, MAP_SELECTION, DEPART_SELECTION, STAGE_PREPARATIONS)
 from inventory import STACK_LIMIT
 from menu_ui import header,footer,panel,body_font,TEXT,MUTED,GOLD,GREEN,RED,EDGE
 
@@ -80,61 +81,37 @@ def draw_upgrade_icon(index, x, y):
 def draw_management(game, font, heading):
     draw_background(game)
     p,visit=game.player,game.management_visit
-    header(heading,'관리소',f'현재 강화  {upgrade_names(p)}',p.fragments)
-    if visit.completed:
-        draw_supply_shop(game,font,heading)
-        return
     body=body_font()
-    body.draw(52,393,'코어 강화 선택',TEXT)
-    body.draw(676,393,'이번 방문에서 1개 선택',MUTED)
-    descriptions=('광륜 · 섬광 · 투광기',
-                  '멀리 있는 적 제압','더 넓은 공간 확보')
+    header(heading,'출발 준비',f'현재 강화  {upgrade_names(p)}',p.fragments)
+    feature,tip=STAGE_PREPARATIONS.get(game.stage.next_stage_id,('도시 복구',''))
+    body.draw(52,393,f'다음 구역  {game.stage.destination_name}  /  {feature}',GOLD)
+    body.draw(52,365,tip,MUTED)
+    descriptions=('배터리 최대치 100 → 140','섬광 사거리 160 → 200','조명 반경 160 → 200')
     for index,upgrade in enumerate(CORE_UPGRADES):
         x=52+index*288;selected=index==game.selection;owned=upgrade.key in p.core_upgrades
-        panel(x,176,x+270,367,selected)
-        body.draw(x+20,341,upgrade.name,GOLD if selected else TEXT)
-        draw_upgrade_icon(index,x+220,320)
-        body.draw(x+20,302,upgrade.before,MUTED)
-        heading.draw(x+20,269,upgrade.after,GOLD)
-        body.draw(x+20,228,descriptions[index],MUTED)
-        label='적용 완료' if owned else '전력 조각 2개'
-        body.draw(x+20,194,label,GREEN if owned else GOLD)
-    body.draw(52,136,visit.notice,GOLD)
-    body.draw(52,106,f'배터리 {p.battery}/{p.max_battery}   구매 시 현재 잔량은 유지됩니다.',MUTED)
-    footer(((52,'← →','강화 선택'),(300,'E','구매'),(548,'ESC','도시 지도')))
-
-
-def draw_supply_shop(game, font, heading):
-    p,visit=game.player,game.management_visit
-    body=body_font()
-    body.draw(52,392,'선택 보급',TEXT)
-    body.draw(415,392,'종류별 최대 2개',MUTED)
-    body.draw(628,392,'다음 행동',TEXT)
+        panel(x,208,x+270,339,selected)
+        body.draw(x+18,314,upgrade.name,GOLD if selected else TEXT)
+        draw_upgrade_icon(index,x+220,283)
+        body.draw(x+18,279,descriptions[index],MUTED)
+        reason=visit.blocked_reason(p,index)
+        label='적용 완료' if owned else '이번 방문 강화 완료' if visit.completed else '전력 조각 2개'
+        body.draw(x+18,233,label,GREEN if owned else MUTED if reason else GOLD)
     for index,offer in enumerate(SUPPLY_OFFERS):
-        y=318-index*106;selected=game.selection==index
-        panel(52,y-45,584,y+45,selected)
-        draw_item(offer.slot,94,y,46)
-        body.draw(136,y+23,offer.name,GOLD if selected else TEXT)
-        body.draw(390,y+23,f'보유 {p.inventory.counts[offer.slot]}/{STACK_LIMIT}',MUTED)
-        body.draw(496,y+23,f'{offer.cost} 조각',GOLD)
-        body.draw(136,y-3,'체력 1칸 회복' if index==0 else '범위 피해 · 공격 취소',MUTED)
+        x=52+index*288;selected=game.selection==SUPPLY_START+index
+        panel(x,122,x+270,192,selected)
+        draw_item(offer.slot,x+31,158,34)
+        body.draw(x+61,171,f'{offer.name}  {p.inventory.counts[offer.slot]}/{STACK_LIMIT}',GOLD if selected else TEXT)
         reason=visit.supply_blocked_reason(p,index)
-        label='보유 한도 도달' if p.inventory.counts[offer.slot]>=STACK_LIMIT else '전력 조각 부족' if reason else '구매 가능'
-        body.draw(136,y-27,label,RED if reason else GREEN)
-    # 구매와 이동을 별도 열로 구분하되 기존 선택 순서 0/1/2/3은 유지한다.
-    panel(628,273,908,363,game.selection==2)
-    body.draw(650,341,'도시 지도',GOLD if game.selection==2 else TEXT)
-    body.draw(650,310,'현재 진행과 보급품 유지',MUTED)
-    body.draw(650,288,'지도로 돌아가기',MUTED)
-    panel(628,167,908,257,game.selection==3 and game.can_depart)
-    if game.can_depart:
-        body.draw(650,235,f'{game.stage.destination_name} 출발',GOLD if game.selection==3 else TEXT)
-        body.draw(650,204,'체력 · 배터리 회복',MUTED)
-        body.draw(650,182,'강화 · 소모품 이월',MUTED)
-    else:
-        body.draw(650,227,'다음 구역 준비 중',MUTED)
-        body.draw(650,195,'도시 지도에서 진행 확인',MUTED)
-    body.draw(52,133,visit.notice,GOLD)
-    body.draw(52,105,f'체력 {p.health}/3   배터리 {p.battery}/{p.max_battery}   보급품 구매는 선택입니다.',MUTED)
-    action='1개 구매' if game.selection<2 else '지도 보기' if game.selection==2 else '출발'
+        label='수량 최대' if p.inventory.counts[offer.slot]>=STACK_LIMIT else '조각 부족' if reason else '조각 1개 · 1개 구매'
+        body.draw(x+61,142,label,RED if reason else MUTED)
+    panel(628,122,758,192,game.selection==MAP_SELECTION)
+    body.draw(644,166,'도시 지도',GOLD if game.selection==MAP_SELECTION else TEXT)
+    body.draw(644,141,'진행 확인',MUTED)
+    panel(774,122,908,192,game.selection==DEPART_SELECTION)
+    destination='병원' if game.stage.next_stage_id=='hospital' else '변전소'
+    body.draw(788,166,f'{destination} 출발',GOLD if game.selection==DEPART_SELECTION else TEXT)
+    body.draw(788,141,'구매 없이 가능',GREEN)
+    body.draw(52,96,visit.notice,GOLD)
+    body.draw(52,71,'방문당 강화 최대 1종  ·  보급 구매 순서 자유  ·  출발 시 체력·배터리 회복',MUTED)
+    action='강화 구매' if game.selection<SUPPLY_START else '보급 구매' if game.selection<MAP_SELECTION else '지도 보기' if game.selection==MAP_SELECTION else '출발'
     footer(((52,'← →','항목 선택'),(300,'E',action),(548,'ESC','도시 지도')))

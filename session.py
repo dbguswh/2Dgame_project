@@ -12,7 +12,8 @@ from hospital import HospitalStage
 from substation import SubstationStage
 from world import update_world, restore_enemies
 from progress import ProgressRecords
-from upgrades import ManagementVisit, CORE_UPGRADES, SUPPLY_OFFERS
+from upgrades import (ManagementVisit, CORE_UPGRADES, SUPPLY_OFFERS,
+                      SUPPLY_START, MAP_SELECTION, DEPART_SELECTION)
 
 
 class GameSession:
@@ -80,7 +81,7 @@ class GameSession:
     def can_depart(self):
         return (self.stage is not None and self.stage.completed
                 and self.stage.next_stage_id in self.NEXT_STAGES
-                and self.management_visit is not None and self.management_visit.completed)
+                and self.management_visit is not None)
 
     @property
     def clear_items(self):
@@ -127,7 +128,7 @@ class GameSession:
         if self.state != 'CITY_MAP' or self.management_visit is None:
             return False
         self.state = 'MANAGEMENT'
-        self.selection = len(SUPPLY_OFFERS) if self.management_visit.completed else 0
+        self.selection = MAP_SELECTION if self.management_visit.completed else 0
         self.player.clear_input()
         if self.stage.stage_id=='residential' and self.player.unlock_ring():
             self.weapon_tip_open=True
@@ -216,22 +217,23 @@ class GameSession:
         elif self.state == 'MANAGEMENT' and new_press:
             if event.key in (pico2d.SDLK_LEFT, pico2d.SDLK_RIGHT):
                 step = -1 if event.key == pico2d.SDLK_LEFT else 1
-                count = len(SUPPLY_OFFERS) + 1 + int(self.can_depart) if self.management_visit.completed else len(CORE_UPGRADES)
+                count = DEPART_SELECTION + int(self.can_depart)
                 self.selection = (self.selection + step) % count
             elif event.key == pico2d.SDLK_ESCAPE:
                 self.open_city_map()
             elif event.key == pico2d.SDLK_e:
-                if self.management_visit.completed:
-                    if self.selection == len(SUPPLY_OFFERS):
-                        self.open_city_map()
-                    elif self.selection == len(SUPPLY_OFFERS) + 1 and self.can_depart:
-                        self.depart()
-                    elif self.management_visit.purchase_supply(self.player, self.selection):
+                if self.selection == MAP_SELECTION:
+                    self.open_city_map()
+                elif self.selection == DEPART_SELECTION:
+                    self.depart()
+                else:
+                    bought = (self.management_visit.purchase(self.player, self.selection)
+                              if self.selection < SUPPLY_START else
+                              self.management_visit.purchase_supply(self.player, self.selection-SUPPLY_START))
+                    if bought:
                         self.records.remember(self.player, self.stage)
-                elif self.management_visit.purchase(self.player, self.selection):
-                    self.records.remember(self.player, self.stage)
-                    # 구매 직후 E 유지로 보급품까지 연속 구매하지 않으며 지도 복귀를 기본 선택한다.
-                    self.selection = len(SUPPLY_OFFERS)
+                        # 새 E를 다시 눌러도 같은 물품을 연속 구매하지 않도록 한다.
+                        self.selection = MAP_SELECTION
         elif self.state == 'PLAY':
             if event.type == pico2d.SDL_KEYDOWN and not new_press:
                 return

@@ -39,11 +39,21 @@ class SupplyOffer:
 SUPPLY_OFFERS = (SupplyOffer(MEDKIT, ('피해를 입었을 때', '사용할 치료제를 비축한다.')),
                  SupplyOffer(LIGHT_BOMB, ('여러 적에게 피해를 주고', '진행 중 공격을 끊는다.')))
 
+SUPPLY_START = len(CORE_UPGRADES)
+MAP_SELECTION = SUPPLY_START + len(SUPPLY_OFFERS)
+DEPART_SELECTION = MAP_SELECTION + 1
+
+# 다음 구역에서 준비가 유용한 상황을 설명한다. 구매 조건으로 쓰지 않는다.
+STAGE_PREPARATIONS = {
+    'hospital': ('좁은 병동 · 상층 교전', '비행형은 광륜으로, 귀환 전투는 광탄과 조명으로 대응하세요.'),
+    'substation': ('갑각형 · 핵 수호자', '강공격과 후방 광륜, 보스실의 과부하·낙하 코일을 활용하세요.'),
+}
+
 
 class ManagementVisit:
     def __init__(self):
         self.chosen_upgrade = None
-        self.notice = '전력 조각 2개로 코어 강화를 하나 선택하세요'
+        self.notice = '강화·보급은 선택입니다. 조각을 남겨 다음 구역으로 출발할 수 있습니다.'
 
     @property
     def completed(self):
@@ -77,8 +87,6 @@ class ManagementVisit:
     def supply_blocked_reason(self, player, selection):
         if selection not in range(len(SUPPLY_OFFERS)):
             return '선택할 수 없는 보급품입니다'
-        if not self.completed:
-            return '코어 강화를 먼저 완료하세요'
         offer = SUPPLY_OFFERS[selection]
         if player.inventory.counts[offer.slot] >= STACK_LIMIT:
             return f'{offer.name} 보유 한도 {STACK_LIMIT}개에 도달했습니다'

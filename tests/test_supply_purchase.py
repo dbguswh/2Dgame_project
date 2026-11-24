@@ -15,12 +15,14 @@ class SupplyPurchaseTests(unittest.TestCase):
         self.player.fragments = 5
         self.visit = ManagementVisit()
 
-    def test_upgrade_first_keeps_compulsory_upgrade_funds(self):
+    def test_supplies_can_be_bought_before_any_upgrade(self):
         for selection in (0, 1):
-            self.assertFalse(self.visit.purchase_supply(self.player, selection))
-        self.assertEqual(self.player.fragments, 5)
-        self.assertEqual(self.player.inventory.snapshot(), (0, 0, 0, 0))
-        self.assertIn('강화', self.visit.notice)
+            self.assertTrue(self.visit.purchase_supply(self.player, selection))
+        self.assertEqual(self.player.fragments, 3)
+        self.assertEqual(self.player.inventory.snapshot(), (1, 0, 1, 0))
+        self.assertFalse(self.visit.completed)
+        self.assertTrue(self.visit.purchase(self.player, 0))
+        self.assertEqual(self.player.fragments, 1)
 
     def test_each_supply_costs_one_and_does_not_use_item_or_change_selected_slot(self):
         self.visit.purchase(self.player, 1)
