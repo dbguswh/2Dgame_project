@@ -356,5 +356,7 @@ class ResidentialStage(Stage):
         draw_switchgear(self,camera_x)
 
     def draw_objective_signals(self, player, camera_x):
+        from roof_cover_view import draw_reflectors
+        draw_reflectors(self.roof_cover,camera_x,player)
         from power_objectives import draw_signals
         draw_signals(self,player,camera_x)
