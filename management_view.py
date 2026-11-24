@@ -82,17 +82,19 @@ def draw_management(game, font, heading):
     draw_background(game)
     p,visit=game.player,game.management_visit
     body=body_font()
-    header(heading,'출발 준비',f'현재 강화  {upgrade_names(p)}',p.fragments)
+    header(heading,'출발 준비',f'현재 강화  {upgrade_names(p)}  ·  방문당 강화 최대 1종',p.fragments)
     feature,tip=STAGE_PREPARATIONS.get(game.stage.next_stage_id,('도시 복구',''))
     body.draw(52,393,f'다음 구역  {game.stage.destination_name}  /  {feature}',GOLD)
     body.draw(52,365,tip,MUTED)
-    descriptions=('배터리 최대치 100 → 140','섬광 사거리 160 → 200','조명 반경 160 → 200')
+    descriptions=('배터리 최대치','섬광 사거리','조명 반경')
+    values=('100 → 140','160 → 200','160 → 200')
     for index,upgrade in enumerate(CORE_UPGRADES):
         x=52+index*288;selected=index==game.selection;owned=upgrade.key in p.core_upgrades
         panel(x,208,x+270,339,selected)
         body.draw(x+18,314,upgrade.name,GOLD if selected else TEXT)
         draw_upgrade_icon(index,x+220,283)
         body.draw(x+18,279,descriptions[index],MUTED)
+        body.draw(x+18,255,values[index],TEXT)
         reason=visit.blocked_reason(p,index)
         label='적용 완료' if owned else '이번 방문 강화 완료' if visit.completed else '전력 조각 2개'
         body.draw(x+18,233,label,GREEN if owned else MUTED if reason else GOLD)
@@ -112,6 +114,5 @@ def draw_management(game, font, heading):
     body.draw(788,166,f'{destination} 출발',GOLD if game.selection==DEPART_SELECTION else TEXT)
     body.draw(788,141,'구매 없이 가능',GREEN)
     body.draw(52,96,visit.notice,GOLD)
-    body.draw(52,71,'방문당 강화 최대 1종  ·  보급 구매 순서 자유  ·  출발 시 체력·배터리 회복',MUTED)
     action='강화 구매' if game.selection<SUPPLY_START else '보급 구매' if game.selection<MAP_SELECTION else '지도 보기' if game.selection==MAP_SELECTION else '출발'
     footer(((52,'← →','항목 선택'),(300,'E',action),(548,'ESC','도시 지도')))
