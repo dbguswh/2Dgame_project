@@ -45,7 +45,7 @@ class ResidentialStage(Stage):
         self.return_battery_collected = False
         self.supply_boxes = (SupplyBox('ascent-medkit', 832, 144),
                              SupplyBox('workshop-medkit', 1648, GROUND_Y),
-                             SupplyBox('rooftop-light-bomb', 1408, self.UPPER_FLOOR_Y, item=LIGHT_BOMB),
+                             SupplyBox('rooftop-light-bomb', 1680, self.UPPER_FLOOR_Y, item=LIGHT_BOMB),
                              SupplyBox('lower-detour-speed', 1456, 144, item=SPEED),
                              SupplyBox('connector-shield', 1848, 256, item=SHIELD))
         self.fragment_cache = FragmentCache('lower-power-cache', 2264, 144)
@@ -68,6 +68,7 @@ class ResidentialStage(Stage):
                             Solid(2160,288,2248,304,one_way=True),
                             Solid(2240,320,2352,self.FUSE_PEAK_Y,one_way=True))
         self.supply_ledges = (Solid(1376, 128, 1520, 144, one_way=True),)
+        self.roof_cover=Solid(1456,self.UPPER_FLOOR_Y,1504,self.UPPER_FLOOR_Y+32)
         # 아래 골목에서 옥상/정비실 연결로로 다시 올라가는 동쪽 계단식 발판.
         self.lower_walkways = (Solid(1664,128,1744,144,one_way=True),
                                Solid(1736,176,1816,192,one_way=True),
@@ -86,6 +87,7 @@ class ResidentialStage(Stage):
             *self.upper_walkways,
             *self.workshop_ledges,
             *self.supply_ledges,
+            self.roof_cover,
             *self.fuse_ledges,
             *self.lower_walkways,
             *self.bridge_approaches,

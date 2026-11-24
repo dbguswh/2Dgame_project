@@ -59,6 +59,12 @@ class ResidentialScene:
                           *stage.bridge_approaches, *stage.return_ledges, *stage.workshop_ledges,
                           *stage.supply_ledges, *stage.fuse_ledges):
                 self.draw_walkway(solid, camera_x)
+            elif solid is stage.roof_cover:
+                a,b=solid.left-camera_x,solid.right-camera_x
+                pico2d.draw_rectangle(a,solid.bottom,b,solid.top,40,56,66,filled=True)
+                pico2d.draw_line(a,solid.top,b,solid.top,144,159,153)
+                for dy in (8,15,22):
+                    pico2d.draw_line(a+5,solid.bottom+dy,b-5,solid.bottom+dy,104,124,131)
             elif solid in stage.stair_solids:
                 self.draw_stone(solid, camera_x, width)
                 for grip in range(int(solid.left + 5), int(solid.right - 4), 12):

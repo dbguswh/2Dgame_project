@@ -63,9 +63,9 @@ class SubstationStage(Stage):
         self.enemy_placements = tuple(EnemyPlacement(f'substation-shade-{i}',x,y,bounds,ranged,
             'guardian' if i==8 else 'brute' if i in (0,2,5,7) else 'wraith' if i==9 else 'shade')
             for i,(x,y,bounds,ranged) in enumerate((
-                (560,96,(448,864),False),(784,96,(448,864),True),
-                (1120,96,(1008,1488),False),(1280,96,(1008,1488),True),(1432,96,(1008,1488),False),
-                (2112,288,(2064,2432),False),(2368,288,(2064,2432),True),(2640,288,(2592,2768),False),
+                (560,96,(448,864),False),(736,96,(656,864),True),
+                (1120,96,(1008,1488),False),(1392,96,(1280,1488),True),(1280,96,(1136,1376),False),
+                (2176,288,(2064,2432),False),(2368,288,(2240,2432),True),(2672,288,(2592,2768),False),
                 (3504,96,(3200,3808),False),(3072,96,(2976,3200),True))))
         self.light_retreat_bounds={e.identity:((1968,2880) if e.feet_y==288 else (3168,3808)
                                   if e.x>3200 else (384,1536)) for e in self.enemy_placements}
