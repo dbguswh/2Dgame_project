@@ -22,3 +22,9 @@
 - city_restoration.png: title_city.png를 스타일 참조로 내장 image_gen에서 생성한1536×1024 원본. 위쪽1536×512는 정전, 아래쪽1536×512는 복구된 도시 전경이다. 생성 PNG를 후처리하지 않았다.
 - city_restoration.prompt.txt: 실제 생성 지시문. city_restoration.json: 원본 크기·패널별 pico2d 클립 좌표다.
 - ending_view.py가 같은 전경의 두 상태를 송전 방향으로 연결하고 기존 shade_reactions.png로 엔딩용 침입자 소멸을 표현한다. 엔딩 실루엣은 전투 객체나 재출현을 생성하지 않는다.
+
+## 병원 셔터·변전소 연결문
+
+- hospital_access.png: 기존 hospital_equipment.png·hospital_clinical.png를 스타일 참조로 내장 image_gen에서 만든6부품 시트다. 문틀·좌/우 문짝·내부 설비 복도·권취 셔터 패널·모터/가이드 레일을 포함한다. 첫 출력에 남은 반투명 흰 배경을 같은 내장 도구의 배경 제거 편집으로 수정한1536×1024 RGBA·알파0~254 원본이다. 픽셀 후처리는 하지 않았다.
+- hospital_access.prompt.txt: 최초 생성문과 배경 제거 편집문 전체. hospital_access.json: 셀 내 실제 알파 외곽에서 측정한 클립 좌표. PNG 원본은 자르거나 다시 그리지 않고 런타임 클립으로 사용한다.
+- hospital_access_view.py는 실제 개방 진행률로 패널을 위로/문짝을 양옆으로 수납한다. 내부는 플레이어 뒤에, 명패와 A/B 상태는 의료 십자 위의 별도 줄에 표시한다. 장치 표시등과 내부 장식은 전투 조명·적 억제 판정을 만들지 않는다.

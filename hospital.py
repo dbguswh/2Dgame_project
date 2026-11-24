@@ -316,7 +316,7 @@ class HospitalStage(Stage):
                 player.notice='아래 병동의 금색 표식 침입자를 처치하세요'
             else:
                 self.ward.activated=True
-                player.notice='비상전원 작동 · 상층 셔터 개방'
+                player.notice='비상전원 시동 · 상층 셔터 작동'
             player.notice_time=1.8
             self.update(0)
             return True
