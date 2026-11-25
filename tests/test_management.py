@@ -44,8 +44,15 @@ class ManagementTests(unittest.TestCase):
         tap(self.game, pico2d.SDLK_e)
         self.assertEqual(self.game.state, 'MANAGEMENT')
 
+        self.p.money = 100
         # 최초 무기 획득 안내를 읽고 새 E로 확인한 뒤 강화한다.
         tap(self.game,pico2d.SDLK_e)
+
+    def select(self, target):
+        for _ in range(DEPART_SELECTION+1):
+            if self.game.selection==target:return
+            tap(self.game,pico2d.SDLK_RIGHT)
+        self.fail('관리소 선택 이동 실패')
 
     def test_map_is_unavailable_before_stage_clear(self):
         self.assertFalse(self.game.open_city_map())
@@ -83,10 +90,9 @@ class ManagementTests(unittest.TestCase):
         tap(self.game, pico2d.SDLK_e)
         tap(self.game, pico2d.SDLK_e)
         self.assertIs(self.game.management_visit, visit)
-        tap(self.game, pico2d.SDLK_LEFT)
-        tap(self.game, pico2d.SDLK_LEFT)  # 지도 항목에서 치료제로 이동
+        self.select(SUPPLY_START)
         tap(self.game, pico2d.SDLK_e)
-        self.assertEqual((self.p.fragments, self.p.core_upgrades), (3, {FOCUS}))
+        self.assertEqual((self.p.fragments, self.p.core_upgrades), (4, {FOCUS}))
         self.assertEqual(self.p.medkits, 1)
 
     def test_supply_purchase_updates_latest_counts_and_preserves_entry(self):
@@ -94,12 +100,12 @@ class ManagementTests(unittest.TestCase):
         self.p.fragments = 3
         tap(self.game, pico2d.SDLK_e)
         self.assertEqual(self.game.selection, MAP_SELECTION)
-        tap(self.game, pico2d.SDLK_LEFT)
-        tap(self.game, pico2d.SDLK_LEFT)
+        self.select(SUPPLY_START)
         tap(self.game, pico2d.SDLK_e)
-        self.assertEqual((self.p.fragments, self.p.medkits), (0, 1))
+        self.assertEqual((self.p.fragments, self.p.medkits), (1, 1))
         self.assertEqual(self.game.records.latest.inventory_counts, (1, 0, 0, 0))
-        self.assertEqual(self.game.records.latest.fragments, 0)
+        self.assertEqual(self.game.records.latest.fragments, 1)
+        self.assertEqual(self.game.records.latest.money, 80)
         self.assertEqual(self.game.records.entry.inventory_counts, (0, 0, 0, 0))
         self.game.restart_stage()
         self.assertEqual((self.p.fragments, self.p.medkits), (0, 0))
@@ -113,12 +119,11 @@ class ManagementTests(unittest.TestCase):
         self.assertEqual(self.game.state, 'MANAGEMENT')
         self.assertEqual((self.game.selection, self.p.fragments, self.p.medkits), (MAP_SELECTION, 4, 0))
         key(self.game, pico2d.SDLK_e, False)
-        tap(self.game, pico2d.SDLK_LEFT)
-        tap(self.game, pico2d.SDLK_LEFT)
+        self.select(SUPPLY_START)
         key(self.game, pico2d.SDLK_e)
         for _ in range(3):
             key(self.game, pico2d.SDLK_e)
-        self.assertEqual((self.p.fragments, self.p.medkits), (3, 1))
+        self.assertEqual((self.p.fragments, self.p.medkits), (4, 1))
 
     def test_map_and_management_freeze_world_timers_and_do_not_heal_or_charge(self):
         self.enter()
@@ -183,17 +188,13 @@ class ManagementTests(unittest.TestCase):
         self.assertEqual((self.p.fragments,self.p.core_upgrades),(2,set()))
         self.assertTrue(self.p.ring_unlocked)
 
-    def test_spend_all_on_supply_then_depart_without_upgrade(self):
-        self.enter()
-        for _ in range(SUPPLY_START):tap(self.game,pico2d.SDLK_RIGHT)
-        tap(self.game,pico2d.SDLK_e)
-        self.assertEqual((self.p.medkits,self.p.fragments),(1,1))
-        tap(self.game,pico2d.SDLK_LEFT)
-        tap(self.game,pico2d.SDLK_e)  # 광탄 구매
-        self.assertEqual((self.p.inventory.counts[2],self.p.fragments),(1,0))
-        tap(self.game,pico2d.SDLK_RIGHT)
-        tap(self.game,pico2d.SDLK_e)
-        self.game.update(2)
-        self.assertEqual((self.p.medkits,self.p.inventory.counts[2],self.p.fragments),(1,1,0))
+    def test_spend_all_money_on_supply_then_depart_without_using_fragments(self):
+        self.enter();self.p.money=45
+        self.select(SUPPLY_START);tap(self.game,pico2d.SDLK_e)
+        self.assertEqual((self.p.medkits,self.p.money,self.p.fragments),(1,25,2))
+        self.select(SUPPLY_START+2);tap(self.game,pico2d.SDLK_e)
+        self.assertEqual((self.p.inventory.counts[2],self.p.money,self.p.fragments),(1,0,2))
+        self.select(DEPART_SELECTION);tap(self.game,pico2d.SDLK_e);self.game.update(2)
+        self.assertEqual((self.p.medkits,self.p.inventory.counts[2],self.p.money,self.p.fragments),(1,1,0,2))
         self.assertEqual(self.p.core_upgrades,set())
         self.assertEqual(self.game.records.entry.inventory_counts,(1,0,1,0))

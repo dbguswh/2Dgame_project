@@ -112,7 +112,7 @@ class FragmentCacheTests(unittest.TestCase):
         self.open_cache()
         self.assertEqual(self.p.fragments, 1)
 
-    def test_optional_cache_funds_one_purchase_after_upgrade_without_extra_currency(self):
+    def test_optional_cache_funds_upgrade_but_supplies_require_separate_money(self):
         self.open_cache()
         self.complete_stage()
         self.assertEqual(self.p.fragments, 3)
@@ -122,8 +122,12 @@ class FragmentCacheTests(unittest.TestCase):
         tap(self.game, pico2d.SDLK_e)
         self.assertEqual(self.p.fragments, 1)
         tap(self.game, pico2d.SDLK_LEFT)
+        tap(self.game, pico2d.SDLK_LEFT)  # 지도에서 광탄으로 이동
         tap(self.game, pico2d.SDLK_e)
-        self.assertEqual((self.p.fragments, self.p.inventory.counts[2]), (0, 1))
+        self.assertEqual((self.p.fragments, self.p.inventory.counts[2]), (1, 0))
+        self.p.money = 25
+        tap(self.game, pico2d.SDLK_e)
+        self.assertEqual((self.p.fragments, self.p.money, self.p.inventory.counts[2]), (1, 0, 1))
         self.assertEqual(self.game.records.latest.inventory_counts[2], 1)
 
     def test_skipping_cache_still_funds_upgrade_and_does_not_require_shopping(self):

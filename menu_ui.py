@@ -26,11 +26,13 @@ def clear_resources():
     _body=None
 
 
-def header(heading,title,subtitle='',balance=None):
+def header(heading,title,subtitle='',balance=None,money=None):
     heading.draw(52,486,title,GOLD)
     body_font().draw(52,448,subtitle,MUTED)
     if balance is not None:
         body_font().draw(744,485,f'전력 조각  {balance}',GOLD)
+    if money is not None:
+        body_font().draw(744,458,f'보유 금액  {money} G',GOLD)
     pico2d.draw_line(52,424,908,424,*EDGE)
 
 

@@ -1,7 +1,7 @@
 """복구 후 관리소의 코어 강화와 선택 보급 구매 규칙."""
 
 from dataclasses import dataclass
-from inventory import MEDKIT, LIGHT_BOMB, ITEM_NAMES, STACK_LIMIT
+from inventory import MEDKIT, ATTACK_BOOST, LIGHT_BOMB, SHIELD, ITEM_NAMES, STACK_LIMIT
 
 
 UPGRADE_COST = 2
@@ -29,15 +29,19 @@ UPGRADE_KEYS = frozenset(upgrade.key for upgrade in CORE_UPGRADES)
 class SupplyOffer:
     slot: int
     description: tuple[str, str]
-    cost: int = 1
+    cost: int = 20
 
     @property
     def name(self):
         return ITEM_NAMES[self.slot]
 
 
-SUPPLY_OFFERS = (SupplyOffer(MEDKIT, ('피해를 입었을 때', '사용할 치료제를 비축한다.')),
-                 SupplyOffer(LIGHT_BOMB, ('여러 적에게 피해를 주고', '진행 중 공격을 끊는다.')))
+SUPPLY_OFFERS = (
+    SupplyOffer(MEDKIT, ('체력 1칸 회복', '피격 후 회복'), 20),
+    SupplyOffer(ATTACK_BOOST, ('8초 무기 ×1.5', '집중 공격 준비'), 30),
+    SupplyOffer(LIGHT_BOMB, ('범위 피해 70', '적 공격 취소'), 25),
+    SupplyOffer(SHIELD, ('6초 · 1회 차단', '위험 구간 대비'), 30),
+)
 
 SUPPLY_START = len(CORE_UPGRADES)
 MAP_SELECTION = SUPPLY_START + len(SUPPLY_OFFERS)
@@ -53,7 +57,7 @@ STAGE_PREPARATIONS = {
 class ManagementVisit:
     def __init__(self):
         self.chosen_upgrade = None
-        self.notice = '강화·보급은 선택입니다. 조각을 남겨 다음 구역으로 출발할 수 있습니다.'
+        self.notice = '강화는 전력 조각, 보급은 돈을 사용합니다. 구매 없이 출발할 수 있습니다.'
 
     @property
     def completed(self):
@@ -90,8 +94,8 @@ class ManagementVisit:
         offer = SUPPLY_OFFERS[selection]
         if player.inventory.counts[offer.slot] >= STACK_LIMIT:
             return f'{offer.name} 보유 한도 {STACK_LIMIT}개에 도달했습니다'
-        if player.fragments < offer.cost:
-            return '전력 조각이 부족합니다'
+        if player.money < offer.cost:
+            return '돈이 부족합니다'
         return ''
 
     def purchase_supply(self, player, selection):
@@ -103,6 +107,6 @@ class ManagementVisit:
         if not player.inventory.add(offer.slot):
             self.notice = '보유 수량을 확인하세요'
             return False
-        player.fragments -= offer.cost
-        self.notice = f'{offer.name} +1 · 전력 조각 -{offer.cost}'
+        player.money -= offer.cost
+        self.notice = f'{offer.name} +1 · {offer.cost}G 사용'
         return True

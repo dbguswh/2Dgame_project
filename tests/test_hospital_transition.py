@@ -5,7 +5,7 @@ import pico2d
 from session import GameSession
 from hospital import HospitalStage
 from inventory import LIGHT_BOMB
-from upgrades import CAPACITY
+from upgrades import CAPACITY, MAP_SELECTION, DEPART_SELECTION
 from tests.test_management import tap, key
 
 
@@ -30,7 +30,7 @@ class HospitalTransitionTests(unittest.TestCase):
         self.management()
         tap(self.g, pico2d.SDLK_e)
         tap(self.g, pico2d.SDLK_RIGHT)
-        self.assertEqual(self.g.selection, 6)
+        self.assertEqual(self.g.selection, DEPART_SELECTION)
         key(self.g, pico2d.SDLK_e)
 
     def test_departure_requires_completion_but_upgrade_is_optional_and_fades_without_world_time(self):
@@ -40,7 +40,7 @@ class HospitalTransitionTests(unittest.TestCase):
         self.assertTrue(g.can_depart)
         tap(g, pico2d.SDLK_e)
         self.assertTrue(g.can_depart)
-        self.assertEqual(g.selection, 5)
+        self.assertEqual(g.selection, MAP_SELECTION)
         tap(g, pico2d.SDLK_RIGHT)
         key(g, pico2d.SDLK_e)
         self.assertEqual(g.state, 'TRANSITION')
