@@ -54,7 +54,8 @@ class ResidentialLevelsTests(unittest.TestCase):
                            and abs(solid.top - bottom) < 0.01 for solid in self.stage.solids)
             if body.on_ground:
                 heights.add(round(body.feet_y))
-                if obstacle or edge:
+                upward=any(0<s.top-bottom<=48 and s.left<=body.x<=s.right for s in self.stage.solids)
+                if obstacle or edge or upward:
                     body.jump()
             body.step(1 / 120, 1, self.stage.solids, self.stage.width)
             if 1200 <= body.x <= 1600 and body.feet_y >= 288:

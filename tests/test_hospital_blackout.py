@@ -103,9 +103,12 @@ class HospitalBlackoutTests(unittest.TestCase):
         self.assertFalse(any(self.s.parts.values()) or any(self.s.returned.values()) or any(self.s.return_open.values()))
         self.assertEqual(self.p.battery,100)
 
-    def test_path_supplies_open_before_recovery_and_never_duplicate(self):
+    def test_return_supplies_unlock_after_module_and_never_duplicate(self):
         med=next(b for b in self.s.supply_boxes if b.item==MEDKIT)
         bomb=next(b for b in self.s.supply_boxes if b.item==LIGHT_BOMB)
+        self.at((bomb.x,bomb.feet_y));self.s.interact(self.p)
+        self.assertFalse(bomb.opened)
+        self.s.parts['B']=True
         for box in (med,bomb):
             self.at((box.x,box.feet_y));self.s.interact(self.p)
             self.assertTrue(box.opened);self.s.update(.3);self.s.collect_pickups(self.p)

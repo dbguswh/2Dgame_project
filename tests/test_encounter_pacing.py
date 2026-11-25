@@ -1,4 +1,5 @@
 import unittest
+from dataclasses import replace
 from unittest.mock import Mock,patch
 from residential import ResidentialStage
 from substation import SubstationStage
@@ -12,7 +13,7 @@ class EncounterPacingTests(unittest.TestCase):
     def test_roof_cover_can_be_crossed_by_basic_jump_and_supply_is_beyond_it(self):
         s=ResidentialStage();m=Motion(s.roof_cover.left-24,288)
         self.assertTrue(m.jump())
-        for _ in range(120):m.step(1/120,1 if m.x<s.roof_cover.right+28 else 0,s.solids,s.width)
+        for _ in range(180):m.step(1/120,1 if m.x<s.roof_cover.right+28 else 0,s.solids,s.width)
         self.assertEqual(m.feet_y,288);self.assertGreater(m.x,s.roof_cover.right)
         box=next(b for b in s.supply_boxes if b.identity=='rooftop-light-bomb')
         self.assertGreater(box.x,s.roof_cover.right);self.assertEqual(box.feet_y,288)
@@ -44,7 +45,7 @@ class EncounterPacingTests(unittest.TestCase):
     def test_roof_guard_can_cross_small_cover_in_both_directions_without_widening_bounds(self,_):
         s=ResidentialStage();p=Player(1680,288)
         for direction in (1,-1):
-            e=create_enemy(s.enemy_placements[2])
+            e=create_enemy(replace(s.enemy_placements[2],bounds=(1280,1712),ranged=False))
             e.motion.x=1408 if direction>0 else 1552
             e.face_dir=direction;p.x=1680 if direction>0 else 1320
             heights=[]

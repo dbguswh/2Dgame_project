@@ -24,6 +24,8 @@ class ResidentialStage(Stage):
     WORKSHOP_Y = 240
     FUSE_PEAK_Y = 336
     BRIDGE_Y = 224
+    aerial_recovery_time = 1.8
+    aerial_recovery_landing = True
 
     def __init__(self):
         super().__init__()
@@ -41,7 +43,7 @@ class ResidentialStage(Stage):
         self.exit_position = (2800, self.BRIDGE_Y)
         self.fuse_position = (2288, self.FUSE_PEAK_Y + 16)
         self.battery_pack_position = (1760, self.UPPER_FLOOR_Y + 16)
-        self.return_battery_position = (2112, 288)
+        self.return_battery_position = (2160, 288)
         self.return_battery_collected = False
         self.supply_boxes = (SupplyBox('ascent-medkit', 832, 144),
                              SupplyBox('workshop-medkit', 1648, GROUND_Y),
@@ -62,13 +64,13 @@ class ResidentialStage(Stage):
                                 Solid(896, 176, 992, 192, one_way=True),
                                 Solid(1024, 224, 1120, 240, one_way=True))
         self.upper_walkways = (Solid(1152, 268, 1808, self.UPPER_FLOOR_Y, one_way=True),
-                               Solid(1872, self.WORKSHOP_Y - 20, 2064, self.WORKSHOP_Y))
+                               Solid(1872, self.WORKSHOP_Y - 20, 2160, self.WORKSHOP_Y))
         self.workshop_ledges = (Solid(1808, 240, 1904, 256, one_way=True),)
-        self.fuse_ledges = (Solid(2064,256,2152,272,one_way=True),
-                            Solid(2160,288,2248,304,one_way=True),
+        self.fuse_ledges = (Solid(2128,256,2192,272,one_way=True),
+                            Solid(2192,288,2256,304,one_way=True),
                             Solid(2240,320,2352,self.FUSE_PEAK_Y,one_way=True))
         self.supply_ledges = (Solid(1376, 128, 1520, 144, one_way=True),)
-        self.roof_cover=Solid(1456,self.UPPER_FLOOR_Y,1504,self.UPPER_FLOOR_Y+32)
+        self.roof_cover=Solid(1456,self.UPPER_FLOOR_Y,1504,self.UPPER_FLOOR_Y+48)
         self.enemy_step_obstacles=(self.roof_cover,)
         # 아래 골목에서 옥상/정비실 연결로로 다시 올라가는 동쪽 계단식 발판.
         self.lower_walkways = (Solid(1664,128,1744,144,one_way=True),
@@ -98,12 +100,12 @@ class ResidentialStage(Stage):
             EnemyPlacement(f'residential-shade-{index}', x, y, bounds, ranged,kind)
             for index, (x, y, bounds, ranged,kind) in enumerate([
                 (560, GROUND_Y, (448, 752), False,'shade'), (704, GROUND_Y, (448, 752), True,'shade'),
-                (1328, self.UPPER_FLOOR_Y, (1280, 1712), False,'shade'),
+                (1600, self.UPPER_FLOOR_Y, (1528, 1728), True,'shade'),
                 (1040, GROUND_Y, (960, 1280), False,'shade'),
-                (1600, self.UPPER_FLOOR_Y, (1280, 1712), False,'wraith'),
-                (1904, self.WORKSHOP_Y, (1872, 2064), False,'shade'),
+                (1328, self.UPPER_FLOOR_Y, (1248, 1744), False,'wraith'),
+                (1968, self.WORKSHOP_Y, (1872, 2160), False,'shade'),
                 (1168, GROUND_Y, (960, 1280), True,'shade'),
-                (2032, self.WORKSHOP_Y, (1872, 2064), True,'shade'),
+                (2112, self.WORKSHOP_Y, (1872, 2160), True,'shade'),
             ]))
         self.respawns = RespawnDirector(self.enemy_placements)
         self.combat_seals=[CombatSeal('residential-shade-0',Solid(748,96,756,320)),
@@ -113,7 +115,7 @@ class ResidentialStage(Stage):
         # 정비실이 전부 점등되면 연결 발판을 거쳐 옥상으로 후퇴할 수 있다.
         # 처음부터 순찰 범위를 넓히지 않고 빛 탈출이 막힌 개체에만 적용한다.
         self.light_retreat_bounds = {
-            e.identity: (1280, 2064) for e in self.enemy_placements
+            e.identity: (1280, 2160) for e in self.enemy_placements
             if e.feet_y == self.WORKSHOP_Y
         }
 

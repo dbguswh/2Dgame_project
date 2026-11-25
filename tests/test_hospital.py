@@ -206,6 +206,7 @@ class HospitalTests(unittest.TestCase):
         m=Motion(2112,96)
         for x,y,takeoff in ((2176,144,2112),(2288,192,2224),(2384,240,2320),(2480,288,2416)):
             self.walk(m,takeoff);self.hop(m,x,y)
+        self.walk(m,2608);self.hop(m,2672,336)
         self.walk(m,2816);self.at(m.x,m.feet_y);self.take('B')
         self.assertTrue(self.s.parts['B'])
         # 상층 아래는 벽이 아닌 통과 발판이므로 아래층으로 나와 계단에 복귀한다.

@@ -15,7 +15,7 @@ def draw_cover(solid,camera_x):
     pico2d.draw_rectangle(a+2,y+2,b-2,top-2,100,126,137,filled=True)
     polygon(((a+2,top-2),(b-2,top-2),(b-7,top-7),(a+7,top-7)),(199,211,202))
     pico2d.draw_rectangle(a+7,y+11,b-7,top-10,20,37,46,filled=True)
-    for dy in (13,17,21):
+    for dy in range(13,round(top-y)-11,4):
         segment((a+9,y+dy),(b-9,y+dy),(137,164,172),2)
     for left,right in ((a+2,a+6),(b-6,b-2)):
         pico2d.draw_rectangle(left,y+3,right,top-6,157,179,183,filled=True)

@@ -65,9 +65,11 @@ class ResidentialLoopTests(unittest.TestCase):
                             else left - 8 <= s.right <= left + .01) for s in self.stage.solids)
             support = any(s.left <= body.x + direction * 28 <= s.right and abs(s.top - bottom) < .01
                           for s in self.stage.solids)
-            if body.on_ground and (obstacle or not support):
+            upward=any(0<s.top-bottom<=48 and s.left<=body.x<=s.right for s in self.stage.solids)
+            if body.on_ground and (obstacle or not support or upward):
                 body.jump()
-            body.step(1 / 120, direction, self.stage.solids, self.stage.width)
+            drive=0 if direction>0 and abs(body.x-self.stage.fuse_position[0])<12 and body.feet_y>=self.stage.FUSE_PEAK_Y else direction
+            body.step(1 / 120, drive, self.stage.solids, self.stage.width)
             self.stage.collect_pickups(self.player)
             director.update(1 / 120, self.player, self.game.enemies)
             if point.generation and respawn_phase is None:
@@ -87,3 +89,5 @@ class ResidentialLoopTests(unittest.TestCase):
         while body.feet_y > -100:
             body.step(1 / 120, 1, self.stage.solids, self.stage.width, speed=RUN_SPEED * 1.3)
             self.assertFalse(body.on_ground and body.x >= self.stage.canal[1])
+
+

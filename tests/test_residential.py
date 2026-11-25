@@ -15,9 +15,9 @@ class ResidentialLayoutTests(unittest.TestCase):
         self.assertEqual(camera_offset(2800, self.stage.width, 960), 1920)
         placements = self.stage.enemy_placements
         self.assertEqual(len({e.identity for e in placements}), 8)
-        self.assertEqual(sum(e.ranged for e in placements), 3)
+        self.assertEqual(sum(e.ranged for e in placements), 4)
         self.assertEqual(sorted(sum(e.bounds == bounds for e in placements)
-                                for bounds in {e.bounds for e in placements}), [2, 2, 2, 2])
+                                for bounds in {e.bounds for e in placements}), [1, 1, 2, 2, 2])
         for checkpoint in (self.stage.start, self.stage.fuse_checkpoint,
                            self.stage.fixture_checkpoint):
             self.assertIsNotNone(self.stage.safe_position(Motion(*checkpoint)))
@@ -39,7 +39,8 @@ class ResidentialLayoutTests(unittest.TestCase):
                            for s in self.stage.solids)
             edge = not any(s.left <= motion.x + 28 <= s.right and abs(s.top - bottom) < 0.01
                            for s in self.stage.solids)
-            if motion.on_ground and (obstacle or edge):
+            upward=any(0<s.top-bottom<=48 and s.left<=motion.x<=s.right for s in self.stage.solids)
+            if motion.on_ground and (obstacle or edge or upward):
                 motion.jump()
             motion.step(1 / 60, 1, self.stage.solids, self.stage.width)
             if abs(motion.x - self.stage.fuse_position[0]) <= 24 and motion.feet_y >= 288:
@@ -58,7 +59,8 @@ class ResidentialLayoutTests(unittest.TestCase):
                            and left - 8 <= s.right <= left + 0.01 for s in self.stage.solids)
             edge = not any(s.left <= motion.x - 28 <= s.right and abs(s.top - bottom) < 0.01
                            for s in self.stage.solids)
-            if motion.on_ground and (obstacle or edge):
+            upward=any(0<s.top-bottom<=48 and s.left<=motion.x<=s.right for s in self.stage.solids)
+            if motion.on_ground and (obstacle or edge or upward):
                 motion.jump()
             motion.step(1 / 60, -1, self.stage.solids, self.stage.width)
             if motion.x <= self.stage.fixture_position[0]:

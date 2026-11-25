@@ -64,6 +64,10 @@ def draw_exit(stage,camera_x):
 
 
 def draw_exit_labels(stage,font,camera_x,player=None):
+    # 이미 바닥에 있는 표시등만 순차 점등한다. 회로 경로를 새 화살표로 그리지 않는다.
+    for i,wx in enumerate((1512,1560,1608)):
+        c=GREEN if stage.fixture_powered and stage.power_restore_elapsed>=i*.15 else (67,91,91)
+        segment((wx-camera_x-5,98),(wx-camera_x+5,98),c,3)
     x=stage.exit_position[0]-camera_x;y=stage.exit_position[1]
     if not -100<x<1060:return
     door=stage.doors['exit'];ready=stage.fixture_powered and door.is_open

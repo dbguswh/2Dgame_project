@@ -37,6 +37,7 @@ LUNGE_SPEED = 360
 
 class Shade:
     MAX_HEALTH=SHADE_HEALTH
+    recovery_duration=RECOVER_TIME
     def __init__(self, x, feet_y, identity=0, combat_bounds=(288, 544), can_shoot=False):
         self.identity = identity
         self.motion = Motion(x, feet_y, BODY_WIDTH, BODY_HEIGHT)
@@ -60,6 +61,7 @@ class Shade:
         self.walk_distance = 0.0
         self.solids = []
         self.step_obstacles = ()
+        self.step_target = None
         self.state_time = 0.0
         self.attack_event = None
         self.hurt_time = 0.0
@@ -244,6 +246,7 @@ class Shade:
         return True
 
     def reset(self):
+        self.step_target = None
         self.escape_bounds = None
         self.patrol_bounds = (self.combat_bounds[0] + BODY_WIDTH / 2 + 4,
                               self.combat_bounds[1] - BODY_WIDTH / 2 - 4)
@@ -324,6 +327,9 @@ class Shade:
         # 아래·옆으로 통과하는 발판은 Motion과 동일하게 수평 벽으로 취급하지 않는다.
         if any(not s.one_way and overlaps(box, (s.left, s.bottom, s.right, s.top)) for s in self.solids):
             return False
+        if (not self.motion.on_ground and self.step_target is not None
+                and self.step_target.left-BODY_WIDTH <= x <= self.step_target.right+BODY_WIDTH):
+            return True
         probe = x + direction * (BODY_WIDTH / 2 + 2)
         if any(s.left <= probe <= s.right and abs(s.top - self.feet_y) < EPSILON
                for s in self.solids):
@@ -356,6 +362,7 @@ class Shade:
                     and not self._light_blocks_move(landing_x)):
                 if solid.top-original_y > 32:
                     self.motion.feet_y = original_y
+                    self.step_target=solid
                     return self.motion.jump()
                 self.motion.x = landing_x
                 return True
@@ -520,6 +527,7 @@ class Shade:
         return True
 
     def update(self, delta_time, player, stage, light=None):
+        if self.motion.on_ground:self.step_target=None
         self.solids = stage.solids
         self.step_obstacles = getattr(stage,'enemy_step_obstacles',())
         self.active_light = light
@@ -608,7 +616,7 @@ class Shade:
                     self._enter('CHASE')
             elif self.state == 'STRIKE' and self.state_time >= STRIKE_TIME:
                 self._enter('RECOVER')
-            elif self.state == 'RECOVER' and self.state_time >= RECOVER_TIME:
+            elif self.state == 'RECOVER' and self.state_time >= self.recovery_duration:
                 self._enter('CHASE')
             return
         if pushed:

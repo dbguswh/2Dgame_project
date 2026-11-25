@@ -136,7 +136,9 @@ class Wraith(Shade):
             self.attack_event=self.get_attack_box()
             return
         if self.state=='RECOVER':
-            if self.state_time>=RECOVERY_TIME:
+            if getattr(stage,'aerial_recovery_landing',False):
+                self._fly((self.x,self.spawn_position[1]+8),90,dt)
+            if self.state_time>=getattr(stage,'aerial_recovery_time',RECOVERY_TIME):
                 self._enter('FLY_PATROL');self.dive_cooldown=1.6
             return
         # 빛을 가로질러 플레이어에게 진입하지 않는다.

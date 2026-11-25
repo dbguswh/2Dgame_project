@@ -55,7 +55,7 @@ class HospitalStage(Stage):
         self.record_time = 0.0
         self.visual_time = 0.0
         self.supply_boxes = (SupplyBox('hospital-a-return-medkit', 816, 144, item=MEDKIT),
-                             SupplyBox('hospital-b-return-bomb', 2192, 144, item=LIGHT_BOMB),
+                             SupplyBox('hospital-b-return-bomb', 2000, 96, item=LIGHT_BOMB),
                              SupplyBox('hospital-hub-shield', 1568, 96, item=SHIELD))
         self.fragment_cache = FragmentCache('hospital-upper-cache', 160, 288)
         self.battery_pack_position = (1328, 112)
@@ -64,24 +64,28 @@ class HospitalStage(Stage):
         self.archive_gallery = Solid(64,268,608,288,True)
         self.archive_pieces=(self.archive_gallery,)
         self.ward_cover=Solid(352,96,416,128)
+        self.ward_screen=Solid(464,96,496,128)
+        self.battle_trolley=Solid(2640,288,2704,336)
+        self.enemy_step_obstacles=(self.ward_cover,self.ward_screen,self.battle_trolley)
         self.maintenance_ledges = (Solid(2144,96,2240,144), Solid(2240,176,2336,192,True),
                                    Solid(2336,224,2432,240,True))
         self.maintenance_gallery = Solid(2432,268,2848,288,True)
-        self.cover_solids = (self.ascent_ledges[0],self.maintenance_ledges[0],self.ward_cover)
+        self.cover_solids = (self.ascent_ledges[0],self.maintenance_ledges[0],self.ward_cover,
+                             self.ward_screen,self.battle_trolley)
         self.base_solids = [Solid(0, 0, self.width, 96), *self.ascent_ledges,
                             *self.archive_pieces,self.ward_cover,*self.maintenance_ledges,self.maintenance_gallery,
-                            *self.transfer_pieces]
+                            *self.transfer_pieces,self.ward_screen,self.battle_trolley]
         self.light_regions = [LightRegion(0,96,1152,540), LightRegion(1152,96,1344,540),
                               LightRegion(1344,96,1664,540), LightRegion(1664,96,1920,540),
                               LightRegion(1920,96,2880,540)]
         self.enemy_placements = tuple(EnemyPlacement(f'hospital-shade-{i}', x, y, bounds, ranged,
                                                      'wraith' if i in (3,7) else 'shade')
             for i, (x, y, bounds, ranged) in enumerate((
-                (528,288,(448,608),False), (304,96,(128,336),True),
+                (528,288,(448,608),False), (304,96,(128,336),False),
                 (1248,96,(1184,1312),False), (1008,96,(880,1120),False),
                 (1776,96,(1696,1872),False), (2048,96,(1952,2120),True),
-                (2544,288,(2464,2640),False), (2208,288,(2016,2416),False),
-                (960,96,(880,1120),False), (2768,288,(2656,2816),True),
+                (2544,288,(2432,2712),False), (2608,288,(2432,2848),False),
+                (960,96,(880,1120),False), (2784,288,(2600,2816),True),
                 (576,96,(448,704),False))))
         # 순찰은 교전 구역 안에서 하고, 빛을 피할 때만 연결된 계단·복도까지 이동한다.
         self.light_retreat_bounds = {
@@ -136,6 +140,8 @@ class HospitalStage(Stage):
         return (self.respawns.points[2 if key=='A' else 4],)
 
     def supply_lock_reason(self, box):
+        if box.identity=='hospital-b-return-bomb' and not self.parts['B']:
+            return '전원 모듈 회수 후 귀환 보급함 개방'
         if box.item == SHIELD and not any(self.installed.values()):
             return '첫 구역을 복구하면 보호막 보급함 개방'
         return ''

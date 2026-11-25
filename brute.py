@@ -7,6 +7,7 @@ from combat_balance import BRUTE_HEALTH
 class Brute(Shade):
     kind='brute'
     MAX_HEALTH=BRUTE_HEALTH
+    recovery_duration=1.25
 
     def __init__(self,*args,**kwargs):
         super().__init__(*args,**kwargs)
@@ -47,7 +48,7 @@ class Brute(Shade):
         from enemy_art import draw_enemy
         if self.state in ('STRIKE','LUNGE'):frame=5
         elif self.state in ('WINDUP','LUNGE_WINDUP','RANGED_WINDUP'):frame=4
-        elif self.block_flash>0 or self.hurt_time>0:frame=3
+        elif self.block_flash>0 or self.hurt_time>0 or self.state=='RECOVER':frame=3
         elif self.is_moving:frame=1+int(self.walk_distance/18)%2
         else:frame=0
         draw_enemy(self,'brute',frame,camera_x)
@@ -77,3 +78,10 @@ class Brute(Shade):
         if self.block_flash>0:
             with blended():
                 glow(self.x-camera_x+self.face_dir*25,self.feet_y+48,24,(255,214,130),alpha=180)
+        if self.state=='RECOVER':
+            color=(130,224,221);x=self.x-camera_x;y=self.feet_y
+            with blended():
+                glow(x,y+62,15,color,alpha=65)
+                pico2d.draw_line(x-20,y+104,x+20,y+104,*color,a=210)
+                remaining=max(0,1-self.state_time/self.recovery_duration)
+                pico2d.draw_line(x-20,y+104,x-20+40*remaining,y+104,*color)
