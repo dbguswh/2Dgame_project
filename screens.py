@@ -38,6 +38,8 @@ def draw_game(game, font, show_hud=True):
     if stage.stage_id=='substation':
         from boss_devices_view import camera_shake
         shake+=camera_shake(stage)
+        from guardian_attacks_view import camera_shake as boss_attack_shake
+        shake+=boss_attack_shake(stage)
     camera_x = max(0, min(stage.width - SCREEN_WIDTH, camera_x + max(-3, min(3, shake))))
     reveal=game.bridge_reveal
     if reveal is not None and reveal.active:camera_x=reveal.camera_x

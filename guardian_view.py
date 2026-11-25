@@ -58,32 +58,12 @@ def draw_arena_signals(stage,camera_x):
 
 def draw_guardian_signals(boss,camera_x):
     if not boss.alive or not boss.awake:return
+    from guardian_attacks_view import draw_attacks
+    draw_attacks(boss,camera_x)
     x,y=boss.x-camera_x,boss.feet_y
     with blended():
-        if boss.state=='SLAM_WINDUP':
-            progress=min(1,boss.state_time/(.65 if boss.phase==2 else .85))
-            end=x+boss.face_dir*136
-            pico2d.draw_line(x,y+3,end,y+3,*AMBER,a=145+int(progress*100))
-            for i in range(4):
-                px=x+boss.face_dir*(30+i*29)
-                pico2d.draw_line(px,y+2,px+boss.face_dir*9,y+11,*AMBER,a=175)
-            glow(x+boss.face_dir*70,y+6,50,AMBER,alpha=35+progress*50,squash=.22)
-        elif boss.state=='WAVE_WINDUP':
-            progress=min(1,boss.state_time/(.8 if boss.phase==2 else 1))
-            glow(x+boss.face_dir*45,y+15,20+18*progress,PURPLE,alpha=100+100*progress)
-            for i in range(1,8):
-                px=x+boss.face_dir*i*40
-                if 3200<=px+camera_x<=3808:pico2d.draw_line(px-8,y+5,px+8,y+5,*PURPLE,a=160)
-            if boss.phase==2:
-                for dx in (-8,8):pico2d.draw_circle(round(x+dx),round(y+144),3,*PURPLE,filled=True)
-        elif boss.state=='BOSS_SLAM':
-            glow(x+boss.face_dir*87,y+8,58,AMBER,alpha=140,squash=.35)
-            for i in range(6):
-                px=x+boss.face_dir*(28+i*18)
-                pico2d.draw_line(px,y+3,px-boss.face_dir*9,y+20+i%3*8,255,214,146,a=200)
         if boss.phase==2:
-            glow(x,y+83,18,PURPLE,alpha=100)
-            for dx in (-1,1):segment((x+dx*3,y+65),(x+dx*15,y+92),PURPLE,2)
+            glow(x,y+83,18,PURPLE,alpha=90)
         if boss.armor_open_remaining>0 or boss.environment_open_remaining>0 or boss.state in ('RECOVER','PHASE_SHIFT'):
             pico2d.draw_line(x-21,y+130,x+21,y+130,*OPEN,a=200)
         if boss.environment_open_remaining>0:glow(x,y+83,25,OPEN,alpha=130)

@@ -76,6 +76,10 @@ class CoreGuardian(Brute):
 
     def get_attack_box(self):
         if not self.alive or self.state!='BOSS_SLAM' or self.strike_hit:return None
+        return self.slam_box()
+
+    def slam_box(self):
+        """예고와 타격이 공유하는 실제 범위. 벽 가림도 같은 계산을 사용한다."""
         return front_box(self.x,self.face_dir,8,136,self.feet_y,self.feet_y+90,self.solids)
 
     def recover(self,duration):
@@ -163,7 +167,7 @@ class CoreGuardian(Brute):
     def draw(self,camera_x=0,signals=True):
         if self.state=='DEAD':return
         from enemy_art import draw_enemy
-        frame=5 if not self.alive else 4 if self.hurt_time>0 or self.state=='PHASE_SHIFT' else 1 if self.state=='SLAM_WINDUP' else 2 if self.state=='BOSS_SLAM' else 3 if self.state in ('WAVE_WINDUP','WAVE_RELEASE') else 0
+        frame=5 if not self.alive else 4 if self.hurt_time>0 or self.state in ('PHASE_SHIFT','RECOVER','DEVICE_STUN') else 1 if self.state=='SLAM_WINDUP' else 2 if self.state=='BOSS_SLAM' else 3 if self.state in ('WAVE_WINDUP','WAVE_RELEASE') else 0
         draw_enemy(self,'core_guardian',frame,camera_x,opacity_scale=.65 if not self.awake else 1)
         if signals:self.draw_signals(camera_x)
 
