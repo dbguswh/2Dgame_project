@@ -1,7 +1,7 @@
 """한 번만 개봉하고 미수령 소모품을 남기는 보급함."""
 
 from dataclasses import dataclass
-from inventory import MEDKIT, SPEED, LIGHT_BOMB, SHIELD
+from inventory import MEDKIT, ATTACK_BOOST, LIGHT_BOMB, SHIELD
 from item_art import draw_item
 
 

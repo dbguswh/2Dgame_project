@@ -85,8 +85,8 @@ class ResidentialLayoutTests(unittest.TestCase):
             self.assertEqual(body.feet_y,y,(x,y,body))
 
     def test_speed_supply_has_own_ledge_and_can_return_to_lower_alley(self):
-        from inventory import SPEED
-        box=next(b for b in self.stage.supply_boxes if b.item==SPEED)
+        from inventory import ATTACK_BOOST
+        box=next(b for b in self.stage.supply_boxes if b.item==ATTACK_BOOST)
         body=Motion(box.x,96)
         self.assertTrue(body.jump())
         for _ in range(180):

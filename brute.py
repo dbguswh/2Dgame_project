@@ -23,10 +23,10 @@ class Brute(Shade):
     def guarding(self):
         return self.alive and self.armor_open_remaining<=0 and self.state not in ('RECOVER','STUNNED','RETREAT','LIGHT_WAIT','DARK_PATROL')
 
-    def receive_weapon(self,direction,point,kind='sword',heavy=False):
+    def receive_weapon(self,direction,point,kind='sword',heavy=False,damage_multiplier=1.0):
         if kind=='breaker':
             from power_strike import ARMOR_BREAK,STAGGER
-            hit=super().receive_weapon(direction,point,kind,True)
+            hit=super().receive_weapon(direction,point,kind,True,damage_multiplier)
             if hit and self.alive:
                 self.armor_open_remaining=ARMOR_BREAK
                 self.stun_remaining=max(self.stun_remaining,STAGGER)
@@ -36,7 +36,7 @@ class Brute(Shade):
         if self.guarding and direction==-self.face_dir:
             self.block_flash=.2
             return False
-        return super().receive_weapon(direction,point,kind,heavy)
+        return super().receive_weapon(direction,point,kind,heavy,damage_multiplier)
 
     def update(self,dt,*args,**kwargs):
         self.block_flash=max(0,self.block_flash-dt)

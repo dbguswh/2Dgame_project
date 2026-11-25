@@ -10,7 +10,7 @@ from environment import ResidentialScene
 from respawn import RespawnDirector
 from supplies import SupplyBox, draw_battery_pack
 from fragment_cache import FragmentCache
-from inventory import ITEM_NAMES, LIGHT_BOMB, SPEED, SHIELD
+from inventory import ITEM_NAMES, LIGHT_BOMB, ATTACK_BOOST, SHIELD
 from combat_seals import CombatSeal
 
 
@@ -48,7 +48,7 @@ class ResidentialStage(Stage):
         self.supply_boxes = (SupplyBox('ascent-medkit', 832, 144),
                              SupplyBox('workshop-medkit', 1648, GROUND_Y),
                              SupplyBox('rooftop-light-bomb', 1680, self.UPPER_FLOOR_Y, item=LIGHT_BOMB),
-                             SupplyBox('lower-detour-speed', 1456, 144, item=SPEED),
+                             SupplyBox('lower-detour-speed', 1456, 144, item=ATTACK_BOOST),
                              SupplyBox('connector-shield', 1848, 256, item=SHIELD))
         self.fragment_cache = FragmentCache('lower-power-cache', 2264, 144)
         self.fuse_checkpoint = (2288, self.FUSE_PEAK_Y)

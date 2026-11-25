@@ -64,14 +64,14 @@ class HospitalTransitionTests(unittest.TestCase):
         p = g.player
         p.health, p.battery = 1, 0
         p.add_item(LIGHT_BOMB)
-        p.item_effects.speed_remaining = 3
+        p.item_effects.attack_remaining = 3
         g.update(2)
         self.assertIs(p, g.player)
         self.assertEqual((p.health, p.battery, p.max_battery), (3, 140, 140))
         self.assertEqual(p.core_upgrades, {CAPACITY})
         self.assertEqual(p.fragments, 1)
         self.assertEqual(p.inventory.counts[LIGHT_BOMB], 1)
-        self.assertEqual(p.item_effects.speed_remaining, 0)
+        self.assertEqual(p.item_effects.attack_remaining, 0)
         self.assertIsNone(g.management_visit)
         self.assertEqual(g.completed_stage_ids, {'residential'})
         # 관리소에서 누른 E를 유지하거나 OS가 반복해도 병원 회로가 전환되지 않는다.

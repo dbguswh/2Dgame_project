@@ -1,28 +1,45 @@
-"""속도 발광·몸을 감싸는 보호막과 차단 파편. 판정용 빛은 만들지 않는다."""
+"""공격 강화 발광·몸을 감싸는 보호막과 차단 파편. 판정용 빛은 만들지 않는다."""
 
 from math import ceil, cos, pi, sin
 
 import pico2d
 
 from effects import blended, glow, polygon
-from inventory import SPEED, SHIELD
+from inventory import ATTACK_BOOST, SHIELD
 from item_art import draw_item
-from item_effects import SPEED_DURATION, SHIELD_DURATION, SHIELD_BREAK_TIME
+from item_effects import BOOST_DURATION, SHIELD_DURATION, SHIELD_BREAK_TIME
 
 
 def draw_buffs(player, camera_x=0):
     effects = player.item_effects
     x, y = player.x - camera_x, player.feet_y
     with blended():
-        if effects.speed_remaining > 0 and player.is_moving:
-            strength = min(1, effects.speed_remaining / .3)
-            glow(x, y + 5, 22, (116, 226, 153), alpha=80 * strength)
-            for index in range(4):
-                age = (effects.clock * 4 + index / 4) % 1
-                tail = x - player.face_dir * (10 + age * 36)
-                height = y + 4 + index % 2 * 5 + age * 8
-                pico2d.draw_line(tail, height, tail + player.face_dir * (8 + age * 10), height + 1,
-                                  158, 243, 181, a=int(210 * (1 - age) * strength))
+        if effects.attack_remaining > 0:
+            strength = min(1, effects.attack_remaining / .3)
+            color = (255, 167, 72)
+            from halo_view import carried_halo_pose
+            pose = carried_halo_pose(player) if player.weapon == 'ring' else None
+            if pose is None:
+                from context_motion_view import hand_offset
+                hx, hy = hand_offset(player)
+                pose = (player.x + hx * player.face_dir, player.feet_y + hy)
+            wx, wy = pose[0] - camera_x, pose[1]
+            glow(wx, wy, 13, color, alpha=105 * strength)
+            for i in range(3):
+                age = (effects.clock * 2 + i / 3) % 1
+                pico2d.draw_circle(wx + sin(age * 12 + i) * 8, wy + age * 23, 1,
+                                  *color, a=round((1-age)*180*strength), filled=True)
+            attack = player.get_attack_box()
+            if attack is not None:
+                left, bottom, right, top = attack
+                left, right = left - camera_x, right - camera_x
+                for i in range(3):
+                    yy = bottom + (top-bottom) * (.25 + i * .25)
+                    pico2d.draw_line(left, yy, right, yy + 3, *color,
+                                      a=round((140-i*25)*strength))
+            if player.halo is not None and player.halo.active:
+                ring = player.halo
+                glow(ring.x-camera_x, ring.y, 17, color, alpha=100*strength)
         if effects.shield_remaining > 0:
             strength = min(1, effects.shield_remaining / .5)
             pulse = .85 + .15 * sin(effects.clock * 8)
@@ -63,12 +80,12 @@ def draw_buffs(player, camera_x=0):
 
 def draw_buff_timers(font, effects):
     for slot, remaining, duration, label, x, color in (
-        (SPEED, effects.speed_remaining, SPEED_DURATION, '속도', 690, (139, 233, 166)),
+        (ATTACK_BOOST, effects.attack_remaining, BOOST_DURATION, '공격 ×1.5', 690, (255, 185, 102)),
         (SHIELD, effects.shield_remaining, SHIELD_DURATION, '보호막', 690, (144, 225, 247)),
     ):
         if remaining <= 0:
             continue
-        y=112 if slot==SPEED else 142
+        y=112 if slot==ATTACK_BOOST else 142
         pico2d.draw_rectangle(x - 5, y-14, x + 248, y+12, 13, 23, 30, a=220, filled=True)
         draw_item(slot, x + 8, y, 21)
         seconds = max(.1, ceil((remaining - 1e-9) * 10) / 10)

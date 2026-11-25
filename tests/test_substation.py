@@ -75,7 +75,7 @@ class SubstationTests(unittest.TestCase):
         p,s=g.player,g.stage
         s.breakers[0]=True
         p.x,p.feet_y=1792,96
-        p.item_effects.speed_remaining=5
+        p.item_effects.attack_remaining=5
         tap(g,pico2d.SDLK_e);g.update(1/120)
         self.assertTrue(s.controls_locked)
         battery=p.battery
@@ -86,7 +86,7 @@ class SubstationTests(unittest.TestCase):
         self.assertEqual(p.feet_y,s.lift.y)
         self.assertEqual(p.battery,battery)
         self.assertFalse(p.is_attacking)
-        self.assertLess(p.item_effects.speed_remaining,5)
+        self.assertLess(p.item_effects.attack_remaining,5)
         tap(g,pico2d.SDLK_ESCAPE)
         y=s.lift.y
         g.update(2)

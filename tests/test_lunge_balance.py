@@ -43,7 +43,7 @@ class LungeBalanceTests(unittest.TestCase):
         enemy = Shade(544, 96, combat_bounds=(0, 1920), can_shoot=shooter)
         game.enemies = [enemy]
         if mode == 'boost':
-            player.item_effects.speed_remaining = 5
+            player.item_effects.attack_remaining = 5
         forward = pico2d.SDLK_RIGHT if direction > 0 else pico2d.SDLK_LEFT
         backward = pico2d.SDLK_LEFT if direction > 0 else pico2d.SDLK_RIGHT
         key(game, forward)

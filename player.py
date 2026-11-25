@@ -9,7 +9,7 @@ import pico2d
 from physics import Motion, MOVE_SPEED, RUN_SPEED, Solid
 from combat import front_box, overlaps
 from combat_feedback import HitPause
-from inventory import Inventory, ITEM_NAMES, MEDKIT, SPEED, LIGHT_BOMB, SHIELD
+from inventory import Inventory, ITEM_NAMES, MEDKIT, ATTACK_BOOST, LIGHT_BOMB, SHIELD
 from item_effects import ItemEffects
 from upgrades import CAPACITY, FOCUS, SPREAD, UPGRADE_KEYS
 from light_bomb import LightBomb, BombAim
@@ -347,7 +347,7 @@ class Player:
     def use_selected_item(self, slot):
         if slot == MEDKIT:
             return self.use_medkit()
-        if slot in (SPEED, SHIELD):
+        if slot in (ATTACK_BOOST, SHIELD):
             if self.inventory.counts[slot] <= 0:
                 self.notice, self.notice_time = f'{ITEM_NAMES[slot]} 보유 수량이 없습니다', 1.0
                 return False
@@ -355,7 +355,7 @@ class Player:
                 self.notice, self.notice_time = f'{ITEM_NAMES[slot]} 효과가 남아 있습니다', 1.0
                 return False
             self.inventory.consume(slot)
-            effect = '이동 속도 +30% · 5초' if slot == SPEED else '적 공격 1회 차단 · 6초'
+            effect = '무기 피해 ×1.5 · 8초' if slot == ATTACK_BOOST else '적 공격 1회 차단 · 6초'
             self.notice, self.notice_time = f'{ITEM_NAMES[slot]} 사용 · {effect}', 1.3
             return True
         if slot != LIGHT_BOMB:
@@ -374,8 +374,7 @@ class Player:
         self.bomb_aim = BombAim(self.face_dir)
         self.bomb_air_direction = (int(pico2d.SDLK_RIGHT in self.pressed_keys)
                                    - int(pico2d.SDLK_LEFT in self.pressed_keys))
-        self.bomb_air_speed = ((RUN_SPEED if self.run_held else MOVE_SPEED)
-                               * self.item_effects.speed_multiplier)
+        self.bomb_air_speed = RUN_SPEED if self.run_held else MOVE_SPEED
         self.combo_queued = False
         self.combo_window = 0.0
         self.notice, self.notice_time = '광탄 조준 · F 놓아 투척 · 방향키로 조절', 1.2
@@ -528,7 +527,7 @@ class Player:
                 else:
                     self.halo_aim=HaloAim(self.face_dir,45 if pico2d.SDLK_UP in self.pressed_keys else 0)
                     self.halo_air_direction=int(pico2d.SDLK_RIGHT in self.pressed_keys)-int(pico2d.SDLK_LEFT in self.pressed_keys)
-                    self.halo_air_speed=(RUN_SPEED if self.run_held else MOVE_SPEED)*self.item_effects.speed_multiplier
+                    self.halo_air_speed=(RUN_SPEED if self.run_held else MOVE_SPEED)
                     self.combo_window=0
             return
         if pico2d.SDLK_UP in self.pressed_keys:
@@ -639,7 +638,7 @@ class Player:
             if m.interruptible and acting or not m.update(delta_time):self.context_motion=None
         self.heavy_cooldown=max(0,self.heavy_cooldown-delta_time)
         self.halo_cooldown=max(0,self.halo_cooldown-max(0,delta_time))
-        speed_factor = self.item_effects.update(delta_time)
+        self.item_effects.update(delta_time)
         self.heal_effect = max(0.0, self.heal_effect - delta_time)
         self.invulnerability = max(0.0, self.invulnerability - delta_time)
         self.notice_time = max(0.0, self.notice_time - delta_time)
@@ -750,7 +749,7 @@ class Player:
             self.air_attack_data["visible_half_width"] * DRAW_HEIGHT
             / self.air_attack_data["reference_height"],
         )
-        speed = (RUN_SPEED if self.run_held else MOVE_SPEED) * max(speed_factor, self.item_effects.speed_multiplier)
+        speed = (RUN_SPEED if self.run_held else MOVE_SPEED)
         if self.bomb_aim is not None and not self.motion.on_ground:
             speed = self.bomb_air_speed
         if self.halo_aim is not None and not self.motion.on_ground:
@@ -948,6 +947,7 @@ class Player:
         self.notice = "낙하 피해 -1: 마지막 안전 발판으로 복귀"
         self.x, self.feet_y = self.last_safe_position
         self.reset_actions_after_return(clear_consumable_effects=False)
+        self.item_effects.attack_remaining = 0.0
         self.notice_time = 2.0
 
     def take_damage(self):

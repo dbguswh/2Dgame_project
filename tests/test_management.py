@@ -122,7 +122,7 @@ class ManagementTests(unittest.TestCase):
 
     def test_map_and_management_freeze_world_timers_and_do_not_heal_or_charge(self):
         self.enter()
-        self.p.item_effects.speed_remaining = 4
+        self.p.item_effects.attack_remaining = 4
         self.p.item_effects.shield_remaining = 5
         self.p.health, self.p.battery = 1, 20
         before = (self.game.play_time, self.s.visual_time, self.p.x, self.p.feet_y)
@@ -132,7 +132,7 @@ class ManagementTests(unittest.TestCase):
             self.game.update(3)
             self.game.update(3, focused=False)
             self.assertEqual((self.game.play_time, self.s.visual_time, self.p.x, self.p.feet_y), before)
-            self.assertEqual((self.p.item_effects.speed_remaining, self.p.item_effects.shield_remaining), (4, 5))
+            self.assertEqual((self.p.item_effects.attack_remaining, self.p.item_effects.shield_remaining), (4, 5))
             self.assertEqual((self.p.health, self.p.battery), (1, 20))
 
     def test_arrow_repeat_is_not_a_second_choice_and_wraps(self):

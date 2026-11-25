@@ -3,8 +3,8 @@
 from dataclasses import dataclass, field
 
 
-ITEM_NAMES = ('치료제', '속도 촉진제', '광탄', '보호막 팩')
-MEDKIT, SPEED, LIGHT_BOMB, SHIELD = range(4)
+ITEM_NAMES = ('치료제', '공격 강화팩', '광탄', '보호막 팩')
+MEDKIT, ATTACK_BOOST, LIGHT_BOMB, SHIELD = range(4)
 STACK_LIMIT = 2
 
 

@@ -37,8 +37,8 @@ class Wraith(Shade):
         self.dive_cooldown=1.2
         self.reel_remaining=0
 
-    def receive_weapon(self,direction,point,kind='sword',heavy=False):
-        hit=super().receive_weapon(direction,point,kind,heavy)
+    def receive_weapon(self,direction,point,kind='sword',heavy=False,damage_multiplier=1.0):
+        hit=super().receive_weapon(direction,point,kind,heavy,damage_multiplier)
         if hit and self.alive and kind=='ring':
             self.dive_target=None;self.dive_hit=True;self.attack_event=None
             self.reel_remaining=.32

@@ -125,7 +125,7 @@ def draw_game(game, font, show_hud=True):
         from guardian_view import draw_boss_hud
         draw_boss_hud(stage,font)
     small,_=control_fonts()
-    for slot, label in enumerate(('치료제', '속도', '광탄', '보호막')):
+    for slot, label in enumerate(('치료제', '강화', '광탄', '보호막')):
         x = 616 + slot * 82
         selected = player.inventory.selected == slot
         pico2d.draw_rectangle(x, 6, x + 78, 60, 27, 33, 39, filled=True)

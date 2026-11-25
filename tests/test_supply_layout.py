@@ -3,7 +3,7 @@ from unittest.mock import Mock, patch
 
 import pico2d
 
-from inventory import LIGHT_BOMB, MEDKIT, SHIELD, SPEED
+from inventory import LIGHT_BOMB, MEDKIT, SHIELD, ATTACK_BOOST
 from residential import ResidentialStage
 from session import GameSession
 
@@ -27,7 +27,7 @@ class SupplyLayoutTests(unittest.TestCase):
 
     def test_no_free_entrance_supplies_and_first_heal_follows_ground_encounter(self):
         medkit = self.stage.supply_boxes[0]
-        speed = next(b for b in self.stage.supply_boxes if b.item == SPEED)
+        speed = next(b for b in self.stage.supply_boxes if b.item == ATTACK_BOOST)
         crate = next(s for s in self.stage.solids if s.bottom == 96 and not s.one_way)
         self.assertFalse(any(b.x < self.stage.enemy_placements[0].bounds[0]
                              for b in self.stage.supply_boxes))

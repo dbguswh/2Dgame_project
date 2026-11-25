@@ -64,7 +64,7 @@ def update_world(delta_time, player, enemies, stage, records=None):
         for enemy in enemies:
             if enemy.alive and enemy.identity in candidates:
                 direction,point=candidates[enemy.identity]
-                if enemy.receive_weapon(direction,point,'ring'):
+                if enemy.receive_weapon(direction,point,'ring',damage_multiplier=player.item_effects.damage_multiplier):
                     ring.hits.add(enemy.identity)
                     player.notice,player.notice_time='광륜 명중',.8
     for bomb in player.bombs:
@@ -101,7 +101,7 @@ def update_world(delta_time, player, enemies, stage, records=None):
             point = ((max(attack[0], body[0]) + min(attack[2], body[2])) / 2,
                      (max(attack[1], body[1]) + min(attack[3], body[3])) / 2)
             style='breaker' if breaker else 'spin' if spin else 'air' if player.attack_kind=='air' else 'rising' if heavy else 'horizontal'
-            if not enemy.receive_weapon(direction,point,style,heavy):
+            if not enemy.receive_weapon(direction,point,style,heavy,damage_multiplier=player.item_effects.damage_multiplier):
                 player.notice,player.notice_time='정면 방어 · 뒤쪽이나 공격 후 빈틈을 노리세요',1.0
                 continue
             player.hit_pause.trigger(enemy.impact.hitstop)
