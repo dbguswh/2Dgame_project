@@ -41,6 +41,8 @@ def clear_resources():
     clear_hospital_equipment()
     from hospital_access_view import clear_resources as clear_hospital_access
     clear_hospital_access()
+    from stage_preview import clear_resources as clear_stage_previews
+    clear_stage_previews()
     from power_objectives import clear_resources as clear_power_objectives
     clear_power_objectives()
     if _glow_texture is not None and _glow_renderer is canvas.renderer:
