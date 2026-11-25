@@ -1,3 +1,9 @@
-Built-in image_gen; speed_booster.png is the style reference.
-Create a single attack amplification pack for BLACKOUT, dark steampunk pixel-art 2D action game. Blackened steel rectangular armored cartridge, brass corners and rivets, two amber-orange energy chambers, a large silver crossed-swords emblem. No speed arrows, no green, no text or numbers. Readable silhouette and outline at28–40px. Isolated centered, entire object visible, true transparent background, no floor/shadow/UI frame.
-Generated original PNG retained without pixel editing. Runtime clips alpha silhouette.
+Date: 2026-11-25
+Tool: built-in image_gen
+Reference (style only): assets/images/items/speed_booster.png
+transparent_background: true
+
+Exact prompt:
+Create a new game item sprite using this image ONLY as an art-style reference. Single attack amplification pack for BLACKOUT, a dark steampunk 2D side scrolling action game. Replace the green speed device concept with a compact portable combat amplifier: blackened steel rectangular armored cartridge, brass corners and rivets, two bright amber-orange energy chambers, a large unmistakable silver crossed-swords emblem on the front. No speed arrows, no green, no text or numbers. Symmetric readable silhouette, front three-quarter view like an inventory icon, finely rendered pixel art matching reference, strong readable outline, isolated centered with generous transparent padding, entire object visible. True transparent background. No floor, no cast shadow, no UI frame. The sword emblem and amber chambers must remain identifiable when displayed at 28 to 40 pixels.
+
+Original PNG preserved without pixel edits. Runtime clip is recorded in attack_booster.json.
