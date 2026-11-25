@@ -2,6 +2,7 @@
 
 from combat import overlaps
 from halo import HALO_COOLDOWN
+from combat_rewards import claim_kill_rewards, update_popups
 
 
 def restore_enemies(enemies, stage):
@@ -24,6 +25,7 @@ def restore_enemies(enemies, stage):
 
 def update_world(delta_time, player, enemies, stage, records=None):
     """이동, 적의 준비, 플레이어 타격, 살아 있는 적의 타격 순으로 판정한다."""
+    update_popups(player, delta_time)
     stage.before_update(player)
     stage.update(delta_time)
     previous_light = player.light
@@ -112,6 +114,7 @@ def update_world(delta_time, player, enemies, stage, records=None):
                              '강공격 명중' if breaker else '회전 베기 명중' if spin else '침입자 처치' if not enemy.alive else '침입자 명중')
             player.notice_time = 1.0
     if hasattr(stage,'resolve_attack_devices'):stage.resolve_attack_devices(player)
+    claim_kill_rewards(player, stage, enemies)
     if hasattr(stage,'update_combat_seals'):
         stage.update_combat_seals(enemies)
         if records is not None:records.remember(player,stage)

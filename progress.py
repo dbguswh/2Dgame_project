@@ -27,6 +27,8 @@ class ProgressSnapshot:
     stage_state: tuple = ()
     ring_unlocked: bool = False
     weapon: str = 'sword'
+    money: int = 0
+    rewarded_enemies: tuple = ()
 
     @classmethod
     def capture(cls, player, stage):
@@ -39,7 +41,8 @@ class ProgressSnapshot:
                    getattr(stage, 'return_battery_collected', False),
                    tuple(box.snapshot() for box in getattr(stage, 'supply_boxes', ())),
                    player.inventory.snapshot(), tuple(sorted(player.core_upgrades)),
-                   cache.snapshot() if cache is not None else (), stage.capture_state(),player.ring_unlocked,player.weapon)
+                   cache.snapshot() if cache is not None else (), stage.capture_state(),player.ring_unlocked,player.weapon,player.money,
+                   tuple(sorted(player.rewarded_enemies)))
 
 
 class ProgressRecords:
@@ -64,6 +67,8 @@ class ProgressRecords:
         if hasattr(stage,'reveal_light_elapsed'):stage.reveal_light_elapsed=snapshot.bridge_elapsed
         stage.completed = snapshot.completed
         player.fragments = snapshot.fragments
+        player.money = snapshot.money
+        player.rewarded_enemies = set(snapshot.rewarded_enemies)
         stage.reward_claimed = snapshot.reward_claimed
         stage.battery_pack_collected = snapshot.battery_pack_collected
         if hasattr(stage, 'fixture_seen'):

@@ -87,6 +87,9 @@ def draw_game(game, font, show_hud=True):
         for enemy in game.enemies:
             enemy.draw_debug(camera_x)
     if not show_hud:return
+    from combat_rewards import draw_rewards
+    small,_=control_fonts()
+    draw_rewards(player,camera_x,small)
     with blended():
         for y in range(SCREEN_HEIGHT - 112, SCREEN_HEIGHT, 4):
             alpha = min(210, (y - SCREEN_HEIGHT + 112) * 3)
@@ -105,8 +108,8 @@ def draw_game(game, font, show_hud=True):
     minutes, seconds = divmod(int(game.play_time), 60)
     font.draw(840, SCREEN_HEIGHT - 28, f'{minutes:02}:{seconds:02}', (164, 175, 192))
     font.draw(20, SCREEN_HEIGHT - 58, stage.objective, (188, 200, 212))
-    if stage.fuse_state != 'ABSENT' or stage.stage_id in ('hospital','substation'):
-        font.draw(840, SCREEN_HEIGHT - 58, f'조각 {player.fragments}', (170, 197, 211))
+    small.draw(840, SCREEN_HEIGHT-54, f'{player.money} G', (255, 213, 128))
+    small.draw(840, SCREEN_HEIGHT-76, f'전력 조각 {player.fragments}', (170, 197, 211))
     if hasattr(stage, 'hud_status'):
         font.draw(635, SCREEN_HEIGHT - 28, stage.hud_status, (255, 223, 137))
     elif stage.fuse_state != 'ABSENT':

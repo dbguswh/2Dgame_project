@@ -128,6 +128,9 @@ class Player:
         self.light_cast = 0.0
         self.interaction_requested = False
         self.fragments = 0
+        self.money = 0
+        self.rewarded_enemies = set()
+        self.reward_popups = []
         self.core_upgrades = set()
         self.flash_requested = False
         self.flash_pending = False
@@ -991,6 +994,7 @@ class Player:
 
     def reset_actions_after_return(self, invulnerability=1.0, clear_consumable_effects=True):
         self.context_motion=None
+        self.reward_popups.clear()
         heavy_cooling=self.heavy_charge is not None or self.attack_kind=='heavy' or self.heavy_cooldown>0
         self.heavy_cooldown=power_strike.COOLDOWN if invulnerability>0 and heavy_cooling else 0
         cooling=self.halo is not None or self.halo_cooldown>0
