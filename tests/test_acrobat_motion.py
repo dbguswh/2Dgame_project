@@ -4,7 +4,7 @@ from unittest.mock import Mock,patch
 import pico2d
 from player import Player
 from tests.test_ground_combo import key,tap
-from sword_motion import BASE_TRAVEL,COOLDOWN
+from sword_motion import BASE_TRAVEL,COOLDOWN,TURN
 from physics import Solid
 
 
@@ -62,12 +62,12 @@ class AcrobatMotionTests(unittest.TestCase):
             enemy_x=400+direction*210
             target=(enemy_x-24,96,enemy_x+24,184)
             solids=[Solid(250,0,550,96)]
-            for _ in range(46):p.update(1/120,960,solids,dash_targets=[target])
+            for _ in range(round(TURN*120)+2):p.update(1/120,960,solids,dash_targets=[target])
             self.assertAlmostEqual(p.x,400+direction*138)
 
             p=Player(400,96);p.face_dir=p.combo_direction=direction
             tap(p,pico2d.SDLK_s)
-            for _ in range(46):p.update(1/120,960,dash_targets=[target])
+            for _ in range(round(TURN*120)+2):p.update(1/120,960,dash_targets=[target])
             edge = p.x-direction*p.motion.width/2
             self.assertGreater((edge-enemy_x)*direction,24)
             for _ in range(90):p.update(1/120,960,dash_targets=[target])
@@ -87,7 +87,7 @@ class AcrobatMotionTests(unittest.TestCase):
 
     def test_airborne_hit_uses_origin_floor_to_exclude_other_floor(self):
         p=Player(400,96);tap(p,pico2d.SDLK_s)
-        for _ in range(30):p.update(1/120,960)
+        for _ in range(14):p.update(1/120,960)
         self.assertGreater(p.feet_y,96)
         x=p.x
         self.assertEqual(p.get_attack_targets([('floor',(x+5,96,x+29,184)),

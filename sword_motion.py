@@ -5,10 +5,12 @@ from math import sqrt
 
 from physics import GRAVITY
 
-TAKEOFF = .14
-TURN = .36
-RETURN = .48
-ARRIVE = .73
+TAKEOFF = .02
+TURN = .16
+RETURN = .22
+ARRIVE = .365
+DURATION = .49
+STANDING_STRIKE = (.065,.21)
 COOLDOWN = 2.2
 HOP_HEIGHT = 14
 BASE_TRAVEL = 152
@@ -17,9 +19,9 @@ MIN_TRAVEL = 24
 PASS_CLEARANCE = 24
 
 
-def ease(t):
+def burst_progress(t):
     t = max(0, min(1, t))
-    return t*t*(3-2*t)
+    return 1-(1-t)**2
 
 
 @dataclass
@@ -87,12 +89,12 @@ class DashSlash:
         if elapsed >= RETURN and not self.returning:
             self.returning = True
         if elapsed < RETURN:
-            target = self.origin_x + self.direction*self.travel*ease((elapsed-TAKEOFF)/(TURN-TAKEOFF))
+            target = self.origin_x + self.direction*self.travel*burst_progress((elapsed-TAKEOFF)/(TURN-TAKEOFF))
         else:
             if self.turn_x is None:
                 # 실제 닿은 위치를 기록한다. 이동 중 닫힌 문을 가정으로 지나치지 않는다.
                 self.turn_x = motion.x
-            fraction = ease((elapsed-RETURN)/(ARRIVE-RETURN))
+            fraction = burst_progress((elapsed-RETURN)/(ARRIVE-RETURN))
             target = self.turn_x + (self.origin_x-self.turn_x)*fraction
         return target-motion.x
 

@@ -8,6 +8,7 @@ from enemy import Shade
 from brute import Brute
 from stage import Stage
 from world import update_world
+from sword_motion import TURN
 from tests.test_ground_combo import tap,key
 
 
@@ -66,7 +67,7 @@ class SpinFinisherTests(unittest.TestCase):
         for direction in (1,-1):
             self.p=Player(400,96);self.p.face_dir=self.p.combo_direction=direction
             tap(self.p,pico2d.SDLK_s)
-            for _ in range(25):self.p.update(.01,960,solids)
+            for _ in range(16):self.p.update(.01,960,solids)
             left,bottom,right,top=self.p.get_attack_box()
             self.assertEqual((bottom,top),(108,170))
             self.assertEqual(right if direction>0 else left,440 if direction>0 else 360)
@@ -75,9 +76,9 @@ class SpinFinisherTests(unittest.TestCase):
             self.assertEqual(self.p.get_attack_targets(targets),[])
 
     def test_windup_linger_and_damage_cancel_cannot_deal_damage(self):
-        tap(self.p,pico2d.SDLK_s);self.tick(.1)
+        tap(self.p,pico2d.SDLK_s);self.tick(.015)
         self.assertIsNone(self.p.get_attack_box())
-        self.tick(.12);self.assertIsNotNone(self.p.get_attack_box())
+        self.tick(.07);self.assertIsNotNone(self.p.get_attack_box())
         self.p.take_damage()
         self.assertIsNone(self.p.get_attack_box())
         self.assertEqual(self.p.health,2)
@@ -88,16 +89,22 @@ class SpinFinisherTests(unittest.TestCase):
         enemies=[Shade(x,96,identity=str(x),combat_bounds=(0,960)) for x in (450,490)]
         for enemy in enemies:enemy.update=Mock()
         tap(self.p,pico2d.SDLK_s)
-        for _ in range(100):update_world(.01,self.p,enemies,s)
+        update_world(0,self.p,enemies,s)
+        for _ in range(3):update_world(.01,self.p,enemies,s)
+        self.assertGreater(self.p.x,410)
+        for _ in range(48):
+            update_world(.01,self.p,enemies,s)
+            self.assertEqual(self.p.hit_pause.remaining,0)
         self.assertEqual([e.health for e in enemies],[65,65])
         self.assertAlmostEqual(self.p.x,400)
+        self.assertFalse(self.p.is_attacking)
 
     def test_guard_blocks_outbound_then_accepts_a_strike_from_behind(self):
         s=Stage();s.solids=[Solid(0,0,960,96)]
         enemy=Brute(470,96,identity='guard',combat_bounds=(0,960));enemy.face_dir=-1
         enemy.update=Mock()  # Keep the guard facing the original threat throughout the swing.
         tap(self.p,pico2d.SDLK_s)
-        for _ in range(32):update_world(.01,self.p,[enemy],s)
+        for _ in range(round(TURN*100)+1):update_world(.01,self.p,[enemy],s)
         self.assertEqual(enemy.health,140)
         self.assertGreater(self.p.x,enemy.x)
         for _ in range(68):update_world(.01,self.p,[enemy],s)

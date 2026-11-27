@@ -16,7 +16,7 @@ from light_bomb import LightBomb, BombAim
 from halo import Halo,HaloAim,HALO_COST,HALO_COOLDOWN
 import carbine
 from light_sword import sword_box,spin_box,dash_slash_box
-from sword_motion import DashSlash,TAKEOFF,TURN,RETURN,ARRIVE,COOLDOWN as DASH_COOLDOWN
+from sword_motion import DashSlash,TAKEOFF,TURN,RETURN,ARRIVE,DURATION,STANDING_STRIKE,COOLDOWN as DASH_COOLDOWN
 import power_strike
 from flash import FLASH_COST, FLASH_RANGE, FLASH_COOLDOWN, FLASH_FRAME_ENDS, FlashPulse
 from lighting import (LIGHT_COST, LIGHT_RADIUS, LIGHT_CAST_TIME, DEPLOY_DATA, LightRegion,
@@ -53,7 +53,7 @@ SECOND_ATTACK_FRAME_ENDS = (0.08, 0.12, 0.155, 0.24, 0.34, 0.44)
 COMBO_WINDOW = 0.4
 COMBO_RECOVERY = 0.5
 AIR_ATTACK_FRAME_ENDS = (0.07, 0.10, 0.135, 0.22, 0.28, 0.34)
-DASH_ATTACK_FRAME_ENDS = (TAKEOFF,.23,TURN,.42,RETURN,.62,ARRIVE,.88)
+DASH_ATTACK_FRAME_ENDS = (TAKEOFF,.065,TURN,.185,RETURN,.288,ARRIVE,DURATION)
 SPIN_ATTACK_FRAME_ENDS = (.12,.20,.29,.39,.53,.76)
 SPIN_RECOVERY = .65
 
@@ -963,8 +963,9 @@ class Player:
             move = self.finisher_motion
             if move is None or move.travel is None or not self.is_attacking:return None
             if move.travel:
-                if not (TAKEOFF <= self.attack_elapsed <= TURN+.02 or RETURN <= self.attack_elapsed <= ARRIVE+.02):return None
-            elif not .20 <= self.attack_elapsed < .34:return None
+                # 첫 왕복 끝점의 마지막 이동이 포함되도록 저프레임에서도 다음 갱신까지 검사한다.
+                if not TAKEOFF <= self.attack_elapsed <= ARRIVE+.05:return None
+            elif not STANDING_STRIKE[0] <= self.attack_elapsed < STANDING_STRIKE[1]:return None
             return dash_slash_box(self.x,move,self.solids)
         if self.attack_kind=='ground' and self.attack_stage==3:
             if not self.is_attacking or not .20<=self.attack_elapsed<.46:return None

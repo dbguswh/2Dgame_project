@@ -115,7 +115,8 @@ def update_world(delta_time, player, enemies, stage, records=None):
                     dash.blocked.add(enemy.identity)
                 player.notice,player.notice_time='정면 방어 · 뒤쪽이나 공격 후 빈틈을 노리세요',1.0
                 continue
-            player.hit_pause.trigger(enemy.impact.hitstop)
+            if dash is None:
+                player.hit_pause.trigger(enemy.impact.hitstop)
             if breaker:enemy.apply_knockback(direction,24)
             elif dash:
                 # 첫 베기에서 적을 밀어내면 캐릭터가 적 뒤로 지나가기 어렵다.
