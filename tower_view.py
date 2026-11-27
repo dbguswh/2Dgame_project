@@ -3,6 +3,12 @@ import pico2d
 from substation_scene import SubstationScene, ROOT
 from effects import blended, glow, segment
 
+_ascent_scene=None
+
+def clear_resources():
+    global _ascent_scene
+    _ascent_scene=None
+
 
 class TowerScene(SubstationScene):
     def __init__(self):
@@ -46,25 +52,37 @@ class TowerScene(SubstationScene):
 
 
 def draw_ascent(game,font,heading):
-    """배경 레일이 아래로 흐르는 동안 무기를 유지한 탑승 동작을 보여준다."""
+    """실제 승강기 원화와 탑의 수직 설비를 사용한 상승 장면."""
+    global _ascent_scene
     from math import sin,pi
-    from context_motion import ContextMotion
+    if _ascent_scene is None:_ascent_scene=TowerScene()
     t=game.transition_elapsed/max(.01,game.transition_duration)
     pico2d.draw_rectangle(0,0,959,539,6,12,21,filled=True)
-    for x in (220,345,615,740):
-        segment((x,0),(x,540),(44,62,79),10)
+    image=_ascent_scene.background
+    image.opacify(.48)
+    try:image.draw(480,270+(1-t)*90,960,720)
+    finally:image.opacify(1)
+    with blended():pico2d.draw_rectangle(0,0,959,539,6,12,21,a=95,filled=True)
+    for x in (255,345,615,705):
+        segment((x,0),(x,540),(39,57,72),9)
+        segment((x+3,0),(x+3,540),(112,126,126),2)
         for i in range(9):
             y=(i*100+game.transition_elapsed*210)%800-130
-            segment((x-15,y),(x+15,y),(108,108,97),4)
-    for x in (378,582):segment((x,125),(x,392),(143,119,76),8)
-    pico2d.draw_rectangle(385,155,575,169,58,72,82,filled=True)
-    segment((385,169),(575,169),(234,205,135),4)
-    for x in (408,552):segment((x,390),(x,540),(132,137,138),3)
-    segment((378,392),(582,392),(189,154,93),9)
+            segment((x-10,y),(x+10,y),(148,130,91),4)
+    for x in (408,552):
+        segment((x,360),(x,540),(49,60,66),5)
+        segment((x+1,360),(x+1,540),(164,151,119),1)
+    _ascent_scene.sprite('lift',480,143,230,236)
     p=game.player;old_y=p.feet_y
     try:
         p.feet_y=169;p.draw(p.x-480)
     finally:p.feet_y=old_y
-    heading.draw(120,474,'중앙 조명탑', (240,218,171))
+    segment((374,169),(586,169),(235,202,126),3)
+    with blended():
+        for x in (381,579):glow(x,334,12,(249,206,122),alpha=90)
+        for y in range(415,540,4):
+            pico2d.draw_rectangle(0,y,959,y+4,5,11,20,a=min(230,(y-410)*3),filled=True)
+    heading.draw(120,474,'중앙 조명탑',(240,218,171))
     font.draw(120,435,'전용 승강기 상승 · 도시의 핵심부로 진입합니다',(179,200,215))
+    segment((120,408),(840,408),(52,61,65),2)
     segment((120,408),(120+720*t,408),(221,188,122),2)

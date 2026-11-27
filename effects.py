@@ -45,6 +45,10 @@ def clear_resources():
     clear_stage_previews()
     from side_room_view import clear_resources as clear_side_rooms
     clear_side_rooms()
+    from discovery_doors import clear_resources as clear_discovery_doors
+    clear_discovery_doors()
+    from tower_view import clear_resources as clear_tower_ascent
+    clear_tower_ascent()
     from power_objectives import clear_resources as clear_power_objectives
     clear_power_objectives()
     if _glow_texture is not None and _glow_renderer is canvas.renderer:

@@ -3,7 +3,22 @@ from math import sin
 import pico2d
 from effects import blended,glow,segment
 
-DOORS={'residential':('workshop',1728,96),'hospital':('control',2432,96)}
+DOORS={'residential':('workshop',1728,96),'hospital':('control',2080,96)}
+_assets={}
+
+
+def clear_resources():_assets.clear()
+
+
+def draw_door_art(kind,x,y):
+    import json
+    from pathlib import Path
+    root=Path(__file__).resolve().parent/'assets/images/environments'
+    if kind not in _assets:
+        data=json.loads((root/'discovery_doors.json').read_text(encoding='utf8'))[kind]
+        _assets[kind]=(pico2d.load_image(str(root/data['image'])),data)
+    image,data=_assets[kind]
+    image.clip_draw(*data['clip'],x,y+66,*data['draw_size'])
 
 
 def room_available(stage):
@@ -41,17 +56,11 @@ def draw_doors(stage,camera_x,cues_only=False):
             glow(x+36,y+87,12,color,alpha=75)
             segment((x+30,y+95),(x+42,y+95),color,2)
         return
-    pico2d.draw_rectangle(x-33,y,x+33,y+122,19,29,36,filled=True)
-    for dx in (-34,34):segment((x+dx,y),(x+dx,y+126),(103,112,112),5)
-    segment((x-36,y+125),(x+36,y+125),(152,139,109),6)
-    pico2d.draw_rectangle(x-26,y+3,x+12,y+116,42,51,53,filled=True)
-    for yy in (30,70,108):segment((x-24,y+yy),(x+10,y+yy),(84,91,87),2)
-    segment((x+12,y+4),(x+12,y+116),color,2)
-    if enabled:
-        pico2d.draw_rectangle(x+14,y+4,x+27,y+114,28,23,20 if kind=='workshop' else 34,filled=True)
-        segment((x+24,y+8),(x+24,y+110),color,2)
-    pico2d.draw_circle(x+4,y+58,3,185,155,103,filled=True)
-    if kind=='control':
-        segment((x-79,y+105),(x-42,y+105),(98,100,79),4)
-        segment((x-42,y+105),(x-42,y+68),(98,100,79),4)
-        for yy in (78,90,102):pico2d.draw_circle(x-42,y+yy,2,*color,filled=True)
+    draw_door_art(kind,x,y)
+    # 실제 방 원화의 문을 잘라 표시하며, 조작 지점/단서는 원래 위치를 유지한다.
+    with blended():
+        glow(x+36,y+87,9,color,alpha=60)
+        segment((x+30,y+95),(x+42,y+95),color,2)
+    if not enabled:
+        segment((x-16,y+53),(x+16,y+53),(136,114,97),5)
+    return

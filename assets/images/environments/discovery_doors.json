@@ -1,0 +1,28 @@
+{
+  "workshop": {
+    "image": "hidden_workshop.png",
+    "clip": [
+      117,
+      160,
+      301,
+      565
+    ],
+    "draw_size": [
+      74,
+      132
+    ]
+  },
+  "control": {
+    "image": "old_control_room.png",
+    "clip": [
+      58,
+      142,
+      209,
+      451
+    ],
+    "draw_size": [
+      74,
+      132
+    ]
+  }
+}

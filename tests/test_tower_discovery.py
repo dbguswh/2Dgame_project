@@ -26,7 +26,7 @@ class DiscoveryTests(unittest.TestCase):
             self.g.stage_factory=factory;self.g.start_game();self.p=self.g.player
         s=self.g.stage
         if s.stage_id=='hospital':s.parts['B']=True
-        self.p.x,self.p.feet_y=(1728,96) if s.stage_id=='residential' else (2432,96)
+        self.p.x,self.p.feet_y=(1728,96) if s.stage_id=='residential' else (2080,96)
         self.p.motion.on_ground=True;tap(self.g,pico2d.SDLK_e);self.g.update(0)
         self.assertEqual(self.g.state,'ROOM')
         return self.g.side_room
@@ -44,7 +44,7 @@ class DiscoveryTests(unittest.TestCase):
         p.motion.on_ground=False;self.assertIsNone(nearby_room(s,p))
         p.motion.on_ground=True;p.x=1765;self.assertIsNone(nearby_room(s,p))
         p.x=1728;self.assertEqual(nearby_room(s,p),'workshop')
-        s=HospitalStage();p.x=2432
+        s=HospitalStage();p.x=2080
         self.assertIsNone(nearby_room(s,p));s.parts['B']=True
         self.assertEqual(nearby_room(s,p),'control')
 
@@ -107,6 +107,20 @@ class DiscoveryTests(unittest.TestCase):
         self.assertIsNone(self.g.side_room);self.assertEqual(self.g.state,'PLAY')
         self.assertEqual((self.p.x,self.p.feet_y),self.g.stage.start)
 
+    def test_hospital_return_stairs_reach_control_door_at_ground_level(self):
+        from physics import Motion
+        s=HospitalStage();s.installed['A']=True;s.parts['B']=True;s.update(.6)
+        m=Motion(2608,288)
+        for _ in range(720):m.step(1/120,-1 if m.x>2080 else 0,s.solids,s.width)
+        self.assertAlmostEqual(m.feet_y,96)
+        self.assertLess(abs(m.x-2080),2)
+
+    def test_workshop_alley_is_accessible_without_speed_or_extra_jump(self):
+        from physics import Motion
+        s=ResidentialStage();m=Motion(1280,96)
+        for _ in range(600):m.step(1/120,1 if m.x<1728 else 0,s.solids,s.width)
+        self.assertEqual(m.feet_y,96);self.assertLess(abs(m.x-1728),2)
+
 
 class TowerSplitTests(unittest.TestCase):
     def setUp(self):
@@ -158,3 +172,9 @@ class TowerSplitTests(unittest.TestCase):
     def test_only_tower_completion_starts_city_restoration(self):
         g=GameSession(TowerStage);g.start_game();g.stage.completed=True;g.update(0)
         self.assertEqual(g.state,'ENDING');self.assertIsNotNone(g.ending)
+
+    def test_actual_substation_upper_route_lands_at_tower_lift(self):
+        from physics import Motion
+        s=SubstationStage();s.breakers=[True,True];s.update(.6);m=Motion(2816,288)
+        for _ in range(600):m.step(1/120,1 if m.x<3120 else 0,s.solids,s.width)
+        self.assertEqual(m.feet_y,144);self.assertLess(abs(m.x-3120),2)

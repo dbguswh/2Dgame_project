@@ -29,9 +29,9 @@ def draw_city_map(game,font,heading):
     p=game.player;body=body_font()
     header(heading,'도시 지도',f'{game.stage.name} 복구 완료',p.fragments,p.money)
     done=game.completed_stage_ids
-    for left,right,lit in ((165,480,'residential' in done),(480,795,'hospital' in done)):
+    for left,right,lit in ((140,365,'residential' in done),(365,590,'hospital' in done),(590,815,'substation' in done)):
         segment((left,317),(right,317),GOLD if lit else EDGE,width=2)
-    for x,stage_id,label in ((165,'residential','주택가'),(480,'hospital','병원'),(795,'substation','변전소')):
+    for x,stage_id,label in ((140,'residential','주택가'),(365,'hospital','병원'),(590,'substation','변전소'),(815,'tower','조명탑')):
         completed=stage_id in done;next_stage=stage_id==game.stage.next_stage_id
         color=GREEN if completed else GOLD if next_stage else EDGE
         with blended():
@@ -42,7 +42,7 @@ def draw_city_map(game,font,heading):
             segment((x-9,317),(x-2,310),color,3)
             segment((x-2,310),(x+10,324),color,3)
         else:pico2d.draw_circle(x,317,4,*color,filled=True)
-        heading.draw(x-(39 if label=='주택가' or label=='변전소' else 26),255,label,TEXT if completed or next_stage else MUTED)
+        heading.draw(x-(39 if len(label)==3 else 26),255,label,TEXT if completed or next_stage else MUTED)
         body.draw(x-32,219,'복구 완료' if completed else '다음 구역' if next_stage else '진입 대기',color)
     pico2d.draw_line(52,178,908,178,*EDGE)
     body.draw(52,139,f'현재 강화  {upgrade_names(p)}',TEXT)

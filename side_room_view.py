@@ -32,14 +32,20 @@ def draw_room(game,font,heading):
                 with blended():glow(x,y,7,color,alpha=75)
         if progress>0:
             with blended():glow(755,205,43,(116,214,206),alpha=45*progress)
+            nodes=((360,337),(396,337),(396,365),(445,365),(490,365),(490,390),(548,390))
+            for i,(nx,ny) in enumerate(nodes):
+                if (i+1)/len(nodes)>progress:continue
+                with blended():
+                    pulse=.65+.35*sin(room.elapsed*4-i*.7)
+                    glow(nx,ny,7,(126,221,184),alpha=95*pulse)
+                    pico2d.draw_circle(nx,ny,2,174,243,203,filled=True)
     p.draw(0)
     with blended():pico2d.draw_rectangle(0,424,959,539,8,15,23,a=220,filled=True)
     heading.draw(40,490,room.title,GOLD)
-    body_font().draw(40,450,'선택 공간 · 원래 구역으로 돌아갈 수 있습니다',MUTED)
+    body_font().draw(40,450,room.notice,GREEN if p.tower_support_link and room.kind=='control' else MUTED)
     body_font().draw(764,488,f'보유 금액 {p.money}G',GOLD)
     if room.service_open:
         draw_service(room,p,heading);return
-    body_font().draw(40,121,room.notice,GREEN if p.tower_support_link and room.kind=='control' else GOLD)
     if abs(p.x-112)<=44:font.draw(55,240,'E: 원래 구역으로 복귀',GOLD)
     elif abs(p.x-776)<=52:
         font.draw(608,340,'E: 정비공과 대화' if room.kind=='workshop' else 'E: 제어 장치 복구' if not p.tower_support_link else '조명탑 연결 완료',GOLD)

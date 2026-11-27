@@ -119,7 +119,7 @@ class TowerStage(PowerFacilityStage):
         self.scene.draw(self,camera_x,width,height)
 
     def draw_labels(self,font,camera_x):
-        if not self.boss_started:font.draw(2984-camera_x,228,'핵실 진입 전 준비',(224,205,158))
+        pass
 
     def draw_objective_signals(self,player,camera_x):
         from guardian_view import draw_arena_signals
