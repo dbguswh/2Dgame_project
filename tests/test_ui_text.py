@@ -52,6 +52,27 @@ class UITextRenderTests(unittest.TestCase):
         enlarged_width, _ = self.render_sample()
         self.assertAlmostEqual(enlarged_width / 1.5, native_width, delta=6)
 
+    def test_malgun_dialogue_keeps_the_vertical_stroke_in_mat(self):
+        if self.font.path.name.lower() != 'malgun.ttf':
+            self.skipTest('맑은 고딕의 26px 힌팅 증상 재현')
+        sdl2.SDL_SetWindowSize(canvas.window,1388,800)
+        self.font.draw(72,247,'나는 마지막 복구팀에서 장비를 맡았네.')
+        surface=sdlttf.TTF_RenderUTF8_Blended(self.font._font,'맡'.encode(),sdl2.SDL_Color(255,255,255,255))
+        rgba=sdl2.SDL_ConvertSurfaceFormat(surface,sdl2.SDL_PIXELFORMAT_RGBA32,0)
+        try:
+            glyph=rgba.contents
+            raw=ctypes.string_at(glyph.pixels,glyph.pitch*glyph.h)
+            ink={(x,y) for y in range(glyph.h) for x in range(glyph.w) if raw[y*glyph.pitch+x*4+3]>=80}
+            left=min(x for x,_ in ink);right=max(x for x,_ in ink)
+            top=min(y for _,y in ink);bottom=max(y for _,y in ink)
+            # 위쪽 오른편에 'ㅏ'의 세로획이 있어야 한다. 기본 힌팅에서는 가로획만 남았다.
+            upper_end=top+round((bottom-top)*.55)
+            stroke=max(sum((x,y) in ink for y in range(top,upper_end))
+                       for x in range(left+round((right-left)*.65),right+1))
+            self.assertGreaterEqual(stroke,8)
+        finally:
+            sdl2.SDL_FreeSurface(rgba);sdl2.SDL_FreeSurface(surface)
+
     def test_fractional_window_sizes_preserve_native_glyph_pixels(self):
         text='주택가 전력 복구 123'
         pos=(212.37,89.25)

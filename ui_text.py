@@ -48,7 +48,9 @@ class UIFont:
             raise RuntimeError(f'글꼴을 열 수 없습니다: {self.path.name}')
         self._pixel_size = size
         self._renderer = canvas.renderer
-        sdlttf.TTF_SetFontHinting(self._font, sdlttf.TTF_HINTING_NORMAL)
+        # NORMAL에서는 작은 크기의 맑은 고딕 한글(예: '맡')의 세로획이 사라진다.
+        # LIGHT는 가로 방향을 픽셀 격자에 강제로 맞추지 않아 획의 형태를 보존한다.
+        sdlttf.TTF_SetFontHinting(self._font, sdlttf.TTF_HINTING_LIGHT)
 
     def _text(self, text, color):
         key = (text, tuple(color))
