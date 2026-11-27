@@ -1,0 +1,6 @@
+Built-in image_gen, 2026-11-27. Reference is style only: C:/Users/hyunj/2Dgamepg/2Dgame_project/assets/images/environments/hospital_interiors.png
+transparent_background: false
+
+Create ONE new 16:9 landscape background, not an atlas. Style reference only: polished dark gothic steampunk pixel art. An old forgotten hospital power-control room inside BLACKOUT, straight orthographic side view for a 2D game. Cracked off-white and muted teal hospital tiles, old copper wire bundles leading from the left entrance to a large inactive copper relay console in the right third, orderly rows of dark indicator bulbs, mechanical switches, wall-sized city wiring schematic made of unlabeled lines and small nodes, an old hospital cross plaque. Console displays completely dark so the game can animate power later. Left third has a narrow metal entrance door. Flat continuous floor at 82 percent down the image, unobstructed lower-center walk lane. No people, no monsters, no readable words, no UI, no arrows, no floating objects. Cold dim teal ambient light, restrained amber standby bulb. Dense handcrafted-looking architectural pixel detail matching reference. Composition should invite discovery, not look like an active modern computer lab.
+
+Original PNG preserved without pixel edits. Background is scaled to the game viewport.

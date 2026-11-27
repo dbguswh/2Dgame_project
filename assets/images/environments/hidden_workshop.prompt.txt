@@ -1,0 +1,6 @@
+Built-in image_gen, 2026-11-27. Reference is style only: C:/Users/hyunj/2Dgamepg/2Dgame_project/assets/images/environments/substation_interiors.png
+transparent_background: false
+
+Create ONE new 16:9 landscape background, not an atlas. Use the reference only for its polished dark pixel-art steampunk style. A hidden repair workshop in the canal city's lower alley for BLACKOUT, a 2D side-scrolling game. Straight orthographic side view, no isometric floor. Warm amber workshop surrounded by dark weathered brick, copper pipes, shelves of old lanterns, careful tool silhouettes, an organized workbench in the right third. One elderly repair mechanic in a leather apron stands BEHIND the right-third workbench as a small readable background character, about one sixth image height, face turned toward the entrance. The mechanic holds no weapon. On the bench a small amber cartridge with crossed swords, no text. Left side arched metal entry door, half open with warm interior light. Keep the lower center walk lane empty, flat floor line at 82 percent of image height, no platforms, no obstructions in walking lane. Finely detailed pixel art consistent with reference, distinct human refuge, readable quiet environment, no UI, no text, no arrows, no giant icons.
+
+Original PNG preserved without pixel edits. Background is scaled to the game viewport.
