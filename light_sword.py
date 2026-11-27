@@ -5,16 +5,19 @@ from combat import front_box
 
 SWORD_REACH = 80
 AIR_SWORD_DROP = 32
-SPIN_REACH = 96
 
 
-def spin_box(x,feet_y,solids,floor_y=None):
-    """몸 양쪽의 낮은 회전 궤적. 벽 양면과 가장 낮은 천장에 제한한다."""
-    bottom,top=(feet_y if floor_y is None else min(feet_y,floor_y))+12,feet_y+88
-    boxes=[front_box(x,d,0,SPIN_REACH,bottom,top,solids) for d in (-1,1)]
-    boxes=[b for b in boxes if b is not None]
-    if not boxes:return None
-    left,right=min(b[0] for b in boxes),max(b[2] for b in boxes)
+def dash_slash_box(x, move, solids):
+    """이번 이동 구간과 칼끝을 함께 검사해 낮은 프레임에서도 타격을 놓치지 않는다."""
+    bottom,top=move.floor_y+12,move.floor_y+88
+    direction=move.strike_direction
+    reach=32 if move.travel else 72
+    previous=x if move.previous_x is None or not move.travel else move.previous_x
+    sweep_start=min(x,previous) if direction>0 else max(x,previous)
+    sweep_end=max(x,previous) if direction>0 else min(x,previous)
+    box=front_box(sweep_start,direction,0,abs(sweep_end-sweep_start)+reach,bottom,top,solids)
+    if box is None:return None
+    left,_,right,_=box
     for solid in solids:
         if left<solid.right and right>solid.left and bottom<=solid.bottom<top:
             top=solid.bottom

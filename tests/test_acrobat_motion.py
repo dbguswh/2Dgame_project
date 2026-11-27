@@ -18,24 +18,27 @@ class AcrobatMotionTests(unittest.TestCase):
             positions.append((p.x,p.feet_y))
         return positions
 
-    def test_small_real_hop_and_step_are_bounded_and_land_at_all_frame_rates(self):
+    def test_dash_goes_out_and_returns_to_exact_start_at_all_frame_rates(self):
         for fps in (30,60,120):
             p=Player(400,96)
             positions=self.run_attack(p,[Solid(0,0,960,96)],fps)
-            self.assertAlmostEqual(p.x,424,delta=.01)
+            self.assertAlmostEqual(max(x for x,_ in positions),512,delta=.01)
+            self.assertAlmostEqual(p.x,400,delta=.01)
             self.assertEqual(p.feet_y,96)
             self.assertTrue(p.motion.on_ground)
-            self.assertGreater(max(y for _,y in positions),128)
-            self.assertLessEqual(max(y for _,y in positions),132.01)
+            self.assertGreater(max(y for _,y in positions),107)
+            self.assertLessEqual(max(y for _,y in positions),110.01)
 
     def test_left_step_is_mirrored(self):
         p=Player(400,96);p.face_dir=p.combo_direction=-1
-        self.run_attack(p,[Solid(0,0,960,96)])
-        self.assertAlmostEqual(p.x,376,delta=.01)
+        positions=self.run_attack(p,[Solid(0,0,960,96)])
+        self.assertAlmostEqual(min(x for x,_ in positions),288,delta=.01)
+        self.assertAlmostEqual(p.x,400,delta=.01)
 
-    def test_ledge_end_hops_in_place_instead_of_forcing_player_into_gap(self):
+    def test_ledge_end_uses_standing_slash(self):
         p=Player(430,96)
-        self.run_attack(p,[Solid(300,0,450,96)])
+        positions=self.run_attack(p,[Solid(300,0,450,96)])
+        self.assertEqual(set(positions),{(430,96)})
         self.assertAlmostEqual(p.x,430)
         self.assertEqual(p.feet_y,96)
 
@@ -61,7 +64,8 @@ class AcrobatMotionTests(unittest.TestCase):
 
     def test_airborne_hit_uses_origin_floor_to_exclude_other_floor(self):
         p=Player(400,96);p._begin_attack(3)
-        for _ in range(45):p.update(1/120,960)
-        self.assertGreater(p.feet_y,128)
-        self.assertEqual(p.get_attack_targets([('floor',(430,96,454,184)),
-                                               ('upstairs',(430,144,454,232))]),['floor'])
+        for _ in range(30):p.update(1/120,960)
+        self.assertGreater(p.feet_y,96)
+        x=p.x
+        self.assertEqual(p.get_attack_targets([('floor',(x+5,96,x+29,184)),
+                                               ('upstairs',(x+5,144,x+29,232))]),['floor'])

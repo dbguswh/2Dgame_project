@@ -98,22 +98,28 @@ def update_world(delta_time, player, enemies, stage, records=None):
     for enemy in enemies:
         if enemy.alive and enemy.identity in targets:
             breaker=player.attack_kind=='heavy'
-            spin=player.attack_kind=='ground' and player.attack_stage==3
+            dash=player.finisher_motion
             heavy = player.attack_kind == 'ground' and player.attack_stage in (2,3)
-            direction=(1 if enemy.x>=player.x else -1) if spin else player.face_dir
+            direction=dash.strike_direction if dash else player.face_dir
             attack, body = player.get_attack_box(), enemy.get_bb()
             point = ((max(attack[0], body[0]) + min(attack[2], body[2])) / 2,
                      (max(attack[1], body[1]) + min(attack[3], body[3])) / 2)
-            style='breaker' if breaker else 'spin' if spin else 'air' if player.attack_kind=='air' else 'rising' if heavy else 'horizontal'
+            style='breaker' if breaker else 'dash' if dash else 'air' if player.attack_kind=='air' else 'rising' if heavy else 'horizontal'
             if not enemy.receive_weapon(direction,point,style,heavy,damage_multiplier=player.item_effects.damage_multiplier):
+                if dash and not dash.returning:
+                    player.attack_hits.discard(enemy.identity)
+                    dash.blocked.add(enemy.identity)
                 player.notice,player.notice_time='정면 방어 · 뒤쪽이나 공격 후 빈틈을 노리세요',1.0
                 continue
             player.hit_pause.trigger(enemy.impact.hitstop)
             if breaker:enemy.apply_knockback(direction,24)
+            elif dash:
+                # 첫 베기에서 적을 밀어내면 캐릭터가 적 뒤로 지나가기 어렵다.
+                if dash.returning:enemy.apply_knockback(direction,12)
             elif heavy:
                 enemy.apply_knockback(direction)
             player.notice = ('강공격 명중 · 방어 붕괴' if breaker and enemy.alive and getattr(enemy,'armor_open_remaining',0)>0 else
-                             '강공격 명중' if breaker else '회전 베기 명중' if spin else '침입자 처치' if not enemy.alive else '침입자 명중')
+                             '강공격 명중' if breaker else '왕복 베기 명중' if dash else '침입자 처치' if not enemy.alive else '침입자 명중')
             player.notice_time = 1.0
     if hasattr(stage,'resolve_attack_devices'):stage.resolve_attack_devices(player)
     claim_kill_rewards(player, stage, enemies)

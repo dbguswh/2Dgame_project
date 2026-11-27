@@ -15,8 +15,8 @@ from upgrades import CAPACITY, FOCUS, SPREAD, UPGRADE_KEYS
 from light_bomb import LightBomb, BombAim
 from halo import Halo,HaloAim,HALO_COST,HALO_COOLDOWN
 import carbine
-from light_sword import sword_box,spin_box
-from sword_motion import AcrobatStep
+from light_sword import sword_box,dash_slash_box
+from sword_motion import DashSlash,TAKEOFF,RETURN,ARRIVE
 import power_strike
 from flash import FLASH_COST, FLASH_RANGE, FLASH_COOLDOWN, FLASH_FRAME_ENDS, FlashPulse
 from lighting import (LIGHT_COST, LIGHT_RADIUS, LIGHT_CAST_TIME, DEPLOY_DATA, LightRegion,
@@ -52,7 +52,8 @@ SECOND_ATTACK_FRAME_ENDS = (0.08, 0.12, 0.155, 0.24, 0.34, 0.44)
 COMBO_WINDOW = 0.4
 COMBO_RECOVERY = 0.5
 AIR_ATTACK_FRAME_ENDS = (0.07, 0.10, 0.135, 0.22, 0.28, 0.34)
-SPIN_ATTACK_FRAME_ENDS = (.10,.16,.22,.30,.39,.49,.62,.76)
+DASH_ATTACK_FRAME_ENDS = (.14,.20,.32,.39,.45,.53,.62,.76)
+DASH_SPRITE_FRAMES = (0,1,2,3,2,6,7,7)
 SPIN_RECOVERY = .65
 
 
@@ -463,7 +464,7 @@ class Player:
             return FLASH_FRAME_ENDS
         if self.attack_kind == 'air':
             return AIR_ATTACK_FRAME_ENDS
-        if self.attack_kind=='ground' and self.attack_stage==3:return SPIN_ATTACK_FRAME_ENDS
+        if self.attack_kind=='ground' and self.attack_stage==3:return DASH_ATTACK_FRAME_ENDS
         return SECOND_ATTACK_FRAME_ENDS if self.attack_stage == 2 else ATTACK_FRAME_ENDS
 
     @property
@@ -503,7 +504,7 @@ class Player:
         else:
             self.combo_window = SECOND_ATTACK_FRAME_ENDS[-1]+.1 if stage==2 else 0.0
             self.face_dir = self.combo_direction if direction is None else direction
-        self.finisher_motion=AcrobatStep(self.feet_y,self.face_dir) if stage==3 else None
+        self.finisher_motion=DashSlash(self.x,self.feet_y,self.face_dir) if stage==3 else None
 
     def _advance_attack(self, delta_time):
         self.attack_cooldown = max(0.0, self.attack_cooldown - delta_time)
@@ -773,8 +774,8 @@ class Player:
             speed = self.bomb_air_speed
         if self.halo_aim is not None and not self.motion.on_ground:
             speed=self.halo_air_speed
-        if self.is_attacking and self.attack_kind=='ground' and self.attack_stage==3:
-            dx=self.finisher_motion.advance(self.motion,self.attack_elapsed,delta_time,solids)
+        if self.finisher_motion is not None:
+            dx=self.finisher_motion.advance(self.motion,self.attack_elapsed,solids,area_width,margin)
             direction=1 if dx>0 else -1 if dx<0 else 0
             speed=abs(dx)/delta_time if delta_time>0 else 0
         self.motion.step(delta_time, direction, solids, area_width, margin, speed=speed)
@@ -844,7 +845,13 @@ class Player:
                 data, image = self.second_attack_data, self.second_attack_image
             else:
                 data, image = self.attack_data, self.attack_image
-            frame = data['frames'][0 if state == 'bomb_aim' else self.attack_frame]
+            index = 0 if state == 'bomb_aim' else self.attack_frame
+            if self.finisher_motion is not None:
+                if self.finisher_motion.travel == 0:
+                    index = 0 if index < 2 else 6 if index < 4 else 7
+                else:
+                    index = DASH_SPRITE_FRAMES[index]
+            frame = data['frames'][index]
             left, bottom, width, height = frame['rect']
             feet_x, feet_y = frame['feet']
             scale = DRAW_HEIGHT / data['reference_height']
@@ -880,15 +887,22 @@ class Player:
 
         center_offset = (width / 2 - feet_x) * scale
         angle = self.attack_lean
-        dx, dy = center_offset * self.face_dir, (height / 2 - feet_y) * scale
+        face = self.face_dir
+        move = self.finisher_motion
+        if move is not None and move.travel and RETURN <= self.attack_elapsed < .62:
+            face = move.strike_direction
+        dx, dy = center_offset * face, (height / 2 - feet_y) * scale
         # 셀 중심이 아니라 발을 회전축으로 삼아 기울어져도 바닥이 흔들리지 않는다.
         body_draw_args=(
             left, bottom, width, height,
-            angle, "h" if self.face_dir < 0 else "",
+            angle, "h" if face < 0 else "",
             self.x - camera_x + dx * cos(angle) - dy * sin(angle),
             self.feet_y + dx * sin(angle) + dy * cos(angle),
             width * scale, height * scale,
         )
+        if move is not None and move.travel and TAKEOFF <= self.attack_elapsed < ARRIVE:
+            from sword_visuals import draw_dash_echoes
+            draw_dash_echoes(self, image, body_draw_args)
         image.clip_composite_draw(*body_draw_args)
         from halo_view import draw_carried_halo
         draw_carried_halo(self,camera_x,lambda:image.clip_composite_draw(*body_draw_args))
@@ -916,9 +930,12 @@ class Player:
             if not self.is_attacking or not .18<=self.attack_elapsed<.31:return None
             return power_strike.attack_box(self.x,self.feet_y,self.face_dir,self.solids)
         if self.attack_kind=='ground' and self.attack_stage==3:
-            if not self.is_attacking or not .20<=self.attack_elapsed<.46:return None
-            return spin_box(self.x,self.feet_y,self.solids,
-                            self.finisher_motion.floor_y if self.finisher_motion else self.feet_y)
+            move = self.finisher_motion
+            if move is None or move.travel is None or not self.is_attacking:return None
+            if move.travel:
+                if not (TAKEOFF <= self.attack_elapsed <= .34 or RETURN <= self.attack_elapsed <= ARRIVE+.02):return None
+            elif not .20 <= self.attack_elapsed < .34:return None
+            return dash_slash_box(self.x,move,self.solids)
         if self.attack_kind == 'upper':
             if not self.is_attacking or not .12 <= self.attack_elapsed < .24:return None
             box=front_box(self.x,self.face_dir,4,84,self.feet_y+44,self.feet_y+156,self.solids)
@@ -954,9 +971,10 @@ class Player:
             identity=self.get_attack_target(targets)
             return [] if identity is None else [identity]
         area=self.get_attack_box()
-        floor=self.finisher_motion.floor_y if self.finisher_motion else self.feet_y
-        hits=[identity for identity,box in targets if identity not in self.attack_hits
-              and abs(box[1]-floor)<=32 and overlaps(area,box)]
+        if area is None:return []
+        move=self.finisher_motion
+        hits=[identity for identity,box in targets if identity not in self.attack_hits and move.can_retry(identity,box)
+              and abs(box[1]-move.floor_y)<=32 and overlaps(area,box)]
         self.attack_hits.update(hits)
         return hits
 

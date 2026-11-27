@@ -20,23 +20,27 @@ class ComboKnockbackTests(unittest.TestCase):
         self.player = Player(400, 96)
         self.enemy = Shade(440, 96, combat_bounds=self.stage.combat_bounds)
 
-    def test_real_three_hit_combo_kills_once_with_outward_finish(self):
+    def test_real_three_hit_combo_kills_once_and_dashes_past_the_enemy(self):
         self.enemy._enter('WINDUP')
         hits = []
         previous_health = 100
-        for frame in range(185):
+        furthest_x = self.player.x
+        for frame in range(215):
             if frame in (0, 24, 66):
                 for event_type in (pico2d.SDL_KEYDOWN, pico2d.SDL_KEYUP):
                     event = pico2d.Event(event_type)
                     event.key = pico2d.SDLK_w
                     self.player.handle_event(event)
             update_world(1 / 120, self.player, [self.enemy], self.stage)
+            furthest_x = max(furthest_x,self.player.x)
             if self.enemy.health != previous_health:
                 hits.append(self.player.attack_stage)
                 previous_health = self.enemy.health
         self.assertEqual(hits, [1, 2, 3])
         self.assertEqual(self.enemy.health, 0)
-        self.assertAlmostEqual(self.enemy.x, 504)
+        self.assertAlmostEqual(self.enemy.x, 472)
+        self.assertGreater(furthest_x,self.enemy.x)
+        self.assertAlmostEqual(self.player.x,400)
         self.assertEqual(self.player.health, 3)
         self.assertEqual(self.player.battery, 100)
 
