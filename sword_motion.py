@@ -7,11 +7,13 @@ from physics import GRAVITY
 
 TAKEOFF = .14
 TURN = .32
-RETURN = .39
-ARRIVE = .60
+RETURN = .44
+ARRIVE = .65
 HOP_HEIGHT = 14
-TRAVEL = 112
+BASE_TRAVEL = 112
+MAX_TRAVEL = 208
 MIN_TRAVEL = 24
+PASS_CLEARANCE = 24
 
 
 def ease(t):
@@ -43,7 +45,7 @@ class DashSlash:
         for left,right in connected:
             if left+half <= self.origin_x <= right-half:
                 edge = min(right-half,area_width-margin) if self.direction>0 else max(left+half,margin)
-                distance = min(TRAVEL,(edge-self.origin_x)*self.direction)
+                distance = min(MAX_TRAVEL,(edge-self.origin_x)*self.direction)
                 break
         else:
             return 0.
@@ -56,12 +58,28 @@ class DashSlash:
                 distance = gap
         return distance if distance >= MIN_TRAVEL else 0.
 
-    def advance(self,motion,elapsed,solids,area_width,margin):
+    def _travel_distance(self, motion, available, targets):
+        clearances = []
+        for left,bottom,right,_ in targets:
+            center = ((left+right)/2-self.origin_x)*self.direction
+            if center <= 0 or abs(bottom-self.floor_y)>32:
+                continue
+            rear_edge = right if self.direction>0 else left
+            clearance = (rear_edge-self.origin_x)*self.direction + motion.width/2 + PASS_CLEARANCE
+            if clearance <= available:
+                clearances.append((center,clearance))
+        distance = min(BASE_TRAVEL,available)
+        if clearances:
+            distance = max(distance,min(clearances)[1])
+        return distance
+
+    def advance(self,motion,elapsed,solids,area_width,margin,targets):
         self.previous_x = motion.x
         if elapsed < TAKEOFF:
             return 0.
         if self.travel is None:
-            self.travel = self._safe_distance(motion,solids,area_width,margin)
+            available = self._safe_distance(motion,solids,area_width,margin)
+            self.travel = self._travel_distance(motion,available,targets)
             if self.travel and motion.on_ground:
                 motion.velocity_y = sqrt(2*GRAVITY*HOP_HEIGHT)
                 motion.on_ground = False

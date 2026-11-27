@@ -52,7 +52,7 @@ SECOND_ATTACK_FRAME_ENDS = (0.08, 0.12, 0.155, 0.24, 0.34, 0.44)
 COMBO_WINDOW = 0.4
 COMBO_RECOVERY = 0.5
 AIR_ATTACK_FRAME_ENDS = (0.07, 0.10, 0.135, 0.22, 0.28, 0.34)
-DASH_ATTACK_FRAME_ENDS = (.14,.20,.32,.39,.45,.53,.62,.76)
+DASH_ATTACK_FRAME_ENDS = (.14,.20,.32,RETURN,.49,.57,.67,.76)
 DASH_SPRITE_FRAMES = (0,1,2,3,2,6,7,7)
 SPIN_RECOVERY = .65
 
@@ -646,7 +646,7 @@ class Player:
             return None
         return min(candidates, key=lambda target: abs((target[1][0] + target[1][2]) / 2 - self.x))[0]
 
-    def update(self, delta_time, area_width, solids=None, light_regions=None):
+    def update(self, delta_time, area_width, solids=None, light_regions=None, *, dash_targets=()):
         if self.context_motion is not None:
             m=self.context_motion
             acting=(pico2d.SDLK_LEFT in self.pressed_keys or pico2d.SDLK_RIGHT in self.pressed_keys
@@ -775,7 +775,7 @@ class Player:
         if self.halo_aim is not None and not self.motion.on_ground:
             speed=self.halo_air_speed
         if self.finisher_motion is not None:
-            dx=self.finisher_motion.advance(self.motion,self.attack_elapsed,solids,area_width,margin)
+            dx=self.finisher_motion.advance(self.motion,self.attack_elapsed,solids,area_width,margin,dash_targets)
             direction=1 if dx>0 else -1 if dx<0 else 0
             speed=abs(dx)/delta_time if delta_time>0 else 0
         self.motion.step(delta_time, direction, solids, area_width, margin, speed=speed)
@@ -889,7 +889,7 @@ class Player:
         angle = self.attack_lean
         face = self.face_dir
         move = self.finisher_motion
-        if move is not None and move.travel and RETURN <= self.attack_elapsed < .62:
+        if move is not None and move.travel and RETURN <= self.attack_elapsed < ARRIVE+.02:
             face = move.strike_direction
         dx, dy = center_offset * face, (height / 2 - feet_y) * scale
         # 셀 중심이 아니라 발을 회전축으로 삼아 기울어져도 바닥이 흔들리지 않는다.

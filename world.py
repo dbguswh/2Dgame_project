@@ -31,7 +31,8 @@ def update_world(delta_time, player, enemies, stage, records=None):
     previous_light = player.light
     previous_light_remaining = previous_light.remaining if previous_light is not None else 0.0
     life_before = player.respawn_count
-    player.update(delta_time, stage.width, stage.solids, stage.light_regions)
+    dash_targets = (enemy.get_bb() for enemy in enemies if enemy.alive)
+    player.update(delta_time, stage.width, stage.solids, stage.light_regions, dash_targets=dash_targets)
     if player.respawn_count != life_before:
         if records is not None:
             records.remember(player, stage)

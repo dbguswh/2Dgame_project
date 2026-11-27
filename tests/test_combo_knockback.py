@@ -21,6 +21,8 @@ class ComboKnockbackTests(unittest.TestCase):
         self.enemy = Shade(440, 96, combat_bounds=self.stage.combat_bounds)
 
     def test_real_three_hit_combo_kills_once_and_dashes_past_the_enemy(self):
+        # A second strike can push a valid melee target beyond the old 112px route.
+        self.enemy.motion.x = 506
         self.enemy._enter('WINDUP')
         hits = []
         previous_health = 100
@@ -38,8 +40,8 @@ class ComboKnockbackTests(unittest.TestCase):
                 previous_health = self.enemy.health
         self.assertEqual(hits, [1, 2, 3])
         self.assertEqual(self.enemy.health, 0)
-        self.assertAlmostEqual(self.enemy.x, 472)
-        self.assertGreater(furthest_x,self.enemy.x)
+        self.assertAlmostEqual(self.enemy.x, 538)
+        self.assertGreater(furthest_x-self.player.motion.width/2,self.enemy.get_bb()[2])
         self.assertAlmostEqual(self.player.x,400)
         self.assertEqual(self.player.health, 3)
         self.assertEqual(self.player.battery, 100)

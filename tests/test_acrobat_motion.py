@@ -51,6 +51,24 @@ class AcrobatMotionTests(unittest.TestCase):
         self.assertLessEqual(max(y for _,y in positions),100.01)
         self.assertEqual(p.feet_y,96)
 
+    def test_distant_enemy_clearance_mirrors_and_stays_within_same_platform(self):
+        for direction in (1,-1):
+            p=Player(400,96);p.face_dir=p.combo_direction=direction
+            p._begin_attack(3)
+            enemy_x=400+direction*142
+            target=(enemy_x-24,96,enemy_x+24,184)
+            solids=[Solid(250,0,550,96)]
+            for _ in range(39):p.update(1/120,960,solids,dash_targets=[target])
+            self.assertAlmostEqual(p.x,400+direction*112)
+
+            p=Player(400,96);p.face_dir=p.combo_direction=direction
+            p._begin_attack(3)
+            for _ in range(39):p.update(1/120,960,dash_targets=[target])
+            edge = p.x-direction*p.motion.width/2
+            self.assertGreater((edge-enemy_x)*direction,24)
+            for _ in range(90):p.update(1/120,960,dash_targets=[target])
+            self.assertAlmostEqual(p.x,400)
+
     def test_damage_stops_scripted_step_but_gravity_continues(self):
         p=Player(400,96);p._begin_attack(3)
         for _ in range(30):p.update(1/120,960)

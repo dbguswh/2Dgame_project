@@ -68,6 +68,7 @@ def draw_sword_stroke(player, camera_x=0):
 
 def draw_dash_echoes(player,image,draw_args):
     move=player.finisher_motion
+    if TURN <= player.attack_elapsed < RETURN:return
     distance=abs(player.x-move.trail_origin)
     strength=max(0.,min(1.,(ARRIVE-player.attack_elapsed)/.065))
     try:

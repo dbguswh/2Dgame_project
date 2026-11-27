@@ -32,7 +32,9 @@ def draw_choices(font, items, selection, start_y=270):
 
 def draw_game(game, font, show_hud=True):
     player, stage = game.player, game.stage
-    camera_x = camera_offset(player.x, stage.width, SCREEN_WIDTH)
+    dash = player.finisher_motion
+    view_center = dash.origin_x if dash is not None else player.x
+    camera_x = camera_offset(view_center, stage.width, SCREEN_WIDTH)
     if hasattr(stage,'camera_position'):camera_x=stage.camera_position(player,camera_x)
     shake = sum(enemy.impact.shake_x for enemy in game.enemies if enemy.impact is not None)
     if stage.stage_id in ('substation','tower'):
