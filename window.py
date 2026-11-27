@@ -1,6 +1,7 @@
 """게임 좌표를 유지하면서 실제 창의 표시 크기를 조절한다."""
 
 from ctypes import byref
+import sys
 
 import pico2d
 from pico2d import pico2d as canvas
@@ -15,6 +16,9 @@ BACKGROUND_COLOR = (19, 25, 38)
 
 
 def open_game_window():
+    if sys.platform == 'win32':
+        # Windows가 완성된 화면을 시스템 배율로 다시 확대하면 작은 한글 획이 뭉개진다.
+        sdl2.SDL_SetHint(sdl2.SDL_HINT_WINDOWS_DPI_AWARENESS, b'permonitorv2')
     pico2d.open_canvas(SCREEN_WIDTH, SCREEN_HEIGHT, sync=True)
     try:
         if not canvas.window or not canvas.renderer:

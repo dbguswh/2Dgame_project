@@ -24,10 +24,10 @@ class UITextRenderTests(unittest.TestCase):
         self.font.close()
         pico2d.close_canvas()
 
-    def render_sample(self):
+    def render_sample(self, pos=(20,400)):
         sdl2.SDL_SetRenderDrawColor(canvas.renderer, 0, 0, 0, 255)
         sdl2.SDL_RenderClear(canvas.renderer)
-        self.font.draw(20, 400, '주택가 전력 복구 123', (255, 255, 255))
+        self.font.draw(*pos, '주택가 전력 복구 123', (255, 255, 255))
         width, height = ctypes.c_int(), ctypes.c_int()
         sdl2.SDL_GetRendererOutputSize(canvas.renderer, ctypes.byref(width), ctypes.byref(height))
         pixels = (ctypes.c_uint8 * (width.value * height.value * 4))()
@@ -54,23 +54,33 @@ class UITextRenderTests(unittest.TestCase):
 
     def test_fractional_window_sizes_preserve_native_glyph_pixels(self):
         text='주택가 전력 복구 123'
-        for width,height in ((1280,720),(1388,800),(800,450)):
+        pos=(212.37,89.25)
+        for width,height in ((1280,720),(1388,800),(747,421)):
             with self.subTest(size=(width,height)):
                 sdl2.SDL_SetWindowSize(canvas.window,width,height)
-                self.render_sample()
+                scale_before=self.font.display_scale()
+                self.render_sample(pos)
+                self.assertEqual(self.font.display_scale(),scale_before)
                 surface=sdlttf.TTF_RenderUTF8_Blended(self.font._font,text.encode(),sdl2.SDL_Color(255,255,255,255))
                 rgba=sdl2.SDL_ConvertSurfaceFormat(surface,sdl2.SDL_PIXELFORMAT_RGBA32,0)
                 try:
                     src=rgba.contents
                     raw=ctypes.string_at(src.pixels,src.pitch*src.h)
-                    source_count=sum(raw[y*src.pitch+x*4+3]>30 for y in range(src.h) for x in range(src.w))
+                    sx,sy=scale_before
+                    origin=sdl2.SDL_Rect()
+                    sdl2.SDL_RenderSetScale(canvas.renderer,1,1)
+                    sdl2.SDL_RenderGetViewport(canvas.renderer,ctypes.byref(origin))
+                    sdl2.SDL_RenderSetScale(canvas.renderer,sx,sy)
+                    left=origin.x+round(pos[0]*sx)
+                    top=origin.y+round((539-pos[1])*sy-src.h/2)
+                    rect=sdl2.SDL_Rect(left,top,src.w,src.h)
+                    pixels=(ctypes.c_uint8*(src.w*src.h*4))()
+                    self.assertEqual(sdl2.SDL_RenderReadPixels(canvas.renderer,ctypes.byref(rect),sdl2.SDL_PIXELFORMAT_RGBA32,pixels,src.w*4),0)
+                    difference=max(abs(raw[y*src.pitch+x*4+3]-pixels[(y*src.w+x)*4])
+                                   for y in range(src.h) for x in range(src.w))
+                    self.assertLessEqual(difference,2,msg='모든 글꼴 픽셀이 실제 출력과 맞아야 함')
                 finally:
                     sdl2.SDL_FreeSurface(rgba);sdl2.SDL_FreeSurface(surface)
-                pixels=(ctypes.c_uint8*(width*height*4))()
-                self.assertEqual(sdl2.SDL_RenderReadPixels(canvas.renderer,None,sdl2.SDL_PIXELFORMAT_RGBA32,pixels,width*4),0)
-                actual_count=sum(pixels[i]>30 for i in range(0,len(pixels),4))
-                self.assertAlmostEqual(actual_count,source_count,delta=2,
-                                       msg='글자를 다시 확대/축소하지 않고 원래 래스터 픽셀을 표시해야 함')
 
 
 if __name__ == '__main__':

@@ -6,12 +6,25 @@ from effects import blended,glow,segment
 from carbine_view import art,draw_prop
 from side_rooms import STORIES,WORKSHOP_ENTER_TIME
 from menu_ui import body_font,panel,footer,GOLD,TEXT,MUTED,GREEN
+from ui_text import UIFont
 
 ROOT=Path(__file__).resolve().parent/'assets/images/environments'
 _images={}
+_story_font=None
 
 
-def clear_resources():_images.clear()
+def clear_resources():
+    global _story_font
+    _images.clear()
+    if _story_font is not None:
+        _story_font.close()
+        _story_font=None
+
+
+def story_font():
+    global _story_font
+    if _story_font is None:_story_font=UIFont(18)
+    return _story_font
 
 
 def draw_workshop_entry(game,heading):
@@ -92,7 +105,7 @@ def draw_service(room,p,heading):
         heading.draw(104,379,title,GOLD)
         if room.panel=='relic':draw_prop(781,365,104)
         pico2d.draw_line(104,344,856,344,62,79,94)
-        for y,line in zip((300,260),pages[room.page]):body_font().draw(104,y,line,TEXT)
+        for y,line in zip((300,260),pages[room.page]):story_font().draw(104,y,line,TEXT)
         body_font().draw(104,139,f'{room.page+1} / {len(pages)}',MUTED)
         label=('다음 기록' if room.panel=='grid' else '다음 대화') if room.page+1<len(pages) else '확인·회로 복구' if room.panel=='grid' and not p.tower_support_link else '확인'
         footer(((104,'E',label),(590,'ESC','닫기')))
@@ -126,7 +139,7 @@ def draw_photo(heading):
     title,pages=STORIES['photo']
     heading.draw(212,508,title,GOLD)
     draw_prop(480,298,536,'environments/repair_team_photo')
-    for y,line in zip((89,66),pages[0]):body_font().draw(212,y,line,TEXT)
+    for y,line in zip((89,66),pages[0]):story_font().draw(212,y,line,TEXT)
     footer(((212,'E','확인'),(564,'ESC','닫기')),y=20)
 
 
@@ -134,7 +147,7 @@ def draw_mechanic(room,heading):
     title,pages=STORIES['mechanic']
     heading.draw(72,373,title,GOLD)
     segment((72,337),(566,337),(76,88,96),1)
-    for y,line in zip((286,247),pages[room.page]):body_font().draw(72,y,line,TEXT)
+    for y,line in zip((286,247),pages[room.page]):story_font().draw(72,y,line,TEXT)
     body_font().draw(72,140,f'{room.page+1} / {len(pages)}',MUTED)
     panel(612,117,898,410)
     with blended():glow(756,263,126,(220,166,91),alpha=54,squash=1.03)
