@@ -25,8 +25,8 @@ class SubstationTests(unittest.TestCase):
         self.at(pos)
         return self.s.interact(self.p)
 
-    def test_initial_map_has_ten_guards_three_supplies_and_no_upper_jump_bypass(self):
-        self.assertEqual(len(self.s.enemy_placements),10)
+    def test_initial_map_has_nine_guards_three_supplies_and_no_upper_jump_bypass(self):
+        self.assertEqual(len(self.s.enemy_placements),9)
         self.assertEqual(len(self.s.supply_boxes),3)
         self.assertFalse(any(self.s.breakers))
         m=Motion(1800,96)

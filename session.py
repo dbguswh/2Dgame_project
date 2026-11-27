@@ -10,6 +10,7 @@ from player import Player
 from residential import ResidentialStage
 from hospital import HospitalStage
 from substation import SubstationStage
+from tower import TowerStage
 from world import update_world, restore_enemies
 from progress import ProgressRecords
 from upgrades import (ManagementVisit, CORE_UPGRADES, SUPPLY_OFFERS,
@@ -18,7 +19,7 @@ from upgrades import (ManagementVisit, CORE_UPGRADES, SUPPLY_OFFERS,
 
 class GameSession:
     TRANSITION_TIME=2.0
-    NEXT_STAGES = {'hospital': HospitalStage, 'substation': SubstationStage}
+    NEXT_STAGES = {'hospital': HospitalStage, 'substation': SubstationStage, 'tower': TowerStage}
     PAUSE_ITEMS = ('계속하기', '스테이지 재시작', '타이틀로', '나가기')
     CLEAR_ITEMS = ('도시 지도', '주택가 다시하기', '타이틀로')
 
@@ -37,10 +38,13 @@ class GameSession:
         self.management_visit = None
         self.completed_stage_ids = set()
         self.transition_elapsed = 0.0
+        self.transition_duration = self.TRANSITION_TIME
         self.transition_swapped = False
         self.bridge_reveal = None
         self.weapon_tip_open = False
         self.ending = None
+        self.side_room = None
+        self.pause_return_state = 'PLAY'
 
     @property
     def running(self):
@@ -51,7 +55,7 @@ class GameSession:
         self.stage = self.stage_factory()
         self.player = Player(*self.stage.start)
         self.player.face_dir = getattr(self.stage, 'start_direction', 1)
-        if self.stage.stage_id in ('hospital','substation'):self.player.unlock_ring()
+        if self.stage.stage_id in ('hospital','substation','tower'):self.player.unlock_ring()
         self.completed_stage_ids.clear()
         if self.stage.enemy_placements:
             self.enemies = [create_enemy(e) for e in self.stage.enemy_placements]
@@ -63,6 +67,7 @@ class GameSession:
         self.state = 'PLAY'
 
     def restart_stage(self):
+        if self.side_room is not None:self.side_room.leave(self)
         if self.ending is not None:
             from ending_view import clear_resources
             clear_resources()
@@ -92,6 +97,7 @@ class GameSession:
             return False
         self.state = 'TRANSITION'
         self.transition_elapsed = 0.0
+        self.transition_duration = self.TRANSITION_TIME
         self.transition_swapped = False
         self.player.clear_input()
         return True
@@ -101,7 +107,7 @@ class GameSession:
         p = self.player
         p.x, p.feet_y = self.stage.start
         p.spawn_position = p.checkpoint_position = p.last_safe_position = self.stage.start
-        p.health, p.battery = 3, p.max_battery
+        if self.stage.stage_id != 'tower':p.health, p.battery = 3, p.max_battery
         p.light = None
         p.reset_actions_after_return(invulnerability=0)
         p.face_dir = getattr(self.stage, 'start_direction', 1)
@@ -234,11 +240,16 @@ class GameSession:
                         self.records.remember(self.player, self.stage)
                         # 새 E를 다시 눌러도 같은 물품을 연속 구매하지 않도록 한다.
                         self.selection = MAP_SELECTION
+        elif self.state == 'ROOM':
+            if new_press and event.key==pico2d.SDLK_ESCAPE and not self.side_room.service_open:
+                self.state='PAUSED';self.pause_return_state='ROOM';self.selection=0;self.player.clear_input()
+            else:self.side_room.handle_event(event,new_press,self.player)
         elif self.state == 'PLAY':
             if event.type == pico2d.SDL_KEYDOWN and not new_press:
                 return
             if new_press and event.key == pico2d.SDLK_ESCAPE:
                 self.state = 'PAUSED'
+                self.pause_return_state = 'PLAY'
                 self.selection = 0
                 self.player.clear_input()
             elif new_press and event.key == pico2d.SDLK_F1:
@@ -249,14 +260,14 @@ class GameSession:
                 self.player.handle_event(event)
         elif self.state == 'PAUSED' and new_press:
             if event.key == pico2d.SDLK_ESCAPE:
-                self.state = 'PLAY'
+                self.state = self.pause_return_state
                 self.player.clear_input()
             elif event.key in (pico2d.SDLK_UP, pico2d.SDLK_DOWN):
                 step = -1 if event.key == pico2d.SDLK_UP else 1
                 self.selection = (self.selection + step) % len(self.PAUSE_ITEMS)
             elif event.key == pico2d.SDLK_e:
                 if self.selection == 0:
-                    self.state = 'PLAY'
+                    self.state = self.pause_return_state
                     self.player.clear_input()
                 elif self.selection == 1:
                     self.restart_stage()
@@ -278,14 +289,28 @@ class GameSession:
             if self.ending is not None:self.ending.update(delta_time)
             return
         if self.state == 'TRANSITION':
-            self.transition_elapsed = min(self.TRANSITION_TIME, self.transition_elapsed + max(0, delta_time))
-            if self.transition_elapsed >= self.TRANSITION_TIME/2 and not self.transition_swapped:
+            self.transition_elapsed = min(self.transition_duration, self.transition_elapsed + max(0, delta_time))
+            ride = self.player.context_motion if self.transition_duration>self.TRANSITION_TIME else None
+            if ride is not None:ride.update(delta_time)
+            if self.transition_elapsed >= self.transition_duration/2 and not self.transition_swapped:
                 self._enter_next_stage()
+                if ride is not None:self.player.context_motion=ride
                 self.transition_swapped = True
-            if self.transition_elapsed >= self.TRANSITION_TIME:
+            if self.transition_elapsed >= self.transition_duration-1e-8:
                 self.state = 'PLAY'
+                self.player.clear_input()
+            return
+        if self.state=='ROOM':
+            self.side_room.update(delta_time,self)
+            self.play_time+=max(0,delta_time)
             return
         if self.state == 'PLAY':
+            from discovery_doors import nearby_room
+            room_kind=nearby_room(self.stage,self.player) if self.player.interaction_requested else None
+            if room_kind is not None:
+                from side_rooms import SideRoom
+                self.side_room=SideRoom(room_kind,self.player);self.state='ROOM'
+                return
             if self.bridge_reveal is not None and self.bridge_reveal.active:
                 self.bridge_reveal.update(delta_time,self.stage)
                 if not self.bridge_reveal.active:self._finish_bridge_reveal()
@@ -309,7 +334,11 @@ class GameSession:
             self.play_time += delta_time
             if self.stage.completed:
                 self.completed_stage_ids.add(self.stage.stage_id)
-                self.state = 'ENDING' if self.stage.stage_id=='substation' else 'STAGE_CLEAR'
+                if self.stage.stage_id=='substation' and self.stage.next_stage_id=='tower':
+                    self.state='TRANSITION';self.transition_elapsed=0;self.transition_duration=2.8;self.transition_swapped=False
+                    self.player.begin_context('lift',2.8,direction=self.player.face_dir)
+                else:
+                    self.state = 'ENDING' if self.stage.stage_id=='tower' or getattr(self.stage,'sealed',False) else 'STAGE_CLEAR'
                 if self.state=='ENDING':self.ending=RestorationEnding()
                 self.selection = 0
                 self.player.clear_input()
@@ -325,6 +354,8 @@ class GameSession:
             from ending_view import clear_resources
             clear_resources()
         self.ending=None
+        self.side_room=None
+        self.pause_return_state='PLAY'
         self.weapon_tip_open=False
         self.bridge_reveal=None
         self.title_time = 0.0

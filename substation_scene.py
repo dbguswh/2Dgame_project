@@ -31,10 +31,10 @@ class SubstationScene:
             x=i*960-camera_x
             if x+960>=0 and x<=width:self.image.clip_draw(*self.data['frames'][key],x+480,336,960,480)
         self.floor(camera_x,width)
-        from guardian_view import draw_arena
-        draw_arena(stage,camera_x)
-        from boss_devices_view import draw_devices
-        draw_devices(stage,camera_x)
+        if not hasattr(stage,'tower_lift_position'):
+            from guardian_view import draw_arena
+            from boss_devices_view import draw_devices
+            draw_arena(stage,camera_x);draw_devices(stage,camera_x)
         self.network(stage,camera_x)
         for solid in stage.base_solids[1:]:
             if solid.right<camera_x or solid.left>camera_x+width:continue
@@ -63,26 +63,36 @@ class SubstationScene:
             for dx in (-33,33):
                 segment((sx+dx,y+88),(sx+dx,y+94),color,3)
             with blended():glow(sx,y+72,20,color,alpha=55)
-        x,y=stage.emergency_position;x-=camera_x
-        if -65<x<width+65:
-            self.sprite('charger',x,y,68,44,opacity=.55 if stage.emergency_used else 1)
-            color=(86,104,113) if stage.emergency_used else (138,214,226)
-            pico2d.draw_line(x-11,y+47,x+7,y+47,*color)
+        if not hasattr(stage,'tower_lift_position'):
+            x,y=stage.emergency_position;x-=camera_x
+            if -65<x<width+65:
+                self.sprite('charger',x,y,68,44,opacity=.55 if stage.emergency_used else 1)
+                color=(86,104,113) if stage.emergency_used else (138,214,226)
+                pico2d.draw_line(x-11,y+47,x+7,y+47,*color)
         for box in stage.supply_boxes:
             if -60<box.x-camera_x<width+60:box.draw(camera_x)
         if not stage.battery_pack_collected:
             x,y=stage.battery_pack_position
             if -30<x-camera_x<width+30:draw_battery_pack(x-camera_x,y)
-        x,y=stage.core_position;x-=camera_x
-        if -150<x<width+150:
-            self.sprite('containment',x,y,176,180)
-        x,y=stage.seal_position;x-=camera_x
-        if -70<x<width+70:
-            self.sprite('charger',x,y,84,58)
-            # 봉쇄 단말기의 화면은 충전기의 청색 배터리 그림과 구분한다.
-            pico2d.draw_rectangle(x-13,y+48,x+10,y+63,19,30,39,filled=True)
-            color=(145,227,175) if stage.core_state=='WEAKENED' or stage.sealed else (122,83,142)
-            for dy in (51,56,61):pico2d.draw_line(x-10,y+dy,x+7,y+dy,*color)
+        if not hasattr(stage,'tower_lift_position'):
+            x,y=stage.core_position;x-=camera_x
+            if -150<x<width+150:
+                self.sprite('containment',x,y,176,180)
+            x,y=stage.seal_position;x-=camera_x
+            if -70<x<width+70:
+                self.sprite('charger',x,y,84,58)
+                # 봉쇄 단말기의 화면은 충전기의 청색 배터리 그림과 구분한다.
+                pico2d.draw_rectangle(x-13,y+48,x+10,y+63,19,30,39,filled=True)
+                color=(145,227,175) if stage.core_state=='WEAKENED' or stage.sealed else (122,83,142)
+                for dy in (51,56,61):pico2d.draw_line(x-10,y+dy,x+7,y+dy,*color)
+        if hasattr(stage,'tower_lift_position'):
+            x,y=stage.tower_lift_position;x-=camera_x
+            for dx in (-53,53):segment((x+dx,y-8),(x+dx,540),(113,128,135),6)
+            self.sprite('lift',x,y-16,144,112)
+            segment((x-52,y),(x+52,y),(222,192,122),4)
+            color=(145,227,175) if stage.both_breakers else (162,109,98)
+            for dx in (-41,41):
+                with blended():glow(x+dx,y+116,9,color,alpha=90)
 
     @staticmethod
     def floor(camera_x,width):

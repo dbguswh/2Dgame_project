@@ -109,7 +109,7 @@ def draw_management(game, font, heading):
         draw_item(offer.slot,x+29,bottom+29,34)
         body.draw(x+57,bottom+40,f'{offer.name}  {p.inventory.counts[offer.slot]}/{STACK_LIMIT}',GOLD if selected else TEXT)
         reason=visit.supply_blocked_reason(p,index)
-        label='수량 최대' if p.inventory.counts[offer.slot]>=STACK_LIMIT else '돈 부족' if reason else offer.description[0]
+        label='수량 최대' if p.inventory.counts[offer.slot]>=STACK_LIMIT else '돈 부족' if reason else f'{p.attack_boost_duration:g}초 무기 ×1.5' if offer.slot==1 else offer.description[0]
         body.draw(x+57,bottom+15,label,RED if reason else MUTED)
         body.draw(x+208,bottom+15,f'{offer.cost}G',GOLD)
     panel(628,108,758,234,game.selection==MAP_SELECTION)

@@ -80,7 +80,7 @@ def draw_buffs(player, camera_x=0):
 
 def draw_buff_timers(font, effects):
     for slot, remaining, duration, label, x, color in (
-        (ATTACK_BOOST, effects.attack_remaining, BOOST_DURATION, '공격 ×1.5', 690, (255, 185, 102)),
+        (ATTACK_BOOST, effects.attack_remaining, effects.boost_duration, '공격 ×1.5', 690, (255, 185, 102)),
         (SHIELD, effects.shield_remaining, SHIELD_DURATION, '보호막', 690, (144, 225, 247)),
     ):
         if remaining <= 0:

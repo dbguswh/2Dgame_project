@@ -7,6 +7,7 @@ from wraith import Wraith
 from enemy_factory import create_enemy
 from hospital import HospitalStage
 from substation import SubstationStage
+from tower import TowerStage
 from player import Player
 from physics import Solid
 from lighting import PortableLight,LightRegion
@@ -21,7 +22,7 @@ class EnemyVariantTests(unittest.TestCase):
 
     def test_stage_compositions_and_respawn_actor_types(self):
         for stage,expected in ((HospitalStage(),{'shade':9,'wraith':2}),
-                               (SubstationStage(),{'shade':4,'brute':4,'guardian':1,'wraith':1})):
+                               (SubstationStage(),{'shade':4,'brute':4,'wraith':1}), (TowerStage(),{'guardian':1})):
             self.assertEqual(Counter(e.kind for e in stage.enemy_placements),expected)
             for placement in stage.enemy_placements:
                 actor=create_enemy(placement)

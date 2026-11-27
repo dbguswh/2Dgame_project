@@ -1,7 +1,8 @@
 import unittest
 from unittest.mock import Mock,patch
 from session import GameSession
-from substation import SubstationStage
+from substation import PowerFacilityStage as SubstationStage
+# 공유 설비/핵 판정의 단위 검사. 실제 분리 구역은 test_tower_discovery에서 검증.
 
 
 class EmergencyPowerTests(unittest.TestCase):

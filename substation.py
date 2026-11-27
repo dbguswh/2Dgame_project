@@ -12,7 +12,7 @@ from power_doors import PowerDoor
 from boss_devices import BossDevices,OVERLOAD
 
 
-class SubstationStage(Stage):
+class PowerFacilityStage(Stage):
     name = '중앙 변전소'
     stage_id = 'substation'
     start_direction = 1
@@ -403,3 +403,56 @@ class SubstationStage(Stage):
     def draw_objective_signals(self,player,camera_x):
         from substation_ui import draw_guidance
         draw_guidance(self,player,camera_x)
+
+
+class SubstationStage(PowerFacilityStage):
+    """두 차단기와 전용 승강장까지 담당한다. 핵실은 tower 구역이다."""
+    next_stage_id = 'tower'
+    destination_name = '중앙 조명탑'
+
+    def __init__(self):
+        super().__init__()
+        self.width = 3200
+        self.tower_lift_position = (3120,144)
+        self.enemy_placements = tuple(e for e in self.enemy_placements if e.kind != 'guardian')
+        self.guard_groups['core'] = ()
+        self.respawns = RespawnDirector(self.enemy_placements)
+        self.base_solids[0] = Solid(0,0,self.width,96)
+        self.light_regions[-1] = LightRegion(2880,96,3200,540)
+        self.update(0)
+
+    def before_update(self, player):
+        self.player_feet, self.player_battery = player.feet_y, player.battery
+        if self.lift.moving and self.lift.rider is None and self.lift.on_platform(player):
+            self.lift.attach(player)
+
+    def near_tower_lift(self, player):
+        x,y = self.tower_lift_position
+        return (player.motion.on_ground and abs(player.x-x)<=36 and abs(player.feet_y-y)<=8
+                and not player.is_attacking and player.light_cast<=0 and not self.controls_locked)
+
+    def interact(self, player):
+        if self.near_tower_lift(player):
+            if self.both_breakers:
+                self.completed = True
+                player.clear_input()
+                player.notice,player.notice_time='조명탑 전력 연결 · 전용 승강기 탑승',2
+            else:
+                player.notice,player.notice_time='두 차단기를 복구하면 조명탑 승강기가 작동합니다',2
+            return True
+        return super().interact(player)
+
+    def interaction_prompt(self, player):
+        if self.near_tower_lift(player):
+            return (*self.tower_lift_position,'E: 중앙 조명탑으로 상승' if self.both_breakers else '두 차단기 전원 필요')
+        return super().interaction_prompt(player)
+
+    @property
+    def objective(self):
+        if self.completed:return '조명탑 전력 연결 완료 · 전용 승강기로 이동합니다'
+        if self.both_breakers:return '동쪽 하강 계단 → 중앙 조명탑 전용 승강기에서 E'
+        return super().objective
+
+    def navigation_target(self, player):
+        if self.both_breakers:return (*self.tower_lift_position,'조명탑 전용 승강기 · E')
+        return super().navigation_target(player)

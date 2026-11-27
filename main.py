@@ -17,7 +17,7 @@ from residential import ResidentialStage
 
 def main(argv=None):
     parser=argparse.ArgumentParser(description='Blackout 실행')
-    parser.add_argument('--stage',choices=('residential','hospital','substation'),default='residential',
+    parser.add_argument('--stage',choices=('residential','hospital','substation','tower'),default='residential',
                         help='확인할 스테이지 선택 (기본: residential)')
     options=parser.parse_args(argv)
     open_game_window()

@@ -1,0 +1,160 @@
+import unittest
+from unittest.mock import Mock,patch
+import pico2d
+from session import GameSession
+from residential import ResidentialStage
+from hospital import HospitalStage
+from substation import SubstationStage
+from tower import TowerStage
+from progress import ProgressRecords
+from inventory import ATTACK_BOOST
+from discovery_doors import nearby_room
+
+
+def tap(g,key):
+    for kind in (pico2d.SDL_KEYDOWN,pico2d.SDL_KEYUP):
+        event=pico2d.Event(kind);event.key=key;g.handle_event(event)
+
+
+class DiscoveryTests(unittest.TestCase):
+    def setUp(self):
+        loader=patch('pico2d.load_image',return_value=Mock());loader.start();self.addCleanup(loader.stop)
+        self.g=GameSession();self.g.start_game();self.p=self.g.player
+
+    def enter(self,factory=ResidentialStage):
+        if factory is not ResidentialStage:
+            self.g.stage_factory=factory;self.g.start_game();self.p=self.g.player
+        s=self.g.stage
+        if s.stage_id=='hospital':s.parts['B']=True
+        self.p.x,self.p.feet_y=(1728,96) if s.stage_id=='residential' else (2432,96)
+        self.p.motion.on_ground=True;tap(self.g,pico2d.SDLK_e);self.g.update(0)
+        self.assertEqual(self.g.state,'ROOM')
+        return self.g.side_room
+
+    def leave(self):
+        self.p.x,self.p.feet_y=112,96;self.p.motion.on_ground=True
+        tap(self.g,pico2d.SDLK_e);self.g.update(0)
+
+    def talk(self):
+        self.p.x,self.p.feet_y=776,96;self.p.motion.on_ground=True
+        tap(self.g,pico2d.SDLK_e);self.g.update(0)
+
+    def test_room_requires_ground_close_range_and_hospital_b_part(self):
+        p=self.p;s=self.g.stage;p.x,p.feet_y=1728,96
+        p.motion.on_ground=False;self.assertIsNone(nearby_room(s,p))
+        p.motion.on_ground=True;p.x=1765;self.assertIsNone(nearby_room(s,p))
+        p.x=1728;self.assertEqual(nearby_room(s,p),'workshop')
+        s=HospitalStage();p.x=2432
+        self.assertIsNone(nearby_room(s,p));s.parts['B']=True
+        self.assertEqual(nearby_room(s,p),'control')
+
+    def test_room_preserves_main_world_actors_and_position_on_return(self):
+        room=self.enter();s=self.g.stage;actors=self.g.enemies
+        state=s.capture_state();locations=[e.x for e in actors]
+        self.g.update(2)
+        self.assertEqual(s.capture_state(),state);self.assertEqual([e.x for e in actors],locations)
+        self.leave()
+        self.assertEqual(self.g.state,'PLAY');self.assertIs(self.g.enemies,actors)
+        self.assertEqual((self.p.x,self.p.feet_y),(1728,96))
+        self.assertIs(self.g.stage,s)
+
+    def test_workshop_cost_once_changes_future_buff_not_current_buff(self):
+        self.p.money=30;self.p.item_effects.activate(ATTACK_BOOST)
+        self.enter();self.talk();r=self.g.side_room
+        remaining=self.p.item_effects.attack_remaining
+        tap(self.g,pico2d.SDLK_e);self.g.update(0)
+        self.assertEqual((self.p.money,self.p.boost_upgraded),(0,True))
+        self.assertEqual(self.p.item_effects.attack_remaining,remaining)
+        tap(self.g,pico2d.SDLK_e);self.assertEqual(self.p.money,0)
+        tap(self.g,pico2d.SDLK_ESCAPE);self.g.update(0);self.leave()
+        self.p.item_effects.clear();self.p.add_item(ATTACK_BOOST)
+        self.assertTrue(self.p.use_selected_item(ATTACK_BOOST))
+        self.assertEqual((self.p.item_effects.attack_remaining,self.p.item_effects.boost_duration),(12,12))
+        self.g.records.restore_after_death(self.p,self.g.stage)
+        self.assertTrue(self.p.boost_upgraded);self.assertEqual(self.p.money,0)
+        self.g.restart_stage();self.assertFalse(self.p.boost_upgraded);self.assertEqual(self.p.money,0)
+
+    def test_insufficient_money_leaves_flags_stock_and_money_unchanged(self):
+        self.p.money=29;self.enter();self.talk()
+        before=self.p.inventory.snapshot();tap(self.g,pico2d.SDLK_e)
+        self.assertEqual((self.p.money,self.p.boost_upgraded,self.p.inventory.snapshot()),(29,False,before))
+        self.assertIn('부족',self.g.side_room.notice)
+
+    def test_pause_dialogue_and_focus_freeze_and_combat_items_are_blocked(self):
+        self.p.add_item(ATTACK_BOOST);self.p.item_effects.attack_remaining=5
+        self.enter();self.g.update(.5);self.assertEqual(self.p.item_effects.attack_remaining,4.5)
+        for key in (pico2d.SDLK_f,pico2d.SDLK_q,pico2d.SDLK_r,pico2d.SDLK_w):tap(self.g,key)
+        self.g.update(0);self.assertEqual((self.p.battery,self.p.inventory.counts[1]),(100,1))
+        tap(self.g,pico2d.SDLK_ESCAPE);self.g.update(2)
+        self.assertEqual((self.g.state,self.p.item_effects.attack_remaining),('PAUSED',4.5))
+        tap(self.g,pico2d.SDLK_ESCAPE);self.assertEqual(self.g.state,'ROOM')
+        self.g.update(2,focused=False);self.assertEqual(self.p.item_effects.attack_remaining,4.5)
+        self.talk();self.g.update(2);self.assertEqual(self.p.item_effects.attack_remaining,4.5)
+
+    def test_control_repair_pause_return_and_stage_restart(self):
+        self.enter(HospitalStage);self.talk();room=self.g.side_room
+        self.g.update(.5);self.assertFalse(self.p.tower_support_link)
+        tap(self.g,pico2d.SDLK_ESCAPE);self.g.update(3);self.assertEqual(room.repair_elapsed,.5)
+        tap(self.g,pico2d.SDLK_ESCAPE);self.g.update(.6)
+        self.assertTrue(self.p.tower_support_link)
+        self.leave();self.assertTrue(self.g.records.latest.tower_support_link)
+        self.assertTrue(self.g.stage.parts['B'])
+        self.g.records.restore_after_death(self.p,self.g.stage);self.assertTrue(self.p.tower_support_link)
+        self.g.restart_stage();self.assertFalse(self.p.tower_support_link)
+
+    def test_restart_inside_room_returns_to_main_stage_entry(self):
+        self.enter();self.g.restart_stage()
+        self.assertIsNone(self.g.side_room);self.assertEqual(self.g.state,'PLAY')
+        self.assertEqual((self.p.x,self.p.feet_y),self.g.stage.start)
+
+
+class TowerSplitTests(unittest.TestCase):
+    def setUp(self):
+        loader=patch('pico2d.load_image',return_value=Mock());loader.start();self.addCleanup(loader.stop)
+
+    def test_real_stage_compositions_and_no_unused_left_room(self):
+        s=SubstationStage();t=TowerStage()
+        self.assertEqual(len(s.enemy_placements),9)
+        self.assertFalse(any(e.kind=='guardian' for e in s.enemy_placements))
+        self.assertEqual([e.kind for e in t.enemy_placements],['guardian'])
+        from physics import Motion
+        m=Motion(*t.start)
+        for _ in range(200):m.step(1/60,-1,t.solids,t.width)
+        self.assertGreaterEqual(m.x,2892)
+
+    def test_two_breakers_required_then_ascent_preserves_resources_and_flags(self):
+        g=GameSession(SubstationStage);g.start_game();p,s=g.player,g.stage
+        p.x,p.feet_y=s.tower_lift_position;p.motion.on_ground=True
+        tap(g,pico2d.SDLK_e);g.update(0);self.assertEqual(g.state,'PLAY')
+        s.breakers=[True,True];s.update(.6);p.health,p.battery=2,17
+        p.money=51;p.boost_upgraded=True;p.tower_support_link=True
+        tap(g,pico2d.SDLK_e);g.update(0);self.assertEqual(g.state,'TRANSITION')
+        g.update(1);elapsed=g.transition_elapsed;g.update(5,focused=False)
+        self.assertEqual(g.transition_elapsed,elapsed)
+        g.update(1.8);self.assertIsInstance(g.stage,TowerStage)
+        self.assertEqual((g.state,p.health,p.battery,p.money),('PLAY',2,17,51))
+        self.assertTrue(g.records.entry.boost_upgraded and g.records.entry.tower_support_link)
+        self.assertEqual([e.kind for e in g.enemies],['guardian'])
+        g.restart_stage();self.assertIsInstance(g.stage,TowerStage);self.assertEqual(p.battery,17)
+
+    def test_auxiliary_charge_requires_discovery_and_only_consumes_when_missing(self):
+        g=GameSession(TowerStage);g.start_game();p,s=g.player,g.stage
+        p.x,p.feet_y=s.support_position;p.motion.on_ground=True
+        p.battery=0;s.interact(p);self.assertEqual(p.battery,0)
+        p.tower_support_link=True;p.battery=100;s.interact(p);self.assertFalse(s.support_used)
+        p.battery=10;s.interact(p);self.assertEqual(p.battery,50);self.assertTrue(s.support_used)
+        p.context_motion=None;p.battery=0;s.interact(p);self.assertEqual(p.battery,0)
+        g.records.remember(p,s);g.records.restore_after_death(p,s)
+        self.assertTrue(s.support_used and p.tower_support_link)
+
+    def test_tower_defeat_checkpoint_and_preparation_charger(self):
+        g=GameSession(TowerStage);g.start_game();p,s=g.player,g.stage
+        p.x,p.feet_y=3240,96;p.motion.on_ground=True;s.before_update(p)
+        self.assertEqual(p.checkpoint_position,(3032,96))
+        g.records.remember(p,s);g.records.restore_after_death(p,s)
+        self.assertEqual((p.x,p.feet_y),(3032,96))
+        p.battery=0;s.interact(p);self.assertEqual(p.battery,100)
+
+    def test_only_tower_completion_starts_city_restoration(self):
+        g=GameSession(TowerStage);g.start_game();g.stage.completed=True;g.update(0)
+        self.assertEqual(g.state,'ENDING');self.assertIsNotNone(g.ending)

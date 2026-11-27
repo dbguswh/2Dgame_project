@@ -2,7 +2,7 @@ import unittest
 from unittest.mock import patch,Mock
 import pico2d
 from session import GameSession
-from substation import SubstationStage
+from tower import TowerStage as SubstationStage
 from restoration_ending import RestorationEnding
 from tests.test_session import key
 

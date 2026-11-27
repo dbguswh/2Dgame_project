@@ -129,6 +129,8 @@ class Player:
         self.interaction_requested = False
         self.fragments = 0
         self.money = 0
+        self.boost_upgraded = False
+        self.tower_support_link = False
         self.rewarded_enemies = set()
         self.reward_popups = []
         self.core_upgrades = set()
@@ -347,6 +349,10 @@ class Player:
             self.max_battery = 140
         return True
 
+    @property
+    def attack_boost_duration(self):
+        return 12.0 if self.boost_upgraded else 8.0
+
     def use_selected_item(self, slot):
         if slot == MEDKIT:
             return self.use_medkit()
@@ -354,11 +360,11 @@ class Player:
             if self.inventory.counts[slot] <= 0:
                 self.notice, self.notice_time = f'{ITEM_NAMES[slot]} 보유 수량이 없습니다', 1.0
                 return False
-            if not self.item_effects.activate(slot):
+            if not self.item_effects.activate(slot, self.attack_boost_duration):
                 self.notice, self.notice_time = f'{ITEM_NAMES[slot]} 효과가 남아 있습니다', 1.0
                 return False
             self.inventory.consume(slot)
-            effect = '무기 피해 ×1.5 · 8초' if slot == ATTACK_BOOST else '적 공격 1회 차단 · 6초'
+            effect = f'무기 피해 ×1.5 · {self.attack_boost_duration:g}초' if slot == ATTACK_BOOST else '적 공격 1회 차단 · 6초'
             self.notice, self.notice_time = f'{ITEM_NAMES[slot]} 사용 · {effect}', 1.3
             return True
         if slot != LIGHT_BOMB:

@@ -18,14 +18,16 @@ class ItemEffects:
     shield_flash: float = 0.0
     shield_activation: float = 0.0
     clock: float = 0.0
+    boost_duration: float = BOOST_DURATION
 
     @property
     def damage_multiplier(self):
         return BOOST_MULTIPLIER if self.attack_remaining > 0 else 1.0
 
-    def activate(self, slot):
+    def activate(self, slot, boost_duration=BOOST_DURATION):
         if slot == ATTACK_BOOST and self.attack_remaining <= 0:
-            self.attack_remaining = BOOST_DURATION
+            self.boost_duration = boost_duration
+            self.attack_remaining = boost_duration
             return True
         if slot == SHIELD and self.shield_remaining <= 0:
             self.shield_remaining = SHIELD_DURATION
@@ -52,3 +54,4 @@ class ItemEffects:
     def clear(self):
         self.attack_remaining = self.shield_remaining = 0.0
         self.shield_flash = self.shield_activation = self.clock = 0.0
+        self.boost_duration = BOOST_DURATION

@@ -2,7 +2,8 @@ import unittest
 from unittest.mock import Mock,patch
 import pico2d
 from session import GameSession
-from substation import SubstationStage
+from substation import PowerFacilityStage as SubstationStage
+# 공유 설비/핵 판정의 단위 검사. 실제 분리 구역은 test_tower_discovery에서 검증.
 from world import update_world,restore_enemies
 from tests.test_air_attack import tap
 from physics import Motion

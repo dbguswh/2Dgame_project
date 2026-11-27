@@ -35,7 +35,7 @@ def draw_game(game, font, show_hud=True):
     camera_x = camera_offset(player.x, stage.width, SCREEN_WIDTH)
     if hasattr(stage,'camera_position'):camera_x=stage.camera_position(player,camera_x)
     shake = sum(enemy.impact.shake_x for enemy in game.enemies if enemy.impact is not None)
-    if stage.stage_id=='substation':
+    if stage.stage_id in ('substation','tower'):
         from boss_devices_view import camera_shake
         shake+=camera_shake(stage)
         from guardian_attacks_view import camera_shake as boss_attack_shake
@@ -44,6 +44,8 @@ def draw_game(game, font, show_hud=True):
     reveal=game.bridge_reveal
     if reveal is not None and reveal.active:camera_x=reveal.camera_x
     stage.draw(camera_x, SCREEN_WIDTH, SCREEN_HEIGHT)
+    from discovery_doors import draw_doors
+    draw_doors(stage,camera_x)
     director = getattr(stage, 'respawns', None)
     if director is not None:
         director.draw_floor(camera_x, SCREEN_WIDTH)
@@ -55,6 +57,7 @@ def draw_game(game, font, show_hud=True):
     if hasattr(stage,'draw_foreground'):stage.draw_foreground(player,camera_x)
     draw_darkness(stage, player, camera_x, SCREEN_WIDTH, SCREEN_HEIGHT)
     draw_navigation(stage, player, camera_x, SCREEN_WIDTH)
+    draw_doors(stage,camera_x,cues_only=True)
     for box in stage.supply_boxes:box.draw_pickup(camera_x,SCREEN_WIDTH)
     if hasattr(stage,'draw_objective_signals'):stage.draw_objective_signals(player,camera_x)
     stage.draw_labels(font, camera_x)
@@ -118,13 +121,14 @@ def draw_game(game, font, show_hud=True):
             draw_fuse_art(621,SCREEN_HEIGHT-28,22)
         label = {'WORLD': '미획득', 'CARRIED': '보유', 'INSTALLED': '설치 완료'}[stage.fuse_state]
         font.draw(635, SCREEN_HEIGHT - 28, f'퓨즈 {label}', (255, 223, 137))
-    prompt = stage.interaction_prompt(player)
+    from discovery_doors import room_prompt
+    prompt = room_prompt(stage,player) or stage.interaction_prompt(player)
     if prompt is not None:
         x, y, label = prompt
         prompt_x = max(20, min(SCREEN_WIDTH - 220, x - camera_x - 55))
         font.draw(prompt_x, min(y + 132, 430), label, (255, 223, 137))
     draw_controls(player,font)
-    if stage.stage_id=='substation':
+    if stage.stage_id in ('substation','tower'):
         from guardian_view import draw_boss_hud
         draw_boss_hud(stage,font)
     small,_=control_fonts()
@@ -148,6 +152,10 @@ def draw_session(game, font, menu_font, title_font):
     clear_frame()
     if game.state == 'TITLE':
         draw_title(game,font,menu_font,title_font,SCREEN_WIDTH,SCREEN_HEIGHT)
+    elif game.state=='ROOM' or game.state=='PAUSED' and game.side_room is not None:
+        from side_room_view import draw_room
+        draw_room(game,font,menu_font)
+        if game.state=='PAUSED':choice_overlay(menu_font,'일시정지',game.PAUSE_ITEMS,game.selection,'선택 공간과 바깥 진행이 멈춰 있습니다.')
     elif game.state == 'CITY_MAP':
         draw_city_map(game, font, menu_font)
     elif game.state == 'MANAGEMENT':

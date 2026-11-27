@@ -26,6 +26,10 @@ def draw_weapon_acquired(font,heading):
 
 def draw_stage_transition(game,font,heading):
     stage_id=game.stage.stage_id if game.transition_swapped else game.stage.next_stage_id
+    if stage_id=='tower':
+        from tower_view import draw_ascent
+        draw_ascent(game,font,heading)
+        return
     hospital=stage_id=='hospital'
     pico2d.draw_rectangle(0,0,959,539,6,12,21,filled=True)
     body_font().draw(112,354,'다음 구역',(194,172,125))

@@ -38,7 +38,7 @@ class EncounterPacingTests(unittest.TestCase):
             self.assertLess(e[front].x,e[support].x)
             self.assertGreaterEqual(e[support].bounds[0],e[front].x)
             self.assertEqual(e[front].feet_y,e[support].feet_y)
-        self.assertEqual(len(e),10)
+        self.assertEqual(len(e),9)
         self.assertEqual(s.guard_groups['upper'],('substation-shade-7',))
 
     @patch('pico2d.load_image',return_value=Mock())

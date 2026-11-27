@@ -26,6 +26,10 @@ def draw_labels(stage,font,camera_x):
     x=stage.charger_position[0]-camera_x
     if 70<x<890:label(small,x,212,'배터리 충전소' if stage.breakers[0] else '충전소 · 전원 대기',
                            (143,207,216) if stage.breakers[0] else GOLD,178)
+    if hasattr(stage,'tower_lift_position'):
+        x,y=stage.tower_lift_position
+        if 50<x-camera_x<910:label(small,x-camera_x,y+166,'중앙 조명탑 승강기',GREEN if stage.both_breakers else GOLD,190)
+        return
     x=stage.emergency_position[0]-camera_x
     if 80<x<880:
         label(small,x,235,'광륜용 비상전원 · '+('소진' if stage.emergency_used else '1회'),
