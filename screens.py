@@ -172,7 +172,7 @@ def draw_session(game, font, menu_font, title_font):
         draw_title(game,font,menu_font,title_font,SCREEN_WIDTH,SCREEN_HEIGHT)
     elif game.state == 'FIELD_GUIDE':
         from field_guide_view import draw_field_guide
-        draw_field_guide(game.guide_page,menu_font)
+        draw_field_guide(game.guide_page,font,menu_font)
     elif game.state=='ROOM' or game.state=='PAUSED' and game.side_room is not None:
         from side_room_view import draw_room
         draw_room(game,font,menu_font)

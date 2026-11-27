@@ -29,15 +29,20 @@ def clear_resources():
     _background = _player = None
 
 
-def draw_title(game, font, menu_font, title_font, width, height):
-    global _background, _player
+def draw_city_background(width, height, offset_x=0):
+    global _background
     if _background is None:
         _background = pico2d.load_image(str(ROOT/'environments/title_city.png'))
+    scale = max((width+12)/_background.w, (height+12)/_background.h)
+    _background.draw(width/2+offset_x, height/2, _background.w*scale, _background.h*scale)
+
+
+def draw_title(game, font, menu_font, title_font, width, height):
+    global _player
+    if _player is None:
         _player = pico2d.load_image(str(ROOT/'characters/player.png'))
     clock = game.title_time
-    scale = max((width+12)/_background.w, (height+12)/_background.h)
-    _background.draw(width/2+3*sin(clock*.08), height/2,
-                     _background.w*scale, _background.h*scale)
+    draw_city_background(width, height, 3*sin(clock*.08))
     with blended():
         # 텍스트 뒤는 어둡게, 오른쪽 도시와 주인공은 그대로 읽히게 한다.
         for x in range(0, 656, 8):
