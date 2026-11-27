@@ -21,7 +21,8 @@ def main(argv=None):
                         help='확인할 스테이지 선택 (기본: residential)')
     options=parser.parse_args(argv)
     open_game_window()
-    game = GameSession(GameSession.NEXT_STAGES.get(options.stage,ResidentialStage))
+    game = GameSession(GameSession.NEXT_STAGES.get(options.stage,ResidentialStage),
+                       show_field_guide=options.stage=='residential')
     font = menu_font = title_font = None
     try:
         font = UIFont(18)

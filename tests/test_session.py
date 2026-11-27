@@ -3,6 +3,7 @@ from unittest.mock import Mock, patch
 
 import pico2d
 
+from field_guide import CHAPTERS
 from session import GameSession
 from stage import Stage
 
@@ -24,6 +25,8 @@ class SessionTests(unittest.TestCase):
     def start(self):
         key(self.game, pico2d.SDLK_e)
         key(self.game, pico2d.SDLK_e, False)
+        key(self.game, pico2d.SDLK_RETURN)
+        key(self.game, pico2d.SDLK_RETURN, False)
 
     def test_title_start_creates_fresh_world(self):
         self.assertEqual(self.game.state, 'TITLE')
@@ -97,10 +100,43 @@ class SessionTests(unittest.TestCase):
 
     def test_start_menu_e_cannot_leak_into_fixture_interaction(self):
         key(self.game, pico2d.SDLK_e)
+        key(self.game, pico2d.SDLK_e, False)
+        for _ in range(len(CHAPTERS)-1):
+            key(self.game,pico2d.SDLK_RIGHT)
+            key(self.game,pico2d.SDLK_RIGHT,False)
+        key(self.game, pico2d.SDLK_e)
         self.game.player.x = 640
         key(self.game, pico2d.SDLK_e)
         self.game.update(0.01)
         self.assertFalse(self.game.stage.fixture_powered)
+
+    def test_guide_waits_for_departure_and_held_e_does_not_turn_page(self):
+        key(self.game,pico2d.SDLK_e)
+        key(self.game,pico2d.SDLK_e)
+        self.game.update(1)
+        self.assertEqual((self.game.state,self.game.guide_page),('FIELD_GUIDE',0))
+        self.assertIsNone(self.game.stage)
+        self.assertIsNone(self.game.player)
+        self.assertEqual(self.game.play_time,0)
+        key(self.game,pico2d.SDLK_e,False)
+        key(self.game,pico2d.SDLK_e)
+        self.assertEqual(self.game.guide_page,1)
+        key(self.game,pico2d.SDLK_LEFT)
+        self.assertEqual(self.game.guide_page,0)
+
+    def test_guide_escape_returns_to_title_and_reopen_starts_on_first_page(self):
+        key(self.game,pico2d.SDLK_e)
+        key(self.game,pico2d.SDLK_e,False)
+        key(self.game,pico2d.SDLK_RIGHT)
+        key(self.game,pico2d.SDLK_ESCAPE)
+        self.assertEqual(self.game.state,'TITLE')
+        key(self.game,pico2d.SDLK_e)
+        self.assertEqual((self.game.state,self.game.guide_page),('FIELD_GUIDE',0))
+
+    def test_debug_stage_can_bypass_the_guide(self):
+        self.game=GameSession(stage_factory=Stage,show_field_guide=False)
+        key(self.game,pico2d.SDLK_e)
+        self.assertEqual(self.game.state,'PLAY')
 
     def repair(self):
         self.game.player.x = 640

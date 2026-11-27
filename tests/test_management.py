@@ -173,6 +173,7 @@ class ManagementTests(unittest.TestCase):
         self.assertIsNone(self.game.management_visit)
         self.game.clear_input()
         tap(self.game, pico2d.SDLK_e)
+        tap(self.game, pico2d.SDLK_RETURN)
         self.assertEqual(self.p.core_upgrades, {CAPACITY})
         self.assertEqual(self.game.player.core_upgrades, set())
 

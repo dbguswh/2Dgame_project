@@ -23,8 +23,10 @@ class GameSession:
     PAUSE_ITEMS = ('계속하기', '스테이지 재시작', '타이틀로', '나가기')
     CLEAR_ITEMS = ('도시 지도', '주택가 다시하기', '타이틀로')
 
-    def __init__(self, stage_factory=ResidentialStage):
+    def __init__(self, stage_factory=ResidentialStage, *, show_field_guide=True):
         self.stage_factory = stage_factory
+        self.show_field_guide = show_field_guide
+        self.guide_page = 0
         self.state = 'TITLE'
         self.selection = 0
         self.pressed_keys = set()
@@ -185,9 +187,27 @@ class GameSession:
                 self.state = 'QUIT'
             elif event.key == pico2d.SDLK_e:
                 if self.selection == 0:
-                    self.start_game()
+                    if self.show_field_guide:
+                        self.guide_page = 0
+                        self.state = 'FIELD_GUIDE'
+                    else:
+                        self.start_game()
                 else:
                     self.state = 'QUIT'
+
+        elif self.state == 'FIELD_GUIDE' and new_press:
+            from field_guide import CHAPTERS
+            last_page = len(CHAPTERS) - 1
+            if event.key == pico2d.SDLK_ESCAPE:
+                self.return_to_title()
+            elif event.key in (pico2d.SDLK_RETURN, pico2d.SDLK_KP_ENTER) or (
+                event.key == pico2d.SDLK_e and self.guide_page == last_page
+            ):
+                self.start_game()
+            elif event.key in (pico2d.SDLK_e, pico2d.SDLK_RIGHT):
+                self.guide_page = min(last_page, self.guide_page + 1)
+            elif event.key == pico2d.SDLK_LEFT:
+                self.guide_page = max(0, self.guide_page - 1)
 
         elif self.state=='ENDING' and new_press:
             if self.ending is not None and not self.ending.ready:
@@ -286,6 +306,8 @@ class GameSession:
         if self.state == 'TITLE':
             self.title_time += max(0.0,min(delta_time,.1))
             return
+        if self.state == 'FIELD_GUIDE':
+            return
         if self.state=='ENDING':
             if self.ending is not None:self.ending.update(delta_time)
             return
@@ -370,6 +392,7 @@ class GameSession:
             from ending_view import clear_resources
             clear_resources()
         self.ending=None
+        self.guide_page=0
         self.side_room=None
         self.workshop_entry_elapsed=0.0
         self.pause_return_state='PLAY'

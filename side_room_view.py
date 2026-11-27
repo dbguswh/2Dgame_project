@@ -40,11 +40,15 @@ def draw_workshop_entry(game,heading):
     with blended():glow(480,237,18,(231,174,92),alpha=70,squash=.30)
 
 
+def room_background(kind):
+    name='hidden_workshop' if kind=='workshop' else 'old_control_room'
+    if name not in _images:_images[name]=pico2d.load_image(str(ROOT/(name+'.png')))
+    return _images[name]
+
+
 def draw_room(game,font,heading):
     room,p=game.side_room,game.player
-    name='hidden_workshop' if room.kind=='workshop' else 'old_control_room'
-    if name not in _images:_images[name]=pico2d.load_image(str(ROOT/(name+'.png')))
-    _images[name].draw(480,270,960,540)
+    room_background(room.kind).draw(480,270,960,540)
     # 새 실내 원화의 바닥과 실제 발 위치96을 일치시킨다.
     pico2d.draw_rectangle(0,0,959,95,17,26,32,filled=True)
     segment((0,96),(959,96),(115,121,115),2)
