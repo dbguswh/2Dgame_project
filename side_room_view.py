@@ -3,15 +3,28 @@ from pathlib import Path
 from math import sin
 import pico2d
 from effects import blended,glow,segment
-from carbine_view import draw_prop
-from side_rooms import STORIES
-from menu_ui import body_font,panel,footer,GOLD,TEXT,MUTED,GREEN,RED
+from carbine_view import art,draw_prop
+from side_rooms import STORIES,WORKSHOP_ENTER_TIME
+from menu_ui import body_font,panel,footer,GOLD,TEXT,MUTED,GREEN
 
 ROOT=Path(__file__).resolve().parent/'assets/images/environments'
 _images={}
 
 
 def clear_resources():_images.clear()
+
+
+def draw_workshop_entry(game,heading):
+    elapsed=game.workshop_entry_elapsed
+    fade=min(1.,elapsed/.20,max(0.,(WORKSHOP_ENTER_TIME-elapsed)/.25))
+    with blended():
+        pico2d.draw_rectangle(0,0,959,539,8,13,21,a=round(255*fade),filled=True)
+    if fade<.65:return
+    # 화면 가운데에 목적지를 먼저 보여준 뒤 실제 방으로 이어진다.
+    body_font().draw(428,319,'운하 주택가',MUTED)
+    heading.draw(398,276,'숨겨진 정비실',GOLD)
+    segment((329,237),(631,237),(130,97,59),1)
+    with blended():glow(480,237,18,(231,174,92),alpha=70,squash=.30)
 
 
 def draw_room(game,font,heading):
@@ -23,7 +36,8 @@ def draw_room(game,font,heading):
     pico2d.draw_rectangle(0,0,959,95,17,26,32,filled=True)
     segment((0,96),(959,96),(115,121,115),2)
     if room.kind=='workshop':
-        draw_prop(480,312,112,'environments/repair_team_photo')
+        with blended():glow(480,305,79,(218,168,100),alpha=35)
+        draw_prop(480,305,145,'environments/repair_team_photo')
         panel(586,219,694,281)
         draw_prop(640,251,82)
         with blended():glow(640,251,28,(223,171,92),alpha=24)
@@ -48,12 +62,17 @@ def draw_room(game,font,heading):
     p.draw(0)
     with blended():pico2d.draw_rectangle(0,424,959,539,8,15,23,a=220,filled=True)
     heading.draw(40,490,room.title,GOLD)
-    body_font().draw(40,450,room.notice,GREEN if p.tower_support_link and room.kind=='control' else MUTED)
+    if not room.service_open:
+        body_font().draw(40,450,room.notice,GREEN if p.tower_support_link and room.kind=='control' else MUTED)
     body_font().draw(764,488,f'보유 금액 {p.money}G',GOLD)
     if room.service_open:
         draw_service(room,p,heading);return
     if abs(p.x-112)<=44:font.draw(55,240,'E: 원래 구역으로 복귀',GOLD)
-    elif room.kind=='workshop' and abs(p.x-480)<=44:font.draw(373,395,'E: 복구팀 사진',GOLD)
+    elif room.kind=='workshop' and abs(p.x-480)<=44:
+        from controls_view import keycap,fonts
+        small,keys=fonts()
+        panel(406,373,554,402)
+        keycap('E','사진 보기',415,388,small,keys,width=28)
     elif room.kind=='workshop' and abs(p.x-640)<=44:font.draw(548,323,'E: 보관 무기',GOLD)
     elif abs(p.x-776)<=52:
         font.draw(608,340,'E: 정비공과 대화' if room.kind=='workshop' else 'E: 중앙 관리 기록',GOLD)
@@ -61,12 +80,17 @@ def draw_room(game,font,heading):
 
 
 def draw_service(room,p,heading):
+    if room.panel=='photo':
+        draw_photo(heading)
+        return
     with blended():pico2d.draw_rectangle(0,85,959,423,7,14,22,a=243,filled=True)
+    if room.panel=='mechanic':
+        draw_mechanic(room,heading)
+        return
     if room.panel in STORIES:
         title,pages=STORIES[room.panel]
         heading.draw(104,379,title,GOLD)
-        if room.panel=='photo':draw_prop(781,365,104,'environments/repair_team_photo')
-        elif room.panel=='relic':draw_prop(781,365,104)
+        if room.panel=='relic':draw_prop(781,365,104)
         pico2d.draw_line(104,344,856,344,62,79,94)
         for y,line in zip((300,260),pages[room.page]):body_font().draw(104,y,line,TEXT)
         body_font().draw(104,139,f'{room.page+1} / {len(pages)}',MUTED)
@@ -93,3 +117,32 @@ def draw_service(room,p,heading):
     body_font().draw(516,195,'나중에',TEXT)
     body_font().draw(104,129,room.notice,GOLD)
     footer(((104,'← →','선택'),(355,'E','확인'),(590,'ESC','대화 종료')))
+
+
+def draw_photo(heading):
+    pico2d.draw_rectangle(0,0,959,539,9,14,21,filled=True)
+    with blended():
+        glow(480,309,260,(151,101,50),alpha=42,squash=.65)
+    title,pages=STORIES['photo']
+    heading.draw(212,508,title,GOLD)
+    draw_prop(480,298,536,'environments/repair_team_photo')
+    for y,line in zip((89,66),pages[0]):body_font().draw(212,y,line,TEXT)
+    footer(((212,'E','확인'),(564,'ESC','닫기')),y=20)
+
+
+def draw_mechanic(room,heading):
+    title,pages=STORIES['mechanic']
+    heading.draw(72,373,title,GOLD)
+    segment((72,337),(566,337),(76,88,96),1)
+    for y,line in zip((286,247),pages[room.page]):body_font().draw(72,y,line,TEXT)
+    body_font().draw(72,140,f'{room.page+1} / {len(pages)}',MUTED)
+    panel(612,117,898,410)
+    with blended():glow(756,263,126,(220,166,91),alpha=54,squash=1.03)
+    name='environments/workshop_mechanic_portrait'
+    data,_=art(name)
+    _,_,width,height=data['rect']
+    draw_prop(755,272,min(263,247*width/height),name)
+    segment((635,145),(875,145),(96,78,57),1)
+    body_font().draw(731,130,'정비공',GOLD)
+    label='다음 대화' if room.page+1<len(pages) else '확인'
+    footer(((72,'E',label),(330,'ESC','닫기')))

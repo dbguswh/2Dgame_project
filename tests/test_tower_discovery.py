@@ -9,6 +9,7 @@ from tower import TowerStage
 from progress import ProgressRecords
 from inventory import ATTACK_BOOST
 from discovery_doors import nearby_room
+from side_rooms import WORKSHOP_ENTER_TIME
 
 
 def tap(g,key):
@@ -28,6 +29,7 @@ class DiscoveryTests(unittest.TestCase):
         if s.stage_id=='hospital':s.parts['B']=True
         self.p.x,self.p.feet_y=(1728,96) if s.stage_id=='residential' else (2080,96)
         self.p.motion.on_ground=True;tap(self.g,pico2d.SDLK_e);self.g.update(0)
+        if s.stage_id=='residential':self.g.update(WORKSHOP_ENTER_TIME)
         self.assertEqual(self.g.state,'ROOM')
         return self.g.side_room
 

@@ -3,6 +3,8 @@ import pico2d
 from physics import Solid
 
 WORKSHOP_COST=40
+WORKSHOP_ENTER_TIME=1.05
+WORKSHOP_SCENE_CHANGE=.34
 RESTORE_RECORDS={'mechanic_story','carbine_examined'}
 STORIES={
  'photo':('옛 복구팀의 사진',(

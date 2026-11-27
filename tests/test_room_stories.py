@@ -2,7 +2,7 @@ import unittest
 from unittest.mock import Mock,patch
 import pico2d
 from session import GameSession
-from side_rooms import SideRoom
+from side_rooms import WORKSHOP_ENTER_TIME, WORKSHOP_SCENE_CHANGE
 from hospital import HospitalStage
 from carbine import Bolt
 
@@ -24,6 +24,7 @@ class RoomStoryTests(unittest.TestCase):
         else:self.p.x=1728
         self.p.feet_y=96;self.p.motion.on_ground=True
         tap(self.g,pico2d.SDLK_e);self.g.update(0)
+        if kind=='workshop':self.g.update(WORKSHOP_ENTER_TIME)
         self.assertEqual(self.g.state,'ROOM');return self.g.side_room
 
     def interact(self,x):
@@ -97,3 +98,29 @@ class RoomStoryTests(unittest.TestCase):
         self.p.story_records={'team_photo','grid_record'};self.p.carbine_unlocked=True
         self.g.start_game()
         self.assertFalse(self.g.player.carbine_unlocked);self.assertEqual(self.g.player.story_records,set())
+
+    def test_workshop_transition_preserves_alley_and_blocks_input_until_arrival(self):
+        p=self.p;g=self.g;stage=g.stage;enemies=g.enemies
+        p.x=1728;p.feet_y=96;p.motion.on_ground=True
+        bolt=Bolt(1720,145,1);p.carbine_bolts=[bolt]
+        tap(g,pico2d.SDLK_e);g.update(0)
+        self.assertEqual(g.state,'WORKSHOP_ENTER')
+        g.update(WORKSHOP_ENTER_TIME,focused=False)
+        self.assertEqual(g.workshop_entry_elapsed,0.)
+        self.assertIsNone(g.side_room)
+        g.update(WORKSHOP_SCENE_CHANGE)
+        self.assertEqual(g.state,'WORKSHOP_ENTER')
+        room=g.side_room
+        self.assertIsNotNone(room)
+        tap(g,pico2d.SDLK_e);tap(g,pico2d.SDLK_SPACE)
+        g.update(WORKSHOP_ENTER_TIME)
+        self.assertEqual(g.state,'ROOM')
+        g.update(0)
+        self.assertIs(g.side_room,room)
+        self.assertIs(g.stage,stage);self.assertIs(g.enemies,enemies)
+        self.assertEqual(g.play_time,0)
+        self.assertEqual((p.x,p.feet_y),(144,96))
+        self.interact(112)
+        self.assertEqual(g.state,'PLAY')
+        self.assertEqual((p.x,p.feet_y),(1728,96))
+        self.assertIs(p.carbine_bolts[0],bolt)

@@ -126,11 +126,19 @@ def draw_game(game, font, show_hud=True):
         label = {'WORLD': '미획득', 'CARRIED': '보유', 'INSTALLED': '설치 완료'}[stage.fuse_state]
         font.draw(635, SCREEN_HEIGHT - 28, f'퓨즈 {label}', (255, 223, 137))
     from discovery_doors import room_prompt
-    prompt = room_prompt(stage,player) or stage.interaction_prompt(player)
+    room_hint = room_prompt(stage,player)
+    prompt = room_hint or stage.interaction_prompt(player)
     if prompt is not None:
         x, y, label = prompt
-        prompt_x = max(20, min(SCREEN_WIDTH - 220, x - camera_x - 55))
-        font.draw(prompt_x, min(y + 132, 430), label, (255, 223, 137))
+        if room_hint is not None and stage.stage_id=='residential':
+            from controls_view import keycap
+            small,key_font=control_fonts()
+            prompt_x=max(20,min(SCREEN_WIDTH-132,x-camera_x-47))
+            pico2d.draw_rectangle(prompt_x-7,y+188,prompt_x+103,y+216,19,23,27,filled=True)
+            keycap('E',label,prompt_x,y+202,small,key_font,width=23)
+        else:
+            prompt_x = max(20, min(SCREEN_WIDTH - 220, x - camera_x - 55))
+            font.draw(prompt_x, min(y + 132, 430), label, (255, 223, 137))
     draw_controls(player,font)
     if stage.stage_id in ('substation','tower'):
         from guardian_view import draw_boss_hud
@@ -160,6 +168,11 @@ def draw_session(game, font, menu_font, title_font):
         from side_room_view import draw_room
         draw_room(game,font,menu_font)
         if game.state=='PAUSED':choice_overlay(menu_font,'일시정지',game.PAUSE_ITEMS,game.selection,'선택 공간과 바깥 진행이 멈춰 있습니다.')
+    elif game.state=='WORKSHOP_ENTER':
+        from side_room_view import draw_room,draw_workshop_entry
+        if game.side_room is None:draw_game(game,font)
+        else:draw_room(game,font,menu_font)
+        draw_workshop_entry(game,menu_font)
     elif game.state == 'CITY_MAP':
         draw_city_map(game, font, menu_font)
     elif game.state == 'MANAGEMENT':
