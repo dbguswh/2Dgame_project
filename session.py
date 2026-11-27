@@ -19,7 +19,7 @@ from upgrades import (ManagementVisit, CORE_UPGRADES, SUPPLY_OFFERS,
 
 class GameSession:
     TRANSITION_TIME=2.0
-    RESIDENTIAL_EXIT_TIME = 1.32
+    STAGE_EXIT_TIME = 1.32
     RESIDENTIAL_DOOR_TIME = .43
     NEXT_STAGES = {'hospital': HospitalStage, 'substation': SubstationStage, 'tower': TowerStage}
     PAUSE_ITEMS = ('계속하기', '스테이지 재시작', '타이틀로', '나가기')
@@ -111,12 +111,13 @@ class GameSession:
         self.transition_swapped = arrived
         self.player.clear_input()
 
-    def update_residential_exit(self, delta_time):
-        self.transition_elapsed = min(self.RESIDENTIAL_EXIT_TIME,
+    def update_stage_exit(self, delta_time):
+        self.transition_elapsed = min(self.STAGE_EXIT_TIME,
                                       self.transition_elapsed + max(0, delta_time))
         player = self.player
         distance = self.stage.exit_position[0] + 19 - self.exit_origin_x
-        progress = min(1, max(0, (self.transition_elapsed - self.RESIDENTIAL_DOOR_TIME) / .52))
+        delay = self.RESIDENTIAL_DOOR_TIME if self.stage.stage_id == 'residential' else .12
+        progress = min(1, max(0, (self.transition_elapsed - delay) / .52))
         player.x = self.exit_origin_x + distance * progress
         player.is_moving = 0 < progress < 1 and abs(distance) >= 1
         if player.is_moving:
@@ -124,7 +125,7 @@ class GameSession:
             walk = player.walk_data
             stride = (abs(distance) * progress) % walk['cycle_distance']
             player.walk_frame = int(stride / walk['cycle_distance'] * len(walk['frames']))
-        if self.transition_elapsed >= self.RESIDENTIAL_EXIT_TIME:
+        if self.transition_elapsed >= self.STAGE_EXIT_TIME:
             self.state = 'STAGE_CLEAR'
 
     def _enter_next_stage(self):
@@ -331,8 +332,8 @@ class GameSession:
             return
         if self.state == 'FIELD_GUIDE':
             return
-        if self.state == 'RESIDENTIAL_EXIT':
-            self.update_residential_exit(delta_time)
+        if self.state == 'STAGE_EXIT':
+            self.update_stage_exit(delta_time)
             return
         if self.state=='ENDING':
             if self.ending is not None:self.ending.update(delta_time)
@@ -402,8 +403,8 @@ class GameSession:
                 if self.stage.stage_id=='substation' and self.stage.next_stage_id=='tower':
                     self.begin_transition(2.8)
                     self.player.begin_context('lift',2.8,direction=self.player.face_dir)
-                elif self.stage.stage_id == 'residential' and not was_completed:
-                    self.state = 'RESIDENTIAL_EXIT'
+                elif self.stage.stage_id in ('residential', 'hospital') and not was_completed:
+                    self.state = 'STAGE_EXIT'
                     self.transition_elapsed = 0.0
                     self.exit_origin_x = self.player.x
                     self.player.invulnerability = 0

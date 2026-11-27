@@ -34,7 +34,7 @@ class ManagementTests(unittest.TestCase):
         self.p.x, self.p.feet_y = self.s.exit_position
         tap(self.game, pico2d.SDLK_e)
         self.game.update(0)
-        self.game.update(self.game.RESIDENTIAL_EXIT_TIME)
+        self.game.update(self.game.STAGE_EXIT_TIME)
         self.assertEqual(self.game.state, 'STAGE_CLEAR')
         self.assertEqual(self.p.fragments, 2)
 

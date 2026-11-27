@@ -17,7 +17,7 @@ from sword_visuals import draw_sword_stroke
 from heavy_view import draw_heavy
 from title_view import draw_title
 from halo_view import draw_halo_aim
-from stage_notice_view import draw_weapon_acquired,draw_stage_transition
+from stage_notice_view import draw_exit_cut,draw_weapon_acquired,draw_stage_transition
 from controls_view import draw_controls,fonts as control_fonts
 from menu_ui import choice_overlay
 
@@ -61,10 +61,12 @@ def draw_game(game, font, show_hud=True):
     player.draw(camera_x)
     if hasattr(stage,'draw_foreground'):stage.draw_foreground(player,camera_x)
     draw_darkness(stage, player, camera_x, SCREEN_WIDTH, SCREEN_HEIGHT)
-    draw_navigation(stage, player, camera_x, SCREEN_WIDTH)
+    if game.state != 'TRANSITION':
+        draw_navigation(stage, player, camera_x, SCREEN_WIDTH)
     draw_doors(stage,camera_x,cues_only=True)
     for box in stage.supply_boxes:box.draw_pickup(camera_x,SCREEN_WIDTH)
-    if hasattr(stage,'draw_objective_signals'):stage.draw_objective_signals(player,camera_x)
+    if game.state != 'TRANSITION' and hasattr(stage,'draw_objective_signals'):
+        stage.draw_objective_signals(player,camera_x)
     stage.draw_labels(font, camera_x)
     if stage.stage_id == 'residential':
         from residential_exit_view import draw_gate_sign
@@ -82,7 +84,8 @@ def draw_game(game, font, show_hud=True):
     for enemy in game.enemies:
         enemy.draw_signals(camera_x, show_health=enemy_is_visible(stage, player, enemy))
         enemy.draw_effects(camera_x)
-    if hasattr(stage,'draw_combat_targets'):stage.draw_combat_targets(game.enemies,camera_x)
+    if game.state != 'TRANSITION' and hasattr(stage,'draw_combat_targets'):
+        stage.draw_combat_targets(game.enemies,camera_x)
     if director is not None:
         director.draw_signals(camera_x, font, SCREEN_WIDTH)
     draw_bomb_aim(player, stage.solids, font, camera_x, SCREEN_WIDTH, SCREEN_HEIGHT)
@@ -140,6 +143,9 @@ def draw_game(game, font, show_hud=True):
             draw_local_interaction(x-camera_x-155,y+106,label,103)
         elif stage.stage_id=='residential' and (box:=stage.nearby_supply(player)) is not None and (x,y)==(box.x,box.feet_y):
             draw_local_interaction(x-camera_x+24,y+100,label.removeprefix('E: '),166)
+        elif stage.stage_id == 'hospital' and (x,y) in (*stage.call_positions,(stage.lift.x,stage.lift.y)):
+            from hospital_transfer_view import draw_transfer_prompt
+            draw_transfer_prompt(x-camera_x,y,label)
         elif stage.stage_id != 'residential' or (x,y) != stage.exit_position:
             prompt_x = max(20, min(SCREEN_WIDTH - 220, x - camera_x - 55))
             font.draw(prompt_x, min(y + 132, 430), label, (255, 223, 137))
@@ -195,10 +201,9 @@ def draw_session(game, font, menu_font, title_font):
         else:draw_management(game, font, menu_font)
     elif game.state=='TRANSITION':
         draw_stage_transition(game,font,menu_font,lambda: draw_game(game,font,show_hud=False))
-    elif game.state == 'RESIDENTIAL_EXIT':
-        from residential_exit_view import draw_exit_cut
+    elif game.state == 'STAGE_EXIT':
         draw_game(game, font, show_hud=False)
-        draw_exit_cut(game)
+        draw_exit_cut(game.transition_elapsed, game.STAGE_EXIT_TIME)
     elif game.state=='ENDING':
         from ending_view import draw_ending
         draw_ending(game,font,menu_font)

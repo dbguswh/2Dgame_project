@@ -97,8 +97,19 @@ class HospitalTransitionTests(unittest.TestCase):
         g = self.g
         self.depart()
         g.update(2)
-        g.stage.fixture_powered = g.stage.completed = True
+        g.stage.fixture_powered = True
+        g.stage.update(.55)
+        g.player.x, g.player.feet_y = g.stage.exit_position
+        key(g, pico2d.SDLK_e, False)
+        key(g, pico2d.SDLK_e)
         g.update(0)
+        self.assertEqual(g.state, 'STAGE_EXIT')
+        elapsed = g.play_time
+        g.update(g.STAGE_EXIT_TIME)
+        self.assertEqual(g.state, 'STAGE_CLEAR')
+        self.assertEqual(g.play_time, elapsed)
+        key(g, pico2d.SDLK_e)
+        self.assertEqual(g.state, 'STAGE_CLEAR')
         self.assertEqual(g.completed_stage_ids, {'residential', 'hospital'})
         self.assertIn('운하 병원', g.clear_items[1])
         self.assertTrue(g.open_city_map())

@@ -10,6 +10,16 @@ from title_view import draw_city_background
 from window import SCREEN_HEIGHT, SCREEN_WIDTH
 
 
+ROUTES = {
+    'residential': ('01', '운하 주택가', '운하 도시 → 주택가 대피소',
+                    '다리를 건너려면 주택가의 전력을 복구하세요.', GOLD),
+    'hospital': ('02', '운하 병원', '주택가 출구 → 병원 중앙 로비',
+                 '두 부품을 찾아 병원의 비상 전원을 복구하세요.', (146, 226, 202)),
+    'substation': ('03', '중앙 변전소', '병원 연결 통로 → 변전소 입구',
+                    '차단기를 복구해 조명탑 승강기에 전력을 연결하세요.', (246, 190, 109)),
+}
+
+
 def draw_weapon_acquired(font,heading):
     pico2d.draw_rectangle(0,0,959,539,7,13,23,filled=True)
     header(heading,'새 무기 획득','광륜 · 돌아오는 궤적으로 후방을 공격하는 무기')
@@ -33,19 +43,12 @@ def draw_stage_transition(game, font, heading, draw_arrival):
         from tower_view import draw_ascent
         draw_ascent(game,font,heading)
         return
-    if stage_id in ('residential', 'hospital'):
+    if stage_id in ROUTES:
         draw_route_transition(game, font, heading, stage_id, draw_arrival)
-        return
-    pico2d.draw_rectangle(0,0,959,539,6,12,21,filled=True)
-    body_font().draw(112,354,'다음 구역',(194,172,125))
-    heading.draw(112,300,'중앙 변전소',(244,227,188))
-    pico2d.draw_line(112,267,848,267,114,101,73)
-    body_font().draw(112,217,'차단기와 승강기를 가동해 중앙 시설로 진입하세요.',(182,201,215))
 
 
 def draw_route_transition(game, font, heading, stage_id, draw_arrival):
     t = game.transition_elapsed / game.transition_duration
-    hospital = stage_id == 'hospital'
     if t >= .5:
         draw_arrival()
     else:
@@ -59,9 +62,8 @@ def draw_route_transition(game, font, heading, stage_id, draw_arrival):
             pico2d.draw_rectangle(0, 0, SCREEN_WIDTH - 1, SCREEN_HEIGHT - 1,
                                   5, 11, 18, a=shade, filled=True)
 
-    if hospital and t < .42:
-        # 서로 다른 장소임을 한눈에 읽을 수 있도록 병원 로비를 먼저 보여준다.
-        draw_preview('hospital', 508, 153, 394, 182)
+    if stage_id != 'residential' and t < .42:
+        draw_preview(stage_id, 508, 153, 394, 182)
 
     exit_fade = min(1, (1 - t) / .18)
     width = 442
@@ -79,16 +81,26 @@ def draw_route_transition(game, font, heading, stage_id, draw_arrival):
     if t >= .975:
         return
 
-    prefix, destination = ('02', '운하 병원') if hospital else ('01', '운하 주택가')
-    color = (146, 226, 202) if hospital else GOLD
+    prefix, destination, route, objective, color = ROUTES[stage_id]
     small = body_font()
     small.draw(x + 22, 377, f'{prefix}  /  {"구역 도착" if t >= .5 else "이동 중"}', color)
     heading.draw(x + 22, 339, destination, TEXT)
-    route = '주택가 출구 → 병원 중앙 로비' if hospital else '운하 도시 → 주택가 대피소'
     font.draw(x + 22, 297, route, MUTED)
     pico2d.draw_line(x + 22, 268, x + width - 22, 268, 65, 92, 101)
     reached = x + 22 + round((width - 44) * t)
     pico2d.draw_line(x + 22, 268, reached, 268, *color)
     pico2d.draw_circle(reached, 268, 4, *color, filled=True)
-    small.draw(x + 22, 245, '두 부품을 찾아 병원의 비상 전원을 복구하세요.' if hospital else
-               '다리를 건너려면 주택가의 전력을 복구하세요.', TEXT)
+    small.draw(x + 22, 245, objective, TEXT)
+
+
+def draw_exit_cut(elapsed, duration):
+    bars = min(34, round(elapsed * 140))
+    if bars:
+        pico2d.draw_rectangle(0, 0, SCREEN_WIDTH - 1, bars, 6, 12, 19, filled=True)
+        pico2d.draw_rectangle(0, SCREEN_HEIGHT - bars, SCREEN_WIDTH - 1, SCREEN_HEIGHT - 1,
+                              6, 12, 19, filled=True)
+    fade = max(0, (elapsed - .84) / (duration - .84))
+    if fade:
+        with blended():
+            pico2d.draw_rectangle(0, 0, SCREEN_WIDTH - 1, SCREEN_HEIGHT - 1,
+                                  6, 12, 19, a=round(212 * fade), filled=True)

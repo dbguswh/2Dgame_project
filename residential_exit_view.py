@@ -5,7 +5,7 @@ import pico2d
 from controls_view import fonts, keycap
 from effects import blended, glow, segment
 from hospital_access_view import GREEN, draw_passage
-from window import SCREEN_HEIGHT, SCREEN_WIDTH
+from window import SCREEN_WIDTH
 
 
 def draw_gate(game, camera_x):
@@ -16,7 +16,7 @@ def draw_gate(game, camera_x):
         return
 
     opening = (min(1, game.transition_elapsed / game.RESIDENTIAL_DOOR_TIME)
-               if game.state == 'RESIDENTIAL_EXIT' else float(stage.completed))
+               if game.state == 'STAGE_EXIT' else float(stage.completed))
     draw_passage(x, y, opening, 151)
     color = GREEN if stage.bridge_ready else (111, 86, 74)
     segment((x - 28, y + 1), (x + 28, y + 1), color, 3)
@@ -49,17 +49,3 @@ def draw_gate_sign(game, camera_x):
             keycap('E', '통로 진입', left + 23, y + 191, small, keys, width=24)
         else:
             small.draw(left + 30, y + 190, '다리 복구 필요', color)
-
-
-def draw_exit_cut(game):
-    elapsed = game.transition_elapsed
-    bars = min(34, round(elapsed * 140))
-    if bars:
-        pico2d.draw_rectangle(0, 0, SCREEN_WIDTH - 1, bars, 6, 12, 19, filled=True)
-        pico2d.draw_rectangle(0, SCREEN_HEIGHT - bars, SCREEN_WIDTH - 1, SCREEN_HEIGHT - 1,
-                              6, 12, 19, filled=True)
-    fade = min(1, max(0, (elapsed - .84) / (game.RESIDENTIAL_EXIT_TIME - .84)))
-    if fade:
-        with blended():
-            pico2d.draw_rectangle(0, 0, SCREEN_WIDTH - 1, SCREEN_HEIGHT - 1,
-                                  6, 12, 19, a=round(212 * fade), filled=True)
