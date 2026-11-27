@@ -8,7 +8,7 @@ from substation import SubstationStage
 from tower import TowerStage
 from progress import ProgressRecords
 from inventory import ATTACK_BOOST
-from discovery_doors import nearby_room
+from discovery_doors import DOORS,nearby_room
 from side_rooms import WORKSHOP_ENTER_TIME
 
 
@@ -27,7 +27,7 @@ class DiscoveryTests(unittest.TestCase):
             self.g.stage_factory=factory;self.g.start_game();self.p=self.g.player
         s=self.g.stage
         if s.stage_id=='hospital':s.parts['B']=True
-        self.p.x,self.p.feet_y=(1728,96) if s.stage_id=='residential' else (2080,96)
+        self.p.x,self.p.feet_y=DOORS[s.stage_id][1:]
         self.p.motion.on_ground=True;tap(self.g,pico2d.SDLK_e);self.g.update(0)
         if s.stage_id=='residential':self.g.update(WORKSHOP_ENTER_TIME)
         self.assertEqual(self.g.state,'ROOM')
@@ -42,10 +42,10 @@ class DiscoveryTests(unittest.TestCase):
         tap(self.g,pico2d.SDLK_e);self.g.update(0)
 
     def test_room_requires_ground_close_range_and_hospital_b_part(self):
-        p=self.p;s=self.g.stage;p.x,p.feet_y=1728,96
+        p=self.p;s=self.g.stage;_,door_x,door_y=DOORS[s.stage_id];p.x,p.feet_y=door_x,door_y
         p.motion.on_ground=False;self.assertIsNone(nearby_room(s,p))
-        p.motion.on_ground=True;p.x=1765;self.assertIsNone(nearby_room(s,p))
-        p.x=1728;self.assertEqual(nearby_room(s,p),'workshop')
+        p.motion.on_ground=True;p.x=door_x+37;self.assertIsNone(nearby_room(s,p))
+        p.x=door_x;self.assertEqual(nearby_room(s,p),'workshop')
         s=HospitalStage();p.x=2080
         self.assertIsNone(nearby_room(s,p));s.parts['B']=True
         self.assertEqual(nearby_room(s,p),'control')
@@ -57,7 +57,7 @@ class DiscoveryTests(unittest.TestCase):
         self.assertEqual(s.capture_state(),state);self.assertEqual([e.x for e in actors],locations)
         self.leave()
         self.assertEqual(self.g.state,'PLAY');self.assertIs(self.g.enemies,actors)
-        self.assertEqual((self.p.x,self.p.feet_y),(1728,96))
+        self.assertEqual((self.p.x,self.p.feet_y),DOORS[s.stage_id][1:])
         self.assertIs(self.g.stage,s)
 
     def prepare_workshop(self):
@@ -129,8 +129,20 @@ class DiscoveryTests(unittest.TestCase):
     def test_workshop_alley_is_accessible_without_speed_or_extra_jump(self):
         from physics import Motion
         s=ResidentialStage();m=Motion(1280,96)
-        for _ in range(600):m.step(1/120,1 if m.x<1728 else 0,s.solids,s.width)
-        self.assertEqual(m.feet_y,96);self.assertLess(abs(m.x-1728),2)
+        _,door_x,door_y=DOORS[s.stage_id]
+        for _ in range(600):m.step(1/120,1 if m.x<door_x else 0,s.solids,s.width)
+        self.assertEqual(m.feet_y,door_y);self.assertLess(abs(m.x-door_x),2)
+
+    def test_workshop_entrance_is_clear_of_ledges_and_medkit_interaction(self):
+        stage=self.g.stage
+        _,x,y=DOORS[stage.stage_id]
+        for ledge in (*stage.lower_walkways,*stage.supply_ledges,*stage.upper_walkways):
+            self.assertFalse(ledge.left<x+61 and ledge.right>x-61 and ledge.bottom<y+165 and ledge.top>y)
+        supply=next(box for box in stage.supply_boxes if box.identity=='workshop-medkit')
+        self.assertGreater(abs(supply.x-x),48+36)
+        self.p.x,self.p.feet_y=supply.x,y
+        self.assertIsNone(nearby_room(stage,self.p))
+        self.assertIs(stage.nearby_supply(self.p),supply)
 
 
 class TowerSplitTests(unittest.TestCase):

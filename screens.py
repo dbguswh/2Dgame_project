@@ -131,11 +131,9 @@ def draw_game(game, font, show_hud=True):
     if prompt is not None:
         x, y, label = prompt
         if room_hint is not None and stage.stage_id=='residential':
-            from controls_view import keycap
-            small,key_font=control_fonts()
-            prompt_x=max(20,min(SCREEN_WIDTH-132,x-camera_x-47))
-            pico2d.draw_rectangle(prompt_x-7,y+188,prompt_x+103,y+216,19,23,27,filled=True)
-            keycap('E',label,prompt_x,y+202,small,key_font,width=23)
+            draw_local_interaction(x-camera_x-155,y+106,label,103)
+        elif stage.stage_id=='residential' and (box:=stage.nearby_supply(player)) is not None and (x,y)==(box.x,box.feet_y):
+            draw_local_interaction(x-camera_x+24,y+100,label.removeprefix('E: '),166)
         else:
             prompt_x = max(20, min(SCREEN_WIDTH - 220, x - camera_x - 55))
             font.draw(prompt_x, min(y + 132, 430), label, (255, 223, 137))
@@ -158,6 +156,14 @@ def draw_game(game, font, show_hud=True):
         draw_buff_timers(font, player.item_effects)
     if player.notice_time > 0:
         font.draw(20, SCREEN_HEIGHT - 84, player.notice, (255, 195, 110))
+
+
+def draw_local_interaction(left,y,label,width):
+    from controls_view import keycap
+    small,key_font=control_fonts()
+    left=max(13,min(SCREEN_WIDTH-width-13,left))
+    pico2d.draw_rectangle(left-7,y-14,left+width-7,y+14,19,23,27,filled=True)
+    keycap('E',label,left,y,small,key_font,width=23)
 
 
 def draw_session(game, font, menu_font, title_font):

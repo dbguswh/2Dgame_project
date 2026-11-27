@@ -5,6 +5,7 @@ from session import GameSession
 from side_rooms import WORKSHOP_ENTER_TIME, WORKSHOP_SCENE_CHANGE
 from hospital import HospitalStage
 from carbine import Bolt
+from discovery_doors import DOORS
 
 
 def tap(g,key):
@@ -21,7 +22,7 @@ class RoomStoryTests(unittest.TestCase):
         if kind=='control':
             self.g.stage_factory=HospitalStage;self.g.start_game();self.p=self.g.player
             self.g.stage.parts['B']=True;self.p.x=2080
-        else:self.p.x=1728
+        else:self.p.x=DOORS['residential'][1]
         self.p.feet_y=96;self.p.motion.on_ground=True
         tap(self.g,pico2d.SDLK_e);self.g.update(0)
         if kind=='workshop':self.g.update(WORKSHOP_ENTER_TIME)
@@ -101,8 +102,9 @@ class RoomStoryTests(unittest.TestCase):
 
     def test_workshop_transition_preserves_alley_and_blocks_input_until_arrival(self):
         p=self.p;g=self.g;stage=g.stage;enemies=g.enemies
-        p.x=1728;p.feet_y=96;p.motion.on_ground=True
-        bolt=Bolt(1720,145,1);p.carbine_bolts=[bolt]
+        entrance=DOORS['residential'][1:]
+        p.x,p.feet_y=entrance;p.motion.on_ground=True
+        bolt=Bolt(p.x-8,145,1);p.carbine_bolts=[bolt]
         tap(g,pico2d.SDLK_e);g.update(0)
         self.assertEqual(g.state,'WORKSHOP_ENTER')
         g.update(WORKSHOP_ENTER_TIME,focused=False)
@@ -122,5 +124,5 @@ class RoomStoryTests(unittest.TestCase):
         self.assertEqual((p.x,p.feet_y),(144,96))
         self.interact(112)
         self.assertEqual(g.state,'PLAY')
-        self.assertEqual((p.x,p.feet_y),(1728,96))
+        self.assertEqual((p.x,p.feet_y),entrance)
         self.assertIs(p.carbine_bolts[0],bolt)

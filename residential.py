@@ -46,7 +46,7 @@ class ResidentialStage(Stage):
         self.return_battery_position = (2160, 288)
         self.return_battery_collected = False
         self.supply_boxes = (SupplyBox('ascent-medkit', 832, 144),
-                             SupplyBox('workshop-medkit', 1648, GROUND_Y),
+                             SupplyBox('workshop-medkit', 1328, GROUND_Y),
                              SupplyBox('rooftop-light-bomb', 1680, self.UPPER_FLOOR_Y, item=LIGHT_BOMB),
                              SupplyBox('lower-detour-speed', 1456, 144, item=ATTACK_BOOST),
                              SupplyBox('connector-shield', 1848, 256, item=SHIELD))

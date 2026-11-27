@@ -2,7 +2,7 @@
 import pico2d
 from effects import blended,glow,segment
 
-DOORS={'residential':('workshop',1728,96),'hospital':('control',2080,96)}
+DOORS={'residential':('workshop',1592,96),'hospital':('control',2080,96)}
 _assets={}
 
 
@@ -80,10 +80,9 @@ def draw_workshop_marker(x,y):
         glow(x+34,y+96,59,(244,173,76),alpha=91)
         glow(x+11,y+4,83,(247,174,76),alpha=85,squash=.18)
         glow(x+34,y+96,18,(255,206,116),alpha=120)
-    segment((x-29,y+144),(x-29,y+152),(172,126,72),2)
-    segment((x+29,y+144),(x+29,y+152),(172,126,72),2)
-    pico2d.draw_rectangle(x-61,y+151,x+61,y+180,62,42,24,filled=True)
-    pico2d.draw_rectangle(x-58,y+154,x+58,y+177,19,21,24,filled=True)
-    pico2d.draw_rectangle(x-61,y+151,x+61,y+180,177,131,76)
-    for offset in (-54,54):pico2d.draw_circle(x+offset,y+165,2,210,163,96,filled=True)
-    body_font().draw(x-47,y+166,'낡은 정비실',(252,222,166))
+    # 문 위 간판은 옥상 전경 아래 간격에 고정한다.
+    pico2d.draw_rectangle(x-61,y+139,x+61,y+165,62,42,24,filled=True)
+    pico2d.draw_rectangle(x-58,y+142,x+58,y+162,19,21,24,filled=True)
+    pico2d.draw_rectangle(x-61,y+139,x+61,y+165,177,131,76)
+    for offset in (-54,54):pico2d.draw_circle(x+offset,y+152,2,210,163,96,filled=True)
+    body_font().draw(x-44,y+152,'낡은 정비실',(252,222,166))
