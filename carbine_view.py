@@ -49,15 +49,15 @@ def draw_shots(player,camera_x):
             x,y=bolt.x-camera_x,bolt.y
             if bolt.active:
                 length=min(27,bolt.travelled)
-                segment((x-bolt.direction*length,y),(x,y),(255,194,83),3,210)
-                segment((x-bolt.direction*length*.7,y),(x,y),(255,244,190),1,255)
+                segment((x-bolt.direction*length,y),(x,y),(255,194,83),3)
+                segment((x-bolt.direction*length*.7,y),(x,y),(255,244,190),1)
                 glow(x,y,7,(255,179,69),alpha=130)
             elif bolt.impact>0:
                 t=bolt.impact/.16
                 glow(x,y,14*(1-t)+3,(255,195,99),alpha=130*t)
                 for dx,dy in ((-1,1),(1,1),(1,-1)):
-                    segment((x+dx*3,y+dy*3),(x+dx*(12-7*t),y+dy*(12-7*t)),(255,215,136),1,210*t)
+                    segment((x+dx*3,y+dy*3),(x+dx*(12-7*t),y+dy*(12-7*t)),(255,215,136),1)
         if player.is_attacking and player.attack_kind=='carbine' and player.attack_elapsed<.065:
             x=player.x-camera_x+39*player.face_dir;y=player.feet_y+72
             glow(x,y,18,(255,185,69),alpha=130)
-            segment((x,y),(x+player.face_dir*17,y),(255,238,175),3,240)
+            segment((x,y),(x+player.face_dir*17,y),(255,238,175),3)

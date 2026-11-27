@@ -29,7 +29,6 @@ class ProgressSnapshot:
     weapon: str = 'sword'
     money: int = 0
     rewarded_enemies: tuple = ()
-    boost_upgraded: bool = False
     tower_support_link: bool = False
     carbine_unlocked: bool = False
     story_records: tuple = ()
@@ -46,7 +45,7 @@ class ProgressSnapshot:
                    tuple(box.snapshot() for box in getattr(stage, 'supply_boxes', ())),
                    player.inventory.snapshot(), tuple(sorted(player.core_upgrades)),
                    cache.snapshot() if cache is not None else (), stage.capture_state(),player.ring_unlocked,player.weapon,player.money,
-                   tuple(sorted(player.rewarded_enemies)),player.boost_upgraded,player.tower_support_link,player.carbine_unlocked,tuple(sorted(player.story_records)))
+                   tuple(sorted(player.rewarded_enemies)),player.tower_support_link,player.carbine_unlocked,tuple(sorted(player.story_records)))
 
 
 class ProgressRecords:
@@ -72,7 +71,6 @@ class ProgressRecords:
         stage.completed = snapshot.completed
         player.fragments = snapshot.fragments
         player.money = snapshot.money
-        player.boost_upgraded = snapshot.boost_upgraded
         player.tower_support_link = snapshot.tower_support_link
         player.carbine_unlocked=snapshot.carbine_unlocked
         player.story_records=set(snapshot.story_records)

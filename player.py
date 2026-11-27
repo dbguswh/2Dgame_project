@@ -130,7 +130,6 @@ class Player:
         self.interaction_requested = False
         self.fragments = 0
         self.money = 0
-        self.boost_upgraded = False
         self.carbine_unlocked=False
         self.story_records=set()
         self.carbine_bolts=[]
@@ -356,7 +355,7 @@ class Player:
 
     @property
     def attack_boost_duration(self):
-        return 12.0 if self.boost_upgraded else 8.0
+        return 8.0
 
     def use_selected_item(self, slot):
         if slot == MEDKIT:

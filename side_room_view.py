@@ -3,7 +3,8 @@ from pathlib import Path
 from math import sin
 import pico2d
 from effects import blended,glow,segment
-from item_art import draw_item
+from carbine_view import draw_prop
+from side_rooms import STORIES
 from menu_ui import body_font,panel,footer,GOLD,TEXT,MUTED,GREEN,RED
 
 ROOT=Path(__file__).resolve().parent/'assets/images/environments'
@@ -21,6 +22,11 @@ def draw_room(game,font,heading):
     # 새 실내 원화의 바닥과 실제 발 위치96을 일치시킨다.
     pico2d.draw_rectangle(0,0,959,95,17,26,32,filled=True)
     segment((0,96),(959,96),(115,121,115),2)
+    if room.kind=='workshop':
+        draw_prop(480,312,112,'environments/repair_team_photo')
+        panel(586,219,694,281)
+        draw_prop(640,251,82)
+        with blended():glow(640,251,28,(223,171,92),alpha=24)
     if room.kind=='control':
         live=p.tower_support_link
         progress=1 if live else (room.repair_elapsed or 0)/1.1
@@ -47,22 +53,43 @@ def draw_room(game,font,heading):
     if room.service_open:
         draw_service(room,p,heading);return
     if abs(p.x-112)<=44:font.draw(55,240,'E: 원래 구역으로 복귀',GOLD)
+    elif room.kind=='workshop' and abs(p.x-480)<=44:font.draw(373,395,'E: 복구팀 사진',GOLD)
+    elif room.kind=='workshop' and abs(p.x-640)<=44:font.draw(548,323,'E: 보관 무기',GOLD)
     elif abs(p.x-776)<=52:
-        font.draw(608,340,'E: 정비공과 대화' if room.kind=='workshop' else 'E: 제어 장치 복구' if not p.tower_support_link else '조명탑 연결 완료',GOLD)
+        font.draw(608,340,'E: 정비공과 대화' if room.kind=='workshop' else 'E: 중앙 관리 기록',GOLD)
     footer(((40,'← →','이동'),(260,'SPACE','점프'),(480,'E','살펴보기'),(720,'ESC','메뉴')))
 
 
 def draw_service(room,p,heading):
     with blended():pico2d.draw_rectangle(0,85,959,423,7,14,22,a=243,filled=True)
-    heading.draw(104,379,'강화팩 개량',GOLD)
-    draw_item(1,790,306,72)
-    body_font().draw(104,331,'공격 강화팩 지속시간 8초 → 12초',TEXT)
-    body_font().draw(104,294,'피해 배율은 그대로 · 다음 사용부터 적용',MUTED)
-    body_font().draw(104,257,'이번 플레이에서 한 번 개량 · 이후 구역에도 유지',MUTED)
+    if room.panel in STORIES:
+        title,pages=STORIES[room.panel]
+        heading.draw(104,379,title,GOLD)
+        if room.panel=='photo':draw_prop(781,365,104,'environments/repair_team_photo')
+        elif room.panel=='relic':draw_prop(781,365,104)
+        pico2d.draw_line(104,344,856,344,62,79,94)
+        for y,line in zip((300,260),pages[room.page]):body_font().draw(104,y,line,TEXT)
+        body_font().draw(104,139,f'{room.page+1} / {len(pages)}',MUTED)
+        label='다음 기록' if room.page+1<len(pages) else '확인·회로 복구' if room.panel=='grid' and not p.tower_support_link else '확인'
+        footer(((104,'E',label),(590,'ESC','닫기')))
+        return
+    if room.panel=='acquired':
+        heading.draw(104,379,'새 무기 복원 완료',GOLD)
+        draw_prop(480,307,192)
+        body_font().draw(240,237,'축전총  ·  배터리로 직선 에너지탄 발사',TEXT)
+        body_font().draw(240,199,'W 사격  /  A 무기 전환  /  발사당 배터리 8',GOLD)
+        body_font().draw(240,145,'확인하면 축전총을 장착합니다',GREEN)
+        footer(((240,'E','장착하고 계속'),(590,'ESC','장착하고 닫기')))
+        return
+    heading.draw(104,379,'축전총 복원',GOLD)
+    draw_prop(790,306,112)
+    body_font().draw(104,331,'옛 복구팀이 사용하던 장비를 다시 손봅니다',TEXT)
+    body_font().draw(104,294,'피해 30 · 배터리 8 · 사거리 320px',MUTED)
+    body_font().draw(104,257,'발사 간격 0.45초 · 첫 적 또는 벽에서 정지',MUTED)
     panel(104,168,460,223,room.selection==0)
-    label='개량 완료' if p.boost_upgraded else '개량 30G'
-    body_font().draw(128,195,label,GREEN if p.boost_upgraded else GOLD)
+    label='복원 완료' if p.carbine_unlocked else '복원 40G'
+    body_font().draw(128,195,label,GREEN if p.carbine_unlocked else GOLD)
     panel(492,168,848,223,room.selection==1)
-    body_font().draw(516,195,'대화 종료',TEXT)
+    body_font().draw(516,195,'나중에',TEXT)
     body_font().draw(104,129,room.notice,GOLD)
     footer(((104,'← →','선택'),(355,'E','확인'),(590,'ESC','대화 종료')))

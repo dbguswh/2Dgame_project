@@ -58,26 +58,32 @@ class DiscoveryTests(unittest.TestCase):
         self.assertEqual((self.p.x,self.p.feet_y),(1728,96))
         self.assertIs(self.g.stage,s)
 
-    def test_workshop_cost_once_changes_future_buff_not_current_buff(self):
-        self.p.money=30;self.p.item_effects.activate(ATTACK_BOOST)
-        self.enter();self.talk();r=self.g.side_room
+    def prepare_workshop(self):
+        self.enter();r=self.g.side_room
+        self.p.story_records.update(('mechanic_story','carbine_examined'))
+        self.talk();return r
+
+    def test_workshop_restores_weapon_once_and_keeps_buff_at_eight_seconds(self):
+        self.p.money=40;self.p.item_effects.activate(ATTACK_BOOST)
+        r=self.prepare_workshop()
         remaining=self.p.item_effects.attack_remaining
         tap(self.g,pico2d.SDLK_e);self.g.update(0)
-        self.assertEqual((self.p.money,self.p.boost_upgraded),(0,True))
+        self.assertEqual((self.p.money,self.p.carbine_unlocked),(0,True))
         self.assertEqual(self.p.item_effects.attack_remaining,remaining)
         tap(self.g,pico2d.SDLK_e);self.assertEqual(self.p.money,0)
-        tap(self.g,pico2d.SDLK_ESCAPE);self.g.update(0);self.leave()
+        self.assertEqual(self.p.weapon,'carbine');self.assertFalse(r.purchase(self.p))
+        self.g.update(0);self.leave()
         self.p.item_effects.clear();self.p.add_item(ATTACK_BOOST)
         self.assertTrue(self.p.use_selected_item(ATTACK_BOOST))
-        self.assertEqual((self.p.item_effects.attack_remaining,self.p.item_effects.boost_duration),(12,12))
+        self.assertEqual((self.p.item_effects.attack_remaining,self.p.item_effects.boost_duration),(8,8))
         self.g.records.restore_after_death(self.p,self.g.stage)
-        self.assertTrue(self.p.boost_upgraded);self.assertEqual(self.p.money,0)
-        self.g.restart_stage();self.assertFalse(self.p.boost_upgraded);self.assertEqual(self.p.money,0)
+        self.assertTrue(self.p.carbine_unlocked);self.assertEqual(self.p.money,0)
+        self.g.restart_stage();self.assertFalse(self.p.carbine_unlocked);self.assertEqual(self.p.money,0)
 
     def test_insufficient_money_leaves_flags_stock_and_money_unchanged(self):
-        self.p.money=29;self.enter();self.talk()
+        self.p.money=39;self.prepare_workshop()
         before=self.p.inventory.snapshot();tap(self.g,pico2d.SDLK_e)
-        self.assertEqual((self.p.money,self.p.boost_upgraded,self.p.inventory.snapshot()),(29,False,before))
+        self.assertEqual((self.p.money,self.p.carbine_unlocked,self.p.inventory.snapshot()),(39,False,before))
         self.assertIn('부족',self.g.side_room.notice)
 
     def test_pause_dialogue_and_focus_freeze_and_combat_items_are_blocked(self):
@@ -95,6 +101,7 @@ class DiscoveryTests(unittest.TestCase):
 
     def test_control_repair_pause_return_and_stage_restart(self):
         self.enter(HospitalStage);self.talk();room=self.g.side_room
+        tap(self.g,pico2d.SDLK_e);tap(self.g,pico2d.SDLK_e)
         self.g.update(.5);self.assertFalse(self.p.tower_support_link)
         tap(self.g,pico2d.SDLK_ESCAPE);self.g.update(3);self.assertEqual(room.repair_elapsed,.5)
         tap(self.g,pico2d.SDLK_ESCAPE);self.g.update(.6)
@@ -143,13 +150,13 @@ class TowerSplitTests(unittest.TestCase):
         p.x,p.feet_y=s.tower_lift_position;p.motion.on_ground=True
         tap(g,pico2d.SDLK_e);g.update(0);self.assertEqual(g.state,'PLAY')
         s.breakers=[True,True];s.update(.6);p.health,p.battery=2,17
-        p.money=51;p.boost_upgraded=True;p.tower_support_link=True
+        p.money=51;p.carbine_unlocked=True;p.tower_support_link=True
         tap(g,pico2d.SDLK_e);g.update(0);self.assertEqual(g.state,'TRANSITION')
         g.update(1);elapsed=g.transition_elapsed;g.update(5,focused=False)
         self.assertEqual(g.transition_elapsed,elapsed)
         g.update(1.8);self.assertIsInstance(g.stage,TowerStage)
         self.assertEqual((g.state,p.health,p.battery,p.money),('PLAY',2,17,51))
-        self.assertTrue(g.records.entry.boost_upgraded and g.records.entry.tower_support_link)
+        self.assertTrue(g.records.entry.carbine_unlocked and g.records.entry.tower_support_link)
         self.assertEqual([e.kind for e in g.enemies],['guardian'])
         g.restart_stage();self.assertIsInstance(g.stage,TowerStage);self.assertEqual(p.battery,17)
 
