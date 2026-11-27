@@ -28,3 +28,11 @@
 - hospital_access.png: 기존 hospital_equipment.png·hospital_clinical.png를 스타일 참조로 내장 image_gen에서 만든6부품 시트다. 문틀·좌/우 문짝·내부 설비 복도·권취 셔터 패널·모터/가이드 레일을 포함한다. 첫 출력에 남은 반투명 흰 배경을 같은 내장 도구의 배경 제거 편집으로 수정한1536×1024 RGBA·알파0~254 원본이다. 픽셀 후처리는 하지 않았다.
 - hospital_access.prompt.txt: 최초 생성문과 배경 제거 편집문 전체. hospital_access.json: 셀 내 실제 알파 외곽에서 측정한 클립 좌표. PNG 원본은 자르거나 다시 그리지 않고 런타임 클립으로 사용한다.
 - hospital_access_view.py는 실제 개방 진행률로 패널을 위로/문짝을 양옆으로 수납한다. 내부는 플레이어 뒤에, 명패와 A/B 상태는 의료 십자 위의 별도 줄에 표시한다. 장치 표시등과 내부 장식은 전투 조명·적 억제 판정을 만들지 않는다.
+
+
+## 선택 공간·중앙 조명탑 (2026-11-27)
+
+- hidden_workshop.png: 기존 substation_interiors.png를 스타일로 참조한 따뜻한 정비공 작업실. 정비공은 배경에 포함된 인물이고 새 전투 NPC/이동 AI는 만들지 않았다.
+- old_control_room.png: hospital_interiors.png를 스타일로 참조한 옛 병원 제어실. 게임에서 계기와 벽면 전력망의 점등 반응을 추가한다.
+- illumination_tower.png: substation_interiors.png를 스타일로 참조한 거대한 광학 링·수직 배선의 최종 핵실. 기존 수호자/핵/장치 이미지를 별도로 조립한다.
+- 세 파일은 내장 image_gen의 원본 PNG이며 픽셀 후처리를 하지 않았다. 같은 이름의prompt.txt에 참조와 정확한 생성문을 기록했다. discovery_doors.json에는 앞의 두 배경에서 문 영역을 런타임으로 클립하는 좌표가 있다. 외부 입구·전체 실내를 같은 원화로 연결한다.
