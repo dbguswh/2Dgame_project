@@ -40,6 +40,8 @@ class ResidentialExitTests(unittest.TestCase):
         self.assertFalse(self.game.stage.activate_exit(self.game.player))
         self.game.player.motion.on_ground = True
         self.exit()
+        self.assertEqual(self.game.state, 'RESIDENTIAL_EXIT')
+        self.game.update(self.game.RESIDENTIAL_EXIT_TIME)
         self.assertEqual(self.game.state, 'STAGE_CLEAR')
         self.assertTrue(self.game.records.latest.completed)
         self.assertFalse(self.game.records.entry.completed)
@@ -48,6 +50,12 @@ class ResidentialExitTests(unittest.TestCase):
         self.open_bridge()
         self.exit()
         elapsed = self.game.play_time
+        entry_x = self.game.player.x
+        self.game.update(.5, focused=False)
+        self.assertEqual(self.game.transition_elapsed, 0)
+        self.game.update(.72)
+        self.assertEqual(self.game.state, 'RESIDENTIAL_EXIT')
+        self.assertGreater(self.game.player.x, entry_x)
         key(self.game, pico2d.SDLK_e)
         self.game.update(2)
         self.assertEqual(self.game.state, 'STAGE_CLEAR')
@@ -72,6 +80,7 @@ class ResidentialExitTests(unittest.TestCase):
     def test_clear_can_return_to_title(self):
         self.open_bridge()
         self.exit()
+        self.game.update(self.game.RESIDENTIAL_EXIT_TIME)
         key(self.game, pico2d.SDLK_e, False)
         key(self.game, pico2d.SDLK_DOWN)
         key(self.game, pico2d.SDLK_DOWN, False)

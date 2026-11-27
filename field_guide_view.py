@@ -257,10 +257,10 @@ def draw_field_guide(index, font, heading):
     last = index == len(CHAPTERS) - 1
     small, keys = control_fonts()
     keycap('←  →', '책장 넘기기', 49, 31, small, keys, width=62)
-    keycap('ENTER', '바로 시작', 282, 31, small, keys, width=69)
+    keycap('ENTER', '바로 출발', 282, 31, small, keys, width=69)
     keycap('ESC', '타이틀', 506, 31, small, keys, width=56)
     fill(749, 15, 911, 47, (159, 119, 65) if last else (47, 49, 41))
     border(749, 15, 911, 47, BRASS)
     fill(758, 20, 786, 42, (43, 42, 36))
     small.draw(768, 31, 'E', PAPER)
-    small.draw(797, 31, '주택가 입장' if last else '다음 장', PAPER)
+    small.draw(797, 31, '주택가 이동' if last else '다음 장', PAPER)

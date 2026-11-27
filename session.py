@@ -19,6 +19,8 @@ from upgrades import (ManagementVisit, CORE_UPGRADES, SUPPLY_OFFERS,
 
 class GameSession:
     TRANSITION_TIME=2.0
+    RESIDENTIAL_EXIT_TIME = 1.32
+    RESIDENTIAL_DOOR_TIME = .43
     NEXT_STAGES = {'hospital': HospitalStage, 'substation': SubstationStage, 'tower': TowerStage}
     PAUSE_ITEMS = ('계속하기', '스테이지 재시작', '타이틀로', '나가기')
     CLEAR_ITEMS = ('도시 지도', '주택가 다시하기', '타이틀로')
@@ -42,6 +44,7 @@ class GameSession:
         self.transition_elapsed = 0.0
         self.transition_duration = self.TRANSITION_TIME
         self.transition_swapped = False
+        self.exit_origin_x = 0.0
         self.bridge_reveal = None
         self.weapon_tip_open = False
         self.ending = None
@@ -98,12 +101,31 @@ class GameSession:
     def depart(self):
         if self.state != 'MANAGEMENT' or not self.can_depart or self.weapon_tip_open:
             return False
+        self.begin_transition(self.TRANSITION_TIME)
+        return True
+
+    def begin_transition(self, duration, *, arrived=False):
         self.state = 'TRANSITION'
         self.transition_elapsed = 0.0
-        self.transition_duration = self.TRANSITION_TIME
-        self.transition_swapped = False
+        self.transition_duration = duration
+        self.transition_swapped = arrived
         self.player.clear_input()
-        return True
+
+    def update_residential_exit(self, delta_time):
+        self.transition_elapsed = min(self.RESIDENTIAL_EXIT_TIME,
+                                      self.transition_elapsed + max(0, delta_time))
+        player = self.player
+        distance = self.stage.exit_position[0] + 19 - self.exit_origin_x
+        progress = min(1, max(0, (self.transition_elapsed - self.RESIDENTIAL_DOOR_TIME) / .52))
+        player.x = self.exit_origin_x + distance * progress
+        player.is_moving = 0 < progress < 1 and abs(distance) >= 1
+        if player.is_moving:
+            player.face_dir = 1 if distance > 0 else -1
+            walk = player.walk_data
+            stride = (abs(distance) * progress) % walk['cycle_distance']
+            player.walk_frame = int(stride / walk['cycle_distance'] * len(walk['frames']))
+        if self.transition_elapsed >= self.RESIDENTIAL_EXIT_TIME:
+            self.state = 'STAGE_CLEAR'
 
     def _enter_next_stage(self):
         self.stage = self.NEXT_STAGES[self.stage.next_stage_id]()
@@ -204,6 +226,7 @@ class GameSession:
                 event.key == pico2d.SDLK_e and self.guide_page == last_page
             ):
                 self.start_game()
+                self.begin_transition(self.TRANSITION_TIME, arrived=True)
             elif event.key in (pico2d.SDLK_e, pico2d.SDLK_RIGHT):
                 self.guide_page = min(last_page, self.guide_page + 1)
             elif event.key == pico2d.SDLK_LEFT:
@@ -308,6 +331,9 @@ class GameSession:
             return
         if self.state == 'FIELD_GUIDE':
             return
+        if self.state == 'RESIDENTIAL_EXIT':
+            self.update_residential_exit(delta_time)
+            return
         if self.state=='ENDING':
             if self.ending is not None:self.ending.update(delta_time)
             return
@@ -354,6 +380,7 @@ class GameSession:
                 if not self.bridge_reveal.active:self._finish_bridge_reveal()
                 return
             was_powered=self.stage.fixture_powered
+            was_completed = self.stage.completed
             lift=getattr(self.stage,'lift',None)
             was_riding=lift is not None and lift.moving and lift.rider is self.player
             update_world(delta_time, self.player, self.enemies, self.stage, self.records)
@@ -373,8 +400,14 @@ class GameSession:
             if self.stage.completed:
                 self.completed_stage_ids.add(self.stage.stage_id)
                 if self.stage.stage_id=='substation' and self.stage.next_stage_id=='tower':
-                    self.state='TRANSITION';self.transition_elapsed=0;self.transition_duration=2.8;self.transition_swapped=False
+                    self.begin_transition(2.8)
                     self.player.begin_context('lift',2.8,direction=self.player.face_dir)
+                elif self.stage.stage_id == 'residential' and not was_completed:
+                    self.state = 'RESIDENTIAL_EXIT'
+                    self.transition_elapsed = 0.0
+                    self.exit_origin_x = self.player.x
+                    self.player.invulnerability = 0
+                    self.player.is_moving = False
                 else:
                     self.state = 'ENDING' if self.stage.stage_id=='tower' or getattr(self.stage,'sealed',False) else 'STAGE_CLEAR'
                 if self.state=='ENDING':self.ending=RestorationEnding()

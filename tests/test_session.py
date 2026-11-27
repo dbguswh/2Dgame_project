@@ -27,6 +27,7 @@ class SessionTests(unittest.TestCase):
         key(self.game, pico2d.SDLK_e, False)
         key(self.game, pico2d.SDLK_RETURN)
         key(self.game, pico2d.SDLK_RETURN, False)
+        self.game.update(self.game.TRANSITION_TIME)
 
     def test_title_start_creates_fresh_world(self):
         self.assertEqual(self.game.state, 'TITLE')
@@ -105,6 +106,13 @@ class SessionTests(unittest.TestCase):
             key(self.game,pico2d.SDLK_RIGHT)
             key(self.game,pico2d.SDLK_RIGHT,False)
         key(self.game, pico2d.SDLK_e)
+        self.assertEqual(self.game.state, 'TRANSITION')
+        enemy = self.game.enemies[0]
+        original_x = enemy.x
+        self.game.update(.5)
+        self.assertEqual(self.game.play_time, 0)
+        self.assertEqual(enemy.x, original_x)
+        self.game.update(self.game.TRANSITION_TIME)
         self.game.player.x = 640
         key(self.game, pico2d.SDLK_e)
         self.game.update(0.01)

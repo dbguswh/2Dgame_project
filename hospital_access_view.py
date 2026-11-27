@@ -48,19 +48,27 @@ def draw_shutter(stage,camera_x):
 def draw_exit(stage,camera_x):
     door=stage.doors['exit'];x=door.x-camera_x;y=door.feet_y
     if not -90<x<1050:return
-    # 두 문짝은 같은 개구부 안에서 좌우로 수납된다. 내부는 플레이어 뒤에 그린다.
-    progress=door.progress;ease=progress*progress*(3-2*progress)
-    left,right,bottom,top=x-33,x+33,y+2,y+136
-    with blended((left,bottom,right,top)):
-        sprite('corridor',x,bottom,66,134)
-        shade=0 if door.is_open else round(110*(1-ease))
-        if shade:pico2d.draw_rectangle(left,bottom,right,top,9,18,24,a=shade,filled=True)
-        if not door.is_open:
-            sprite('left_leaf',x-16.5-ease*34,bottom,33,134)
-            sprite('right_leaf',x+16.5+ease*34,bottom,33,134)
-    sprite('exit_frame',x,y,116,186)
+    draw_passage(x, y, door.progress, 186)
     color=GREEN if door.is_open else AMBER if stage.fixture_powered else OFF
     segment((x-35,y),(x+35,y),color,3)
+
+
+def draw_passage(x, y, progress, height):
+    # 두 문짝은 같은 개구부 안에서 좌우로 수납된다. 내부는 플레이어 뒤에 그린다.
+    scale = height / 186
+    half = 33 * scale
+    interior = 134 * scale
+    ease = progress * progress * (3 - 2 * progress)
+    left, right, bottom, top = x-half, x+half, y+2, y+2+interior
+    with blended((left,bottom,right,top)):
+        sprite('corridor', x, bottom, half*2, interior)
+        shade = round(110 * (1 - ease))
+        if shade:pico2d.draw_rectangle(left,bottom,right,top,9,18,24,a=shade,filled=True)
+        if progress < 1:
+            shift = half * (.5 + ease) + ease * scale
+            sprite('left_leaf', x-shift, bottom, half, interior)
+            sprite('right_leaf', x+shift, bottom, half, interior)
+    sprite('exit_frame', x, y, 116*scale, height)
 
 
 def draw_exit_labels(stage,font,camera_x,player=None):

@@ -40,6 +40,7 @@ class FragmentCacheTests(unittest.TestCase):
         self.p.x, self.p.feet_y = self.s.exit_position
         tap(self.game, pico2d.SDLK_e)
         self.game.update(0)
+        self.game.update(self.game.RESIDENTIAL_EXIT_TIME)
 
     def test_cache_grants_one_immediately_without_using_inventory_or_healing(self):
         self.p.health = 1

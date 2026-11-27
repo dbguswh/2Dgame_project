@@ -303,7 +303,7 @@ class ResidentialStage(Stage):
                 and abs(player.x-self.fuse_position[0])<60 and abs(player.feet_y-self.FUSE_PEAK_Y)<10):
             return (*self.fuse_position,'표식 침입자 처치 후 개방')
         if self.near_exit(player):
-            return (*self.exit_position, 'E: 출구 이동' if self.bridge_ready else '다리 복구 필요')
+            return (*self.exit_position, 'E: 통로 진입' if self.bridge_ready else '다리 복구 필요')
         if self.can_interact(player):
             label = ('복구 완료' if self.fixture_powered else
                      'E: 전력 복구 · 퓨즈 설치' if self.fuse_state == 'CARRIED' else '퓨즈 필요')
@@ -323,13 +323,6 @@ class ResidentialStage(Stage):
         self.draw_fixture(camera_x)
         self.draw_bridge(camera_x)
         for seal in self.combat_seals:seal.draw(camera_x)
-        x, y = self.exit_position
-        x -= camera_x
-        color = (162, 146, 102) if self.bridge_ready else (74, 84, 94)
-        pico2d.draw_rectangle(x - 19, y, x + 19, y + 100, 17, 25, 35, filled=True)
-        for side in (-21, 18):
-            pico2d.draw_rectangle(x + side, y, x + side + 3, y + 102, *color, filled=True)
-        pico2d.draw_rectangle(x - 22, y + 101, x + 22, y + 105, *color, filled=True)
         for position, collected in ((self.battery_pack_position, self.battery_pack_collected),
                                      (self.return_battery_position, self.return_battery_collected)):
             if not collected:
@@ -340,7 +333,7 @@ class ResidentialStage(Stage):
         small,_=fonts()
         # 목적지 이름만 고정 폭 명패로 표시한다. 보급/이동 화살표는 HUD와 중복하지 않는다.
         for wx,y,label,w in ((160,284,'대피소',72),
-                              (1968,200,'퓨즈 보관실',120),(2800,364,'병원',64)):
+                              (1968,200,'퓨즈 보관실',120)):
             x=wx-camera_x
             if not 18+w/2 <= x <= 942-w/2:continue
             pico2d.draw_rectangle(x-w/2,y-13,x+w/2,y+13,13,22,31,filled=True)

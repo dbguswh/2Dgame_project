@@ -46,6 +46,9 @@ def draw_game(game, font, show_hud=True):
     reveal=game.bridge_reveal
     if reveal is not None and reveal.active:camera_x=reveal.camera_x
     stage.draw(camera_x, SCREEN_WIDTH, SCREEN_HEIGHT)
+    if stage.stage_id == 'residential':
+        from residential_exit_view import draw_gate
+        draw_gate(game, camera_x)
     from discovery_doors import draw_doors
     draw_doors(stage,camera_x)
     director = getattr(stage, 'respawns', None)
@@ -63,6 +66,9 @@ def draw_game(game, font, show_hud=True):
     for box in stage.supply_boxes:box.draw_pickup(camera_x,SCREEN_WIDTH)
     if hasattr(stage,'draw_objective_signals'):stage.draw_objective_signals(player,camera_x)
     stage.draw_labels(font, camera_x)
+    if stage.stage_id == 'residential':
+        from residential_exit_view import draw_gate_sign
+        draw_gate_sign(game, camera_x)
     from carbine_view import draw_shots
     draw_shots(player,camera_x)
     player.draw_flash(camera_x)
@@ -134,7 +140,7 @@ def draw_game(game, font, show_hud=True):
             draw_local_interaction(x-camera_x-155,y+106,label,103)
         elif stage.stage_id=='residential' and (box:=stage.nearby_supply(player)) is not None and (x,y)==(box.x,box.feet_y):
             draw_local_interaction(x-camera_x+24,y+100,label.removeprefix('E: '),166)
-        else:
+        elif stage.stage_id != 'residential' or (x,y) != stage.exit_position:
             prompt_x = max(20, min(SCREEN_WIDTH - 220, x - camera_x - 55))
             font.draw(prompt_x, min(y + 132, 430), label, (255, 223, 137))
     draw_controls(player,font)
@@ -188,11 +194,15 @@ def draw_session(game, font, menu_font, title_font):
         if game.weapon_tip_open:draw_weapon_acquired(font,menu_font)
         else:draw_management(game, font, menu_font)
     elif game.state=='TRANSITION':
-        draw_stage_transition(game,font,menu_font)
+        draw_stage_transition(game,font,menu_font,lambda: draw_game(game,font,show_hud=False))
+    elif game.state == 'RESIDENTIAL_EXIT':
+        from residential_exit_view import draw_exit_cut
+        draw_game(game, font, show_hud=False)
+        draw_exit_cut(game)
     elif game.state=='ENDING':
         from ending_view import draw_ending
         draw_ending(game,font,menu_font)
-    elif game.state in ('PLAY', 'PAUSED', 'STAGE_CLEAR', 'TRANSITION','ENDING'):
+    elif game.state in ('PLAY', 'PAUSED', 'STAGE_CLEAR'):
         draw_game(game, font, show_hud=game.state=='PLAY')
         if game.state == 'PAUSED':
             warning='구간 진행과 자원을 초기화합니다.' if game.selection==1 else ''

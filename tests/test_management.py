@@ -34,6 +34,7 @@ class ManagementTests(unittest.TestCase):
         self.p.x, self.p.feet_y = self.s.exit_position
         tap(self.game, pico2d.SDLK_e)
         self.game.update(0)
+        self.game.update(self.game.RESIDENTIAL_EXIT_TIME)
         self.assertEqual(self.game.state, 'STAGE_CLEAR')
         self.assertEqual(self.p.fragments, 2)
 
@@ -174,6 +175,7 @@ class ManagementTests(unittest.TestCase):
         self.game.clear_input()
         tap(self.game, pico2d.SDLK_e)
         tap(self.game, pico2d.SDLK_RETURN)
+        self.game.update(self.game.TRANSITION_TIME)
         self.assertEqual(self.p.core_upgrades, {CAPACITY})
         self.assertEqual(self.game.player.core_upgrades, set())
 
