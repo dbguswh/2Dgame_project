@@ -5,6 +5,22 @@ from combat import front_box
 
 SWORD_REACH = 80
 AIR_SWORD_DROP = 32
+SPIN_REACH = 96
+
+
+def spin_box(x, feet_y, solids):
+    """W 세 번째 베기의 좌우 범위를 벽과 천장에 맞춰 자른다."""
+    bottom, top = feet_y+12, feet_y+88
+    left = front_box(x,-1,0,SPIN_REACH,bottom,top,solids)
+    right = front_box(x,1,0,SPIN_REACH,bottom,top,solids)
+    return below_ceiling(left[0] if left else x, bottom, right[2] if right else x, top, solids)
+
+
+def below_ceiling(left, bottom, right, top, solids):
+    for solid in solids:
+        if left<solid.right and right>solid.left and bottom<=solid.bottom<top:
+            top=solid.bottom
+    return (left,bottom,right,top) if right>left and top>bottom else None
 
 
 def dash_slash_box(x, move, solids):
@@ -18,10 +34,7 @@ def dash_slash_box(x, move, solids):
     box=front_box(sweep_start,direction,0,abs(sweep_end-sweep_start)+reach,bottom,top,solids)
     if box is None:return None
     left,_,right,_=box
-    for solid in solids:
-        if left<solid.right and right>solid.left and bottom<=solid.bottom<top:
-            top=solid.bottom
-    return (left,bottom,right,top) if top>bottom else None
+    return below_ceiling(left,bottom,right,top,solids)
 
 
 def sword_box(x, feet_y, direction, air, solids, rising=False):

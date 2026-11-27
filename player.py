@@ -15,8 +15,8 @@ from upgrades import CAPACITY, FOCUS, SPREAD, UPGRADE_KEYS
 from light_bomb import LightBomb, BombAim
 from halo import Halo,HaloAim,HALO_COST,HALO_COOLDOWN
 import carbine
-from light_sword import sword_box,dash_slash_box
-from sword_motion import DashSlash,TAKEOFF,RETURN,ARRIVE
+from light_sword import sword_box,spin_box,dash_slash_box
+from sword_motion import DashSlash,TAKEOFF,TURN,RETURN,ARRIVE,COOLDOWN as DASH_COOLDOWN
 import power_strike
 from flash import FLASH_COST, FLASH_RANGE, FLASH_COOLDOWN, FLASH_FRAME_ENDS, FlashPulse
 from lighting import (LIGHT_COST, LIGHT_RADIUS, LIGHT_CAST_TIME, DEPLOY_DATA, LightRegion,
@@ -30,7 +30,8 @@ ACTION_DATA_PATH = IMAGE_PATH.with_name("player_actions.json")
 ATTACK_DATA_PATH = IMAGE_PATH.with_name("player_sword_attack.json")
 SECOND_ATTACK_DATA_PATH = IMAGE_PATH.with_name("player_sword_second.json")
 AIR_ATTACK_DATA_PATH = IMAGE_PATH.with_name("player_sword_air.json")
-SPIN_ATTACK_DATA_PATH = IMAGE_PATH.with_name('player_sword_acrobat.json')
+SPIN_ATTACK_DATA_PATH = IMAGE_PATH.with_name('player_sword_spin.json')
+DASH_ATTACK_DATA_PATH = IMAGE_PATH.with_name('player_sword_dash.json')
 FLASH_DATA_PATH = IMAGE_PATH.with_name("player_flash.json")
 HEAVY_DATA_PATH=IMAGE_PATH.with_name('player_sword_heavy.json')
 
@@ -52,8 +53,8 @@ SECOND_ATTACK_FRAME_ENDS = (0.08, 0.12, 0.155, 0.24, 0.34, 0.44)
 COMBO_WINDOW = 0.4
 COMBO_RECOVERY = 0.5
 AIR_ATTACK_FRAME_ENDS = (0.07, 0.10, 0.135, 0.22, 0.28, 0.34)
-DASH_ATTACK_FRAME_ENDS = (.14,.20,.32,RETURN,.49,.57,.67,.76)
-DASH_SPRITE_FRAMES = (0,1,2,3,2,6,7,7)
+DASH_ATTACK_FRAME_ENDS = (TAKEOFF,.23,TURN,.42,RETURN,.62,ARRIVE,.88)
+SPIN_ATTACK_FRAME_ENDS = (.12,.20,.29,.39,.53,.76)
 SPIN_RECOVERY = .65
 
 
@@ -86,6 +87,8 @@ class Player:
         )
         self.spin_attack_data=json.loads(SPIN_ATTACK_DATA_PATH.read_text(encoding='utf-8'))
         self.spin_attack_image=pico2d.load_image(str(SPIN_ATTACK_DATA_PATH.with_name(self.spin_attack_data['image'])))
+        self.dash_attack_data=json.loads(DASH_ATTACK_DATA_PATH.read_text(encoding='utf-8'))
+        self.dash_attack_image=pico2d.load_image(str(DASH_ATTACK_DATA_PATH.with_name(self.dash_attack_data['image'])))
         self.heavy_data=json.loads(HEAVY_DATA_PATH.read_text(encoding='utf8'))
         self.heavy_image=pico2d.load_image(str(HEAVY_DATA_PATH.with_name(self.heavy_data['image'])))
         self.heavy_charge=None
@@ -109,6 +112,8 @@ class Player:
         self.notice = ""
         self.notice_time = 0.0
         self.attack_requested = False
+        self.dash_requested = False
+        self.dash_cooldown = 0.0
         self.attack_elapsed = None
         self.attack_cooldown = 0.0
         self.attack_id = 0
@@ -185,13 +190,15 @@ class Player:
         if event.key not in (pico2d.SDLK_LEFT, pico2d.SDLK_RIGHT, pico2d.SDLK_UP, pico2d.SDLK_DOWN,
                               pico2d.SDLK_SPACE, pico2d.SDLK_q, pico2d.SDLK_w, pico2d.SDLK_r, pico2d.SDLK_e,
                               pico2d.SDLK_1, pico2d.SDLK_2, pico2d.SDLK_3, pico2d.SDLK_4, pico2d.SDLK_f,
-                              pico2d.SDLK_LSHIFT, pico2d.SDLK_RSHIFT, pico2d.SDLK_a, pico2d.SDLK_d):
+                              pico2d.SDLK_LSHIFT, pico2d.SDLK_RSHIFT, pico2d.SDLK_a, pico2d.SDLK_s, pico2d.SDLK_d):
             return
         if event.type == pico2d.SDL_KEYDOWN:
             if event.key == pico2d.SDLK_SPACE and event.key not in self.pressed_keys:
                 self.jump_requested = True
             elif event.key == pico2d.SDLK_w and event.key not in self.pressed_keys:
                 self.attack_requested = True
+            elif event.key == pico2d.SDLK_s and event.key not in self.pressed_keys:
+                self.dash_requested = True
             elif event.key == pico2d.SDLK_q and event.key not in self.pressed_keys:
                 self.flash_requested = True
             elif event.key == pico2d.SDLK_d and event.key not in self.pressed_keys:
@@ -229,6 +236,7 @@ class Player:
         self.pressed_keys.clear()
         self.jump_requested = False
         self.attack_requested = False
+        self.dash_requested = False
         self.flash_requested = False
         self.light_requested = False
         self.interaction_requested = False
@@ -242,6 +250,7 @@ class Player:
     def begin_context(self,kind,duration,direction=None,elapsed=0):
         from context_motion import ContextMotion
         self.clear_input()
+        if self.finisher_motion is not None:self.dash_cooldown=DASH_COOLDOWN
         self.attack_elapsed=None;self.finisher_motion=None
         self.combo_window=0;self.combo_queued=False;self.light_cast=0
         self.hit_pause.reset();self.is_moving=False
@@ -255,7 +264,8 @@ class Player:
 
     def _update_heavy_charge(self,dt):
         other=(self.jump_requested or self.light_requested or self.flash_requested or self.interaction_requested
-               or self.weapon_change_requested or self.bomb_start_requested or self.use_medkit_requested or self.attack_requested)
+               or self.weapon_change_requested or self.bomb_start_requested or self.use_medkit_requested
+               or self.attack_requested)
         if self.heavy_charge is not None and (other or not self.motion.on_ground or self.weapon!='sword'):
             self.cancel_heavy_charge()
         if self.heavy_start_requested:
@@ -458,19 +468,20 @@ class Player:
         return len(ends) - 1
 
     def _attack_frame_ends(self):
+        if self.attack_kind=='dash':return DASH_ATTACK_FRAME_ENDS
         if self.attack_kind=='carbine':return carbine.FRAME_ENDS
         if self.attack_kind=='heavy':return power_strike.FRAME_ENDS
         if self.attack_kind in ('flash', 'bomb', 'ring'):
             return FLASH_FRAME_ENDS
         if self.attack_kind == 'air':
             return AIR_ATTACK_FRAME_ENDS
-        if self.attack_kind=='ground' and self.attack_stage==3:return DASH_ATTACK_FRAME_ENDS
+        if self.attack_kind=='ground' and self.attack_stage==3:return SPIN_ATTACK_FRAME_ENDS
         return SECOND_ATTACK_FRAME_ENDS if self.attack_stage == 2 else ATTACK_FRAME_ENDS
 
     @property
     def attack_lean(self):
         """발 기준으로 준비 때 뒤로, 타격 때 앞으로 힘을 싣는 시각 회전이다."""
-        if not self.is_attacking or self.attack_kind in ('flash', 'bomb', 'ring','heavy','carbine'):
+        if not self.is_attacking or self.attack_kind in ('flash', 'bomb', 'ring','heavy','carbine','dash'):
             return 0.0
         if self.attack_kind=='ground' and self.attack_stage==3:return 0.0
         ends = self._attack_frame_ends()
@@ -504,7 +515,25 @@ class Player:
         else:
             self.combo_window = SECOND_ATTACK_FRAME_ENDS[-1]+.1 if stage==2 else 0.0
             self.face_dir = self.combo_direction if direction is None else direction
-        self.finisher_motion=DashSlash(self.x,self.feet_y,self.face_dir) if stage==3 else None
+        self.finisher_motion=None
+
+    def _request_dash(self):
+        if not self.dash_requested:return False
+        self.dash_requested=False
+        if (self.weapon!='sword' or not self.motion.on_ground or self.is_attacking
+                or self.light_cast>0 or self.heavy_charge is not None or self.bomb_aim is not None
+                or self.context_motion is not None or self.interaction_requested or self.jump_requested):
+            return False
+        if self.dash_cooldown>0:
+            self.notice,self.notice_time=f'왕복 베기 대기 {self.dash_cooldown:.1f}초',.65
+            return False
+        direction = int(pico2d.SDLK_RIGHT in self.pressed_keys)-int(pico2d.SDLK_LEFT in self.pressed_keys)
+        if direction:self.face_dir=direction
+        self._begin_attack(1)
+        self.attack_kind='dash'
+        self.combo_window=0.
+        self.finisher_motion=DashSlash(self.x,self.feet_y,self.face_dir)
+        return True
 
     def _advance_attack(self, delta_time):
         self.attack_cooldown = max(0.0, self.attack_cooldown - delta_time)
@@ -519,9 +548,10 @@ class Player:
             self._begin_attack(self.attack_stage+1, self.attack_elapsed - duration)
         else:
             self.attack_elapsed = None
+            if self.attack_kind=='dash':self.dash_cooldown=DASH_COOLDOWN
             self.finisher_motion=None
             self.combo_queued = False
-            if self.attack_kind in ('air', 'flash', 'bomb', 'carbine'):
+            if self.attack_kind in ('air', 'flash', 'bomb', 'carbine','dash'):
                 self.attack_cooldown = 0.0
             else:
                 self.attack_cooldown = power_strike.RECOVERY if self.attack_kind=='heavy' else SPIN_RECOVERY if self.attack_stage==3 else COMBO_RECOVERY if self.attack_stage == 2 else ATTACK_RECOVERY
@@ -651,10 +681,11 @@ class Player:
             m=self.context_motion
             acting=(pico2d.SDLK_LEFT in self.pressed_keys or pico2d.SDLK_RIGHT in self.pressed_keys
                     or self.jump_requested or self.attack_requested or self.flash_requested or self.light_requested
-                    or self.heavy_start_requested or self.interaction_requested or self.weapon_change_requested
+                    or self.heavy_start_requested or self.dash_requested or self.interaction_requested or self.weapon_change_requested
                     or self.use_medkit_requested or self.bomb_start_requested)
             if m.interruptible and acting or not m.update(delta_time):self.context_motion=None
         self.heavy_cooldown=max(0,self.heavy_cooldown-delta_time)
+        self.dash_cooldown=max(0,self.dash_cooldown-max(0,delta_time))
         self.halo_cooldown=max(0,self.halo_cooldown-max(0,delta_time))
         self.carbine_cooldown=max(0,self.carbine_cooldown-max(0,delta_time))
         self.item_effects.update(delta_time)
@@ -723,9 +754,11 @@ class Player:
             self._install_light(regions)
             self.flash_requested = False
             self.attack_requested = False
+            self.dash_requested = False
         elif self.flash_requested:
             self._cast_flash()
             self.attack_requested = False
+            self.dash_requested = False
         self.light_requested = False
         self.flash_requested = False
         self._update_bomb_aim(delta_time)
@@ -735,7 +768,7 @@ class Player:
                 self.use_selected_item(slot)
             self.use_medkit_requested = False
             self.requested_item = None
-        self._request_attack(combo_open)
+        if not self._request_dash():self._request_attack(combo_open)
         self._update_halo_aim(delta_time)
         self.attack_requested = False
         if self.jump_requested and not self.is_attacking and self.light_cast <= 0:
@@ -839,6 +872,8 @@ class Player:
                 data, image = self.flash_data, self.flash_image
             elif state == 'air_attack':
                 data, image = self.air_attack_data, self.air_attack_image
+            elif self.attack_kind=='dash':
+                data,image=self.dash_attack_data,self.dash_attack_image
             elif self.attack_stage==3:
                 data,image=self.spin_attack_data,self.spin_attack_image
             elif self.attack_stage == 2:
@@ -846,11 +881,8 @@ class Player:
             else:
                 data, image = self.attack_data, self.attack_image
             index = 0 if state == 'bomb_aim' else self.attack_frame
-            if self.finisher_motion is not None:
-                if self.finisher_motion.travel == 0:
-                    index = 0 if index < 2 else 6 if index < 4 else 7
-                else:
-                    index = DASH_SPRITE_FRAMES[index]
+            if self.finisher_motion is not None and self.finisher_motion.travel == 0:
+                index = 0 if index < 2 else 2 if index < 4 else 7
             frame = data['frames'][index]
             left, bottom, width, height = frame['rect']
             feet_x, feet_y = frame['feet']
@@ -889,8 +921,6 @@ class Player:
         angle = self.attack_lean
         face = self.face_dir
         move = self.finisher_motion
-        if move is not None and move.travel and RETURN <= self.attack_elapsed < ARRIVE+.02:
-            face = move.strike_direction
         dx, dy = center_offset * face, (height / 2 - feet_y) * scale
         # 셀 중심이 아니라 발을 회전축으로 삼아 기울어져도 바닥이 흔들리지 않는다.
         body_draw_args=(
@@ -929,13 +959,16 @@ class Player:
         if self.attack_kind=='heavy':
             if not self.is_attacking or not .18<=self.attack_elapsed<.31:return None
             return power_strike.attack_box(self.x,self.feet_y,self.face_dir,self.solids)
-        if self.attack_kind=='ground' and self.attack_stage==3:
+        if self.attack_kind=='dash':
             move = self.finisher_motion
             if move is None or move.travel is None or not self.is_attacking:return None
             if move.travel:
-                if not (TAKEOFF <= self.attack_elapsed <= .34 or RETURN <= self.attack_elapsed <= ARRIVE+.02):return None
+                if not (TAKEOFF <= self.attack_elapsed <= TURN+.02 or RETURN <= self.attack_elapsed <= ARRIVE+.02):return None
             elif not .20 <= self.attack_elapsed < .34:return None
             return dash_slash_box(self.x,move,self.solids)
+        if self.attack_kind=='ground' and self.attack_stage==3:
+            if not self.is_attacking or not .20<=self.attack_elapsed<.46:return None
+            return spin_box(self.x,self.feet_y,self.solids)
         if self.attack_kind == 'upper':
             if not self.is_attacking or not .12 <= self.attack_elapsed < .24:return None
             box=front_box(self.x,self.face_dir,4,84,self.feet_y+44,self.feet_y+156,self.solids)
@@ -967,14 +1000,17 @@ class Player:
         return identity
 
     def get_attack_targets(self,targets):
-        if self.attack_kind!='ground' or self.attack_stage!=3:
+        move=self.finisher_motion
+        spin=self.attack_kind=='ground' and self.attack_stage==3
+        if move is None and not spin:
             identity=self.get_attack_target(targets)
             return [] if identity is None else [identity]
         area=self.get_attack_box()
         if area is None:return []
-        move=self.finisher_motion
-        hits=[identity for identity,box in targets if identity not in self.attack_hits and move.can_retry(identity,box)
-              and abs(box[1]-move.floor_y)<=32 and overlaps(area,box)]
+        floor_y=move.floor_y if move else self.feet_y
+        hits=[identity for identity,box in targets if identity not in self.attack_hits
+              and abs(box[1]-floor_y)<=32 and overlaps(area,box)
+              and (move is None or move.can_retry(identity,box))]
         self.attack_hits.update(hits)
         return hits
 
@@ -1004,9 +1040,11 @@ class Player:
         self.cancel_bomb_aim()
         self.cancel_halo_aim()
         self.cancel_heavy_charge()
+        if self.finisher_motion is not None:self.dash_cooldown=DASH_COOLDOWN
         self.attack_elapsed = None
         self.finisher_motion=None
         self.attack_requested = False
+        self.dash_requested = False
         self.flash_pending = False
         self.flash_requested = False
         self.combo_window = 0.0
@@ -1035,6 +1073,7 @@ class Player:
         self.reward_popups.clear()
         heavy_cooling=self.heavy_charge is not None or self.attack_kind=='heavy' or self.heavy_cooldown>0
         self.heavy_cooldown=power_strike.COOLDOWN if invulnerability>0 and heavy_cooling else 0
+        self.dash_cooldown=DASH_COOLDOWN if invulnerability>0 and (self.dash_cooldown>0 or self.finisher_motion) else 0.
         cooling=self.halo is not None or self.halo_cooldown>0
         self.halo_cooldown=HALO_COOLDOWN if invulnerability>0 and cooling else 0
         self.hit_pause.reset()

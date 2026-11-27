@@ -5,7 +5,7 @@ from math import cos, sin, pi
 import pico2d
 
 from effects import blended, glow, polygon
-from light_sword import SWORD_REACH, sword_box, dash_slash_box
+from light_sword import SWORD_REACH, SPIN_REACH, sword_box, spin_box, dash_slash_box
 from sword_motion import TAKEOFF, TURN, RETURN, ARRIVE
 
 
@@ -28,6 +28,12 @@ def stroke_state(player):
 def draw_sword_stroke(player, camera_x=0):
     if player.finisher_motion is not None:
         draw_dash_stroke(player,camera_x)
+        return
+    if player.is_attacking and player.attack_kind=='ground' and player.attack_stage==3:
+        elapsed=player.attack_elapsed
+        if .20<=elapsed<.56:
+            bounds=spin_box(player.x,player.feet_y,player.solids)
+            if bounds:draw_spin_stroke(player,camera_x,bounds,min(1,(elapsed-.20)/.26),min(1,(.56-elapsed)/.10))
         return
     state = stroke_state(player)
     if state is None or state[0] is None:
@@ -64,6 +70,27 @@ def draw_sword_stroke(player, camera_x=0):
         tip=angle*pi/180
         glow(x+player.face_dir*cos(tip)*(radius-4),y+sin(tip)*(radius-4),
              13 if rising else 10,(255,222,148),alpha=140*opacity)
+
+
+def draw_spin_stroke(player,camera_x,bounds,progress,opacity):
+    left,bottom,right,top=bounds
+    x,y=player.x-camera_x,player.feet_y+48
+    angle=pi+2*pi*progress
+    # 낮고 넓은 궤적이 허리 주위를 한 바퀴 돌고 바로 사라진다.
+    with blended((left-camera_x,bottom,right-camera_x,top)):
+        for i in range(40):
+            t0,t1=i/40,(i+1)/40
+            a=angle-(1-t0)*pi*.85;b=angle-(1-t1)*pi*.85
+            for width,alpha,color in ((12,75,(234,150,53)),(6,160,(255,212,118)),(2,225,(255,247,209))):
+                r=SPIN_REACH
+                taper=sin(pi*(t0+t1)/2)**.6
+                points=((x+player.face_dir*cos(a)*(r-width*taper),y+sin(a)*(r-width*taper)*.42),
+                        (x+player.face_dir*cos(a)*r,y+sin(a)*r*.42),
+                        (x+player.face_dir*cos(b)*r,y+sin(b)*r*.42),
+                        (x+player.face_dir*cos(b)*(r-width*taper),y+sin(b)*(r-width*taper)*.42))
+                polygon(points,color,alpha*opacity*(.2+.8*taper))
+        glow(x+player.face_dir*cos(angle)*SPIN_REACH,y+sin(angle)*SPIN_REACH*.42,
+             14,(255,222,155),alpha=135*opacity)
 
 
 def draw_dash_echoes(player,image,draw_args):

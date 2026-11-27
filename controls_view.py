@@ -32,8 +32,7 @@ def weapon_status(player):
     if player.weapon!='ring':
         if player.heavy_charge is not None:
             return ('충전 완료 · D 놓기' if player.heavy_charge.ready else '강공격 충전 중'),(245,211,139)
-        if player.heavy_cooldown>0:return f'D 대기 {player.heavy_cooldown:.1f}초 · W 연격',(159,178,193)
-        return 'W 연격 · ↑ W 대공',(159,178,193)
+        return 'W 연격 · ↑W',(159,178,193)
     if player.halo is not None and player.halo.active:
         return '비행 중 · 복귀 후 1초 대기',(220,189,123)
     if player.halo_cooldown>0:
@@ -48,7 +47,7 @@ def keycap(key,label,x,y,small,key_font,width=50):
     pico2d.draw_rectangle(x,y-11,x+width,y+11,76,91,105)
     # 고정 폭 키 이름을 가운데 배치한다. 라벨 시작점도 모든 열에서 같다.
     key_font.draw(x+max(5,(width-len(key)*7)/2),y,key,(225,233,240))
-    small.draw(x+60,y,label,(191,205,216))
+    small.draw(x+width+10,y,label,(191,205,216))
 
 
 def draw_controls(player,font):
@@ -58,7 +57,11 @@ def draw_controls(player,font):
     font.draw(20,82,dict(sword='광검',ring='광륜',carbine='축전총')[player.weapon],(239,219,176))
     status,color=weapon_status(player)
     small.draw(88,82,status,color)
-    if player.weapon=='sword':keycap('D','충전 강공격',304,82,small,key_font)
+    if player.weapon=='sword':
+        dash_label=f'{ceil(player.dash_cooldown*10)/10:.1f}초' if player.dash_cooldown>0 else '왕복 베기'
+        keycap('S',dash_label,207,82,small,key_font,width=32)
+        heavy_label=f'충전 {ceil(player.heavy_cooldown*10)/10:.1f}초' if player.heavy_cooldown>0 else '충전 강공격'
+        keycap('D',heavy_label,319,82,small,key_font,width=32)
     if player.ring_unlocked or player.carbine_unlocked:keycap('A','무기 전환',446,82,small,key_font)
     aiming=player.halo_aim is not None or player.bomb_aim is not None
     if aiming:

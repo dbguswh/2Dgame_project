@@ -1,7 +1,10 @@
 import unittest
 from unittest.mock import Mock,patch
 
+import pico2d
 from player import Player
+from tests.test_ground_combo import key,tap
+from sword_motion import BASE_TRAVEL,COOLDOWN
 from physics import Solid
 
 
@@ -11,7 +14,8 @@ class AcrobatMotionTests(unittest.TestCase):
         loader.start();self.addCleanup(loader.stop)
 
     def run_attack(self,p,solids,fps=120):
-        p._begin_attack(3)
+        tap(p,pico2d.SDLK_s)
+        p.update(0,960,solids)
         positions=[]
         for _ in range(fps):
             p.update(1/fps,960,solids)
@@ -22,7 +26,7 @@ class AcrobatMotionTests(unittest.TestCase):
         for fps in (30,60,120):
             p=Player(400,96)
             positions=self.run_attack(p,[Solid(0,0,960,96)],fps)
-            self.assertAlmostEqual(max(x for x,_ in positions),512,delta=.01)
+            self.assertAlmostEqual(max(x for x,_ in positions),400+BASE_TRAVEL,delta=.01)
             self.assertAlmostEqual(p.x,400,delta=.01)
             self.assertEqual(p.feet_y,96)
             self.assertTrue(p.motion.on_ground)
@@ -32,7 +36,7 @@ class AcrobatMotionTests(unittest.TestCase):
     def test_left_step_is_mirrored(self):
         p=Player(400,96);p.face_dir=p.combo_direction=-1
         positions=self.run_attack(p,[Solid(0,0,960,96)])
-        self.assertAlmostEqual(min(x for x,_ in positions),288,delta=.01)
+        self.assertAlmostEqual(min(x for x,_ in positions),400-BASE_TRAVEL,delta=.01)
         self.assertAlmostEqual(p.x,400,delta=.01)
 
     def test_ledge_end_uses_standing_slash(self):
@@ -54,36 +58,56 @@ class AcrobatMotionTests(unittest.TestCase):
     def test_distant_enemy_clearance_mirrors_and_stays_within_same_platform(self):
         for direction in (1,-1):
             p=Player(400,96);p.face_dir=p.combo_direction=direction
-            p._begin_attack(3)
-            enemy_x=400+direction*142
+            tap(p,pico2d.SDLK_s)
+            enemy_x=400+direction*210
             target=(enemy_x-24,96,enemy_x+24,184)
             solids=[Solid(250,0,550,96)]
-            for _ in range(39):p.update(1/120,960,solids,dash_targets=[target])
-            self.assertAlmostEqual(p.x,400+direction*112)
+            for _ in range(46):p.update(1/120,960,solids,dash_targets=[target])
+            self.assertAlmostEqual(p.x,400+direction*138)
 
             p=Player(400,96);p.face_dir=p.combo_direction=direction
-            p._begin_attack(3)
-            for _ in range(39):p.update(1/120,960,dash_targets=[target])
+            tap(p,pico2d.SDLK_s)
+            for _ in range(46):p.update(1/120,960,dash_targets=[target])
             edge = p.x-direction*p.motion.width/2
             self.assertGreater((edge-enemy_x)*direction,24)
             for _ in range(90):p.update(1/120,960,dash_targets=[target])
             self.assertAlmostEqual(p.x,400)
 
     def test_damage_stops_scripted_step_but_gravity_continues(self):
-        p=Player(400,96);p._begin_attack(3)
+        p=Player(400,96);tap(p,pico2d.SDLK_s)
         for _ in range(30):p.update(1/120,960)
         x=p.x
         self.assertGreater(p.feet_y,96)
         p.take_damage()
+        self.assertEqual(p.dash_cooldown,COOLDOWN)
         for _ in range(120):p.update(1/120,960)
         self.assertIsNone(p.finisher_motion)
         self.assertAlmostEqual(p.x,x)
         self.assertEqual(p.feet_y,96)
 
     def test_airborne_hit_uses_origin_floor_to_exclude_other_floor(self):
-        p=Player(400,96);p._begin_attack(3)
+        p=Player(400,96);tap(p,pico2d.SDLK_s)
         for _ in range(30):p.update(1/120,960)
         self.assertGreater(p.feet_y,96)
         x=p.x
         self.assertEqual(p.get_attack_targets([('floor',(x+5,96,x+29,184)),
                                                ('upstairs',(x+5,144,x+29,232))]),['floor'])
+
+    def test_s_requires_a_fresh_press_ground_and_sword(self):
+        p=Player(400,96)
+        p.weapon='ring'
+        tap(p,pico2d.SDLK_s);p.update(0,960)
+        self.assertIsNone(p.finisher_motion)
+        p.weapon='sword';p.motion.jump()
+        tap(p,pico2d.SDLK_s);p.update(0,960)
+        self.assertIsNone(p.finisher_motion)
+
+        for _ in range(120):p.update(1/120,960)
+        key(p,pico2d.SDLK_s);p.update(0,960)
+        self.assertEqual(p.attack_kind,'dash')
+        for _ in range(480):p.update(1/120,960)
+        self.assertFalse(p.is_attacking)
+        self.assertEqual(p.dash_cooldown,0)
+        self.assertEqual(p.attack_id,1)
+        key(p,pico2d.SDLK_s,False);tap(p,pico2d.SDLK_s);p.update(0,960)
+        self.assertEqual(p.attack_id,2)

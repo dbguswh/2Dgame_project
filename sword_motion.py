@@ -1,4 +1,4 @@
-"""광검 3타는 실제 이동으로 적을 지나쳐 출발점으로 돌아온다."""
+"""S 왕복 베기는 실제 이동으로 적을 지나쳐 출발점으로 돌아온다."""
 
 from dataclasses import dataclass, field
 from math import sqrt
@@ -6,12 +6,13 @@ from math import sqrt
 from physics import GRAVITY
 
 TAKEOFF = .14
-TURN = .32
-RETURN = .44
-ARRIVE = .65
+TURN = .36
+RETURN = .48
+ARRIVE = .73
+COOLDOWN = 2.2
 HOP_HEIGHT = 14
-BASE_TRAVEL = 112
-MAX_TRAVEL = 208
+BASE_TRAVEL = 152
+MAX_TRAVEL = 272
 MIN_TRAVEL = 24
 PASS_CLEARANCE = 24
 

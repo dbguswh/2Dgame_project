@@ -30,13 +30,14 @@ class SpinFinisherTests(unittest.TestCase):
         self.tick(.25)
         self.assertEqual(self.p.attack_stage,3)
 
-    def test_three_fresh_presses_chain_and_block_manual_movement_before_takeoff(self):
+    def test_three_w_presses_chain_and_stay_in_place(self):
         self.combo()
         key(self.p,pico2d.SDLK_LEFT)
         tap(self.p,pico2d.SDLK_SPACE)
         self.tick(.1)
         self.assertEqual((self.p.x,self.p.feet_y,self.p.face_dir),(400,96,1))
         self.assertEqual(self.p.battery,100)
+        self.assertIsNone(self.p.finisher_motion)
         self.assertEqual(self.p.attack_id,3)
         self.assertEqual(self.p.health,3)
 
@@ -51,7 +52,7 @@ class SpinFinisherTests(unittest.TestCase):
         self.assertEqual((self.p.attack_id,self.p.attack_stage),(4,1))
 
     def test_path_hits_multiple_targets_once_but_other_side_and_floor_are_safe(self):
-        self.p._begin_attack(3)
+        tap(self.p,pico2d.SDLK_s)
         targets=[('behind',(330,96,354,184)),('near',(438,96,462,184)),
                  ('far',(474,96,498,184)),('other-floor',(450,144,474,232))]
         hits=[]
@@ -64,7 +65,7 @@ class SpinFinisherTests(unittest.TestCase):
         solids=[Solid(0,0,960,96),Solid(440,96,460,250),Solid(340,96,360,250),Solid(360,170,440,190)]
         for direction in (1,-1):
             self.p=Player(400,96);self.p.face_dir=self.p.combo_direction=direction
-            self.p._begin_attack(3)
+            tap(self.p,pico2d.SDLK_s)
             for _ in range(25):self.p.update(.01,960,solids)
             left,bottom,right,top=self.p.get_attack_box()
             self.assertEqual((bottom,top),(108,170))
@@ -74,7 +75,7 @@ class SpinFinisherTests(unittest.TestCase):
             self.assertEqual(self.p.get_attack_targets(targets),[])
 
     def test_windup_linger_and_damage_cancel_cannot_deal_damage(self):
-        self.p._begin_attack(3);self.tick(.1)
+        tap(self.p,pico2d.SDLK_s);self.tick(.1)
         self.assertIsNone(self.p.get_attack_box())
         self.tick(.12);self.assertIsNotNone(self.p.get_attack_box())
         self.p.take_damage()
@@ -86,7 +87,7 @@ class SpinFinisherTests(unittest.TestCase):
         s.solids=[Solid(0,0,960,96)]
         enemies=[Shade(x,96,identity=str(x),combat_bounds=(0,960)) for x in (450,490)]
         for enemy in enemies:enemy.update=Mock()
-        self.p._begin_attack(3)
+        tap(self.p,pico2d.SDLK_s)
         for _ in range(100):update_world(.01,self.p,enemies,s)
         self.assertEqual([e.health for e in enemies],[65,65])
         self.assertAlmostEqual(self.p.x,400)
@@ -95,7 +96,7 @@ class SpinFinisherTests(unittest.TestCase):
         s=Stage();s.solids=[Solid(0,0,960,96)]
         enemy=Brute(470,96,identity='guard',combat_bounds=(0,960));enemy.face_dir=-1
         enemy.update=Mock()  # Keep the guard facing the original threat throughout the swing.
-        self.p._begin_attack(3)
+        tap(self.p,pico2d.SDLK_s)
         for _ in range(32):update_world(.01,self.p,[enemy],s)
         self.assertEqual(enemy.health,140)
         self.assertGreater(self.p.x,enemy.x)
@@ -104,10 +105,10 @@ class SpinFinisherTests(unittest.TestCase):
         self.assertEqual(enemy.knockback_direction,-1)
 
     def test_new_sprite_pose_mirrors_and_keeps_body_anchored(self):
-        self.p._begin_attack(3);self.p.attack_elapsed=.25
+        tap(self.p,pico2d.SDLK_s);self.p.update(0,960);self.p.attack_elapsed=.25
         body=self.p.get_bb()
         for direction in (1,-1):
             self.p.face_dir=direction;self.p.draw(100)
-            args=self.p.spin_attack_image.clip_composite_draw.call_args.args
+            args=self.p.dash_attack_image.clip_composite_draw.call_args.args
             self.assertEqual(args[5],'h' if direction<0 else '')
             self.assertEqual(self.p.get_bb(),body)

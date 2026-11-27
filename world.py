@@ -100,12 +100,15 @@ def update_world(delta_time, player, enemies, stage, records=None):
         if enemy.alive and enemy.identity in targets:
             breaker=player.attack_kind=='heavy'
             dash=player.finisher_motion
-            heavy = player.attack_kind == 'ground' and player.attack_stage in (2,3)
-            direction=dash.strike_direction if dash else player.face_dir
+            spin=player.attack_kind=='ground' and player.attack_stage==3
+            heavy = dash is not None or player.attack_kind == 'ground' and player.attack_stage in (2,3)
+            direction = player.face_dir
+            if dash:direction=dash.strike_direction
+            elif spin:direction=1 if enemy.x>=player.x else -1
             attack, body = player.get_attack_box(), enemy.get_bb()
             point = ((max(attack[0], body[0]) + min(attack[2], body[2])) / 2,
                      (max(attack[1], body[1]) + min(attack[3], body[3])) / 2)
-            style='breaker' if breaker else 'dash' if dash else 'air' if player.attack_kind=='air' else 'rising' if heavy else 'horizontal'
+            style='breaker' if breaker else 'dash' if dash else 'spin' if spin else 'air' if player.attack_kind=='air' else 'rising' if heavy else 'horizontal'
             if not enemy.receive_weapon(direction,point,style,heavy,damage_multiplier=player.item_effects.damage_multiplier):
                 if dash and not dash.returning:
                     player.attack_hits.discard(enemy.identity)
