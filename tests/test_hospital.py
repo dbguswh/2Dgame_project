@@ -198,20 +198,36 @@ class HospitalTests(unittest.TestCase):
         for _ in range(120):m.step(1/120,0,self.s.solids,self.s.width)
         self.assertEqual(m.feet_y,96)
 
-    def test_b_stairs_reach_upper_module_and_ground_drop_has_recovery_route(self):
+    def test_b_upper_module_requires_lift_and_ground_drop_can_return_to_call(self):
         m=Motion(1800,96);m.jump()
         for _ in range(100):m.step(1/120,1,self.s.solids,self.s.width,speed=RUN_SPEED*1.3)
         self.assertLessEqual(m.x,self.s.doors['B'].solid.left-12)
         self.s.installed['A']=True;self.s.circuit='B';self.s.update(.55)
         m=Motion(2112,96)
-        for x,y,takeoff in ((2176,144,2112),(2288,192,2224),(2384,240,2320),(2480,288,2416)):
-            self.walk(m,takeoff);self.hop(m,x,y)
+        self.hop(m,2192,144)
+        self.assertTrue(m.jump())
+        height = m.feet_y
+        for _ in range(180):
+            m.step(1/120,1 if m.x<2480 else 0,self.s.solids,self.s.width,speed=RUN_SPEED*1.3)
+            height = max(height,m.feet_y)
+        self.assertLess(height,self.s.transfer_pieces[1].top)
+        self.at(m.x,m.feet_y)
+        self.assertEqual(self.s.navigation_target(self.p)[:2], (1792,96))
+
+        self.interact((1792,96));self.s.update(1.5)
+        self.assertEqual(self.p.feet_y,288)
+        m=self.p.motion
+        self.walk(m,2192)
+        for _ in range(40):m.step(1/120,0,self.s.solids,self.s.width)
+        self.assertEqual(m.feet_y,240)
+        self.hop(m,2288,288)
         self.walk(m,2608);self.hop(m,2672,336)
         self.walk(m,2816);self.at(m.x,m.feet_y);self.take('B')
         self.assertTrue(self.s.parts['B'])
-        # 상층 아래는 벽이 아닌 통과 발판이므로 아래층으로 나와 계단에 복귀한다.
+        # 상층 아래로 내려가면 낮은 엄폐물을 건너 다시 승강대로 돌아올 수 있다.
         m=Motion(2800,96);self.walk(m,2272);self.hop(m,2208,144)
-        self.assertEqual(m.feet_y,144)
+        self.walk(m,1792)
+        self.assertEqual(m.feet_y,96)
 
 
 if __name__ == '__main__':

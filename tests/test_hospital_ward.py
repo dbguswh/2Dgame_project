@@ -35,7 +35,7 @@ class HospitalWardTests(unittest.TestCase):
     def test_lower_passage_under_shutter_remains_walkable(self):
         m=Motion(720,96)
         for _ in range(300):
-            if 500<m.x<530 and m.on_ground:m.jump()
+            if 534<m.x<562 and m.on_ground:m.jump()
             m.step(1/120,-1 if m.x>448 else 0,self.s.solids,self.s.width)
         self.assertLess(m.x,460);self.assertEqual(m.feet_y,96)
 

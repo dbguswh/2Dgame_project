@@ -63,18 +63,17 @@ class HospitalStage(Stage):
                               Solid(608,224,688,240,True))
         self.archive_gallery = Solid(64,268,608,288,True)
         self.archive_pieces=(self.archive_gallery,)
-        self.ward_cover=Solid(352,96,416,128)
-        self.ward_screen=Solid(464,96,496,128)
+        # 실제 충돌이 있는 운반대는 그려진 병상 사이의 빈 통로에만 둔다.
+        self.ward_cover=Solid(472,96,524,128)
         self.battle_trolley=Solid(2640,288,2704,336)
-        self.enemy_step_obstacles=(self.ward_cover,self.ward_screen,self.battle_trolley)
-        self.maintenance_ledges = (Solid(2144,96,2240,144), Solid(2240,176,2336,192,True),
-                                   Solid(2336,224,2432,240,True))
+        self.maintenance_cover = Solid(2144,96,2240,144)
+        self.enemy_step_obstacles=(self.ward_cover,self.maintenance_cover,self.battle_trolley)
         self.maintenance_gallery = Solid(2432,268,2848,288,True)
-        self.cover_solids = (self.ascent_ledges[0],self.maintenance_ledges[0],self.ward_cover,
-                             self.ward_screen,self.battle_trolley)
+        self.cover_solids = (self.ascent_ledges[0],self.maintenance_cover,self.ward_cover,
+                             self.battle_trolley)
         self.base_solids = [Solid(0, 0, self.width, 96), *self.ascent_ledges,
-                            *self.archive_pieces,self.ward_cover,*self.maintenance_ledges,self.maintenance_gallery,
-                            *self.transfer_pieces,self.ward_screen,self.battle_trolley]
+                            *self.archive_pieces,self.ward_cover,self.maintenance_cover,
+                            self.maintenance_gallery,*self.transfer_pieces,self.battle_trolley]
         self.light_regions = [LightRegion(0,96,1152,540), LightRegion(1152,96,1344,540),
                               LightRegion(1344,96,1664,540), LightRegion(1664,96,1920,540),
                               LightRegion(1920,96,2880,540)]
@@ -368,13 +367,22 @@ class HospitalStage(Stage):
         if kind=='repair' and not self.carried_key:return None
         if kind=='exit':return None
         labels = {'ward':'E: 비상전원' if self.ward.guard_cleared else '표식 침입자 처치 필요',
-                  'ride':'E: 이송 승강대 이동',
-                  'call': 'E: 이송 승강대 호출' if self.installed['A'] else 'A 구역 복구 후 가동',
                   'terminal': 'E: 진입 전원 확인',
                   'repair': 'E: 부품 설치',
                   'cache': 'E: 선택 보급고 · 조각 +1',
                   'exit': 'E: 변전소로 이동'}
-        if kind == 'part':
+        if kind == 'ride':
+            label = 'E: 2층으로 올라가기' if self.lift.y == self.lift.lower_y else 'E: 1층으로 내려가기'
+        elif kind == 'call':
+            if not self.installed['A']:
+                label = 'A 구역 복구 후 가동'
+            elif self.lift.moving:
+                label = '이송 승강대 이동 중'
+            elif self.lift.y == position[1]:
+                label = '승강대 위에서 E로 이동'
+            else:
+                label = 'E: 이송 승강대 호출'
+        elif kind == 'part':
             label=(f'E: {"전력 퓨즈" if obj=="A" else "전원 모듈"} 회수·운반'
                    if self.room_cleared[obj] else '표식 침입자 처치 필요')
         elif kind == 'supply':
@@ -407,15 +415,17 @@ class HospitalStage(Stage):
         if self.carried_key:return (*self.fixture_position,'중앙 복구 장치')
         key=self.circuit
         if key=='A' and not self.ward.activated:return (*self.ward.power_position,'격리 병동 비상전원')
-        if key=='B' and player.feet_y<280 and player.x<2144:
-            if not self.lift.moving and abs(self.lift.y-96)>8:return (*self.call_positions[0],'이송 승강대 호출')
-            return (self.lift.x,96,'이송 승강대 · 플랫폼 위 E')
-        if key=='B' and 2112<=player.x<2240 and player.feet_y>=192:
-            return (2288,288,'연결 발판을 건너 정비실로')
-        if player.feet_y<280:
-            route=((816,144),(704,192),(656,240),(576,288)) if key=='A' else ((2192,144),(2288,192),(2384,240),(2480,288))
+        if key=='B':
+            if player.feet_y < self.transfer_pieces[1].top - 8:
+                if not self.lift.moving and self.lift.y != self.lift.lower_y:
+                    return (*self.call_positions[0], '이송 승강대 호출')
+                return (self.lift.x, self.lift.lower_y, '이송 승강대 · 플랫폼 위 E')
+            if 2112 <= player.x < 2240:
+                return (2288,288,'연결 발판을 건너 정비실로')
+        if key=='A' and player.feet_y<280:
+            route=((816,144),(704,192),(656,240),(576,288))
             x,y=next(((x,y) for x,y in route if y>player.feet_y+8),route[-1])
-            return x,y,'A 의료 창고 · 계단 위' if key=='A' else 'B 응급 정비실 · 계단 위'
+            return x,y,'A 의료 창고 · 계단 위'
         x,y=self.part_positions[key]
         return x,y-16,'A 전력 퓨즈' if key=='A' else 'B 전원 모듈'
 

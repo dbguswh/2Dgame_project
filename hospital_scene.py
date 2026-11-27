@@ -26,6 +26,8 @@ class HospitalScene:
         # 창고 아래층에는 병실을 보여 의료 시설이라는 장소와 층 구분을 읽게 한다.
         if camera_x<752:
             self.image.clip_draw(*self.data['frames']['ward'],376-camera_x,190,752,188)
+            with blended():
+                pico2d.draw_rectangle(-camera_x,96,752-camera_x,277,12,24,29,a=68,filled=True)
         for region in stage.fixed_light_regions:
             a, b = max(0, region.left-camera_x), min(width, region.right-camera_x)
             if a < b:

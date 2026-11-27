@@ -2,7 +2,7 @@
 import json
 from pathlib import Path
 import pico2d
-from effects import blended,glow
+from effects import blended,glow,segment
 
 ROOT=Path(__file__).resolve().parent/'assets/images/environments'
 _asset=None
@@ -82,9 +82,15 @@ def draw_switch(x,y,opened):
 
 
 def draw_trolley(solid,camera_x):
-    # 바퀴는 바닥에, 상판은 실제 충돌 높이에 맞춘다.
-    draw_sprite('trolley',(solid.left+solid.right)/2-camera_x,solid.bottom,
-                (solid.top-solid.bottom)*1.20,solid.right-solid.left)
+    left, right = solid.left - camera_x, solid.right - camera_x
+    top = solid.top
+    draw_sprite('trolley',(left+right)/2,solid.bottom,top-solid.bottom,right-left)
+    # 상판을 실제 충돌 높이에 맞추고, 배경 병상과 다른 모서리·안전 표식을 둔다.
+    pico2d.draw_rectangle(left,top-6,right,top,58,72,76,filled=True)
+    segment((left,top),(right,top),(201,189,146),2)
+    for x in (left+7,right-11):
+        segment((x,top-6),(x+4,top-1),(231,188,111),2)
+    segment((left+2,solid.bottom+2),(right-2,solid.bottom+2),(94,117,122),2)
 
 
 def draw_supply_dock(box,camera_x):

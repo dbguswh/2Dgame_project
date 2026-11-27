@@ -14,15 +14,15 @@ def route(stage,key):
         return [stage.fixture_position,stage.call_positions[0],(stage.lift.x,96),
                 (stage.lift.x,288),(1936,288),(2112,288),(2192,240),(2288,288),(2480,288),
                 (stage.part_positions['B'][0],288)]
-    ledges=stage.ascent_ledges if key=='A' else stage.maintenance_ledges
-    gallery=stage.archive_gallery if key=='A' else stage.maintenance_gallery
+    ledges=stage.ascent_ledges
+    gallery=stage.archive_gallery
     end=stage.part_positions[key]
-    near=ledges[0].right+40 if key=='A' else ledges[0].left-40
     start=stage.doors[key].x
-    if key=='A' and not stage.ward.activated:
-        return [stage.fixture_position,(start,96),(704,96),(448,96),(384,128),(304,96),stage.ward.power_position]
-    far=gallery.right-24 if key=='A' else gallery.left+24
-    approach=[stage.ward.power_position,(304,96),(384,128),(448,96),(704,96)] if key=='A' else [(stage.fixture_position[0],96),(start,96),(near,96)]
+    cover_x = (stage.ward_cover.left + stage.ward_cover.right) / 2
+    if not stage.ward.activated:
+        return [stage.fixture_position,(start,96),(704,96),(cover_x,stage.ward_cover.top),(304,96),stage.ward.power_position]
+    far=gallery.right-24
+    approach=[stage.ward.power_position,(304,96),(cover_x,stage.ward_cover.top),(704,96)]
     return [*approach,*[( (s.left+s.right)/2,s.top) for s in ledges],
             (far,gallery.top),(end[0],end[1]-16)]
 
@@ -33,7 +33,7 @@ def path_active(stage,key):
 
 def draw_structure(stage,camera_x,width):
     # 상층의 병실 기둥은 뒤쪽 장식이고 실제 발판 상판은 기존 충돌선과 일치한다.
-    for key,gallery in (('A',stage.archive_gallery),('B',stage.maintenance_gallery)):
+    for gallery in (stage.archive_gallery, stage.maintenance_gallery):
         a,b,y=gallery.left-camera_x,gallery.right-camera_x,gallery.top
         if b<0 or a>width:continue
         for wx in range(int(gallery.left)+32,int(gallery.right),128):
@@ -43,12 +43,10 @@ def draw_structure(stage,camera_x,width):
             segment((x-3,98),(x-3,y-16),(81,109,113),2)
             segment((x-14,y-16),(x+14,y-16),(119,136,130),4)
         # 상승 구간의 받침은 아래쪽에서 이어지고 점프해야 하는 틈은 비워 둔다.
-        ledges=stage.ascent_ledges if key=='A' else stage.maintenance_ledges
-        direction=-1 if key=='A' else 1
-        for solid in ledges[1:]:
-            x=(solid.left+solid.right)/2-camera_x
-            segment((x-direction*22,solid.top-14),(x-direction*54,solid.top-53),(37,56,65),8)
-            segment((x-direction*22,solid.top-14),(x-direction*54,solid.top-53),(105,129,130),2)
+    for solid in stage.ascent_ledges[1:]:
+        x=(solid.left+solid.right)/2-camera_x
+        segment((x+22,solid.top-14),(x+54,solid.top-53),(37,56,65),8)
+        segment((x+22,solid.top-14),(x+54,solid.top-53),(105,129,130),2)
     # 중앙의 의료 표식과 두 갈래 배전선. 큰 불투명 안내판을 사용하지 않는다.
     fx,fy=stage.fixture_position;x=fx-camera_x
     if -180<x<width+180:
@@ -115,10 +113,9 @@ def draw_path_signals(stage,player,camera_x,width=960):
     if stage.carried_key or stage.fixture_powered:return
     key=stage.circuit
     if key=='A' and not stage.ward.activated:return
-    ledges=stage.ascent_ledges if key=='A' else stage.maintenance_ledges
-    galleries=stage.archive_pieces if key=='A' else (*stage.transfer_pieces,stage.maintenance_gallery)
+    surfaces = (*stage.ascent_ledges, *stage.archive_pieces) if key=='A' else (*stage.transfer_pieces, stage.maintenance_gallery)
     with blended():
-        for solid in (*ledges,*galleries):
+        for solid in surfaces:
             a,b=max(0,solid.left-camera_x),min(width,solid.right-camera_x)
             if a>=b:continue
             pico2d.draw_line(a,solid.top,b,solid.top,*AMBER,a=110)
