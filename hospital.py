@@ -140,9 +140,9 @@ class HospitalStage(Stage):
 
     def supply_lock_reason(self, box):
         if box.identity=='hospital-b-return-bomb' and not self.parts['B']:
-            return '전원 모듈 회수 후 귀환 보급함 개방'
+            return 'B 전원 모듈 회수 후 개방'
         if box.item == SHIELD and not any(self.installed.values()):
-            return '첫 구역을 복구하면 보호막 보급함 개방'
+            return 'A 구역 복구 후 개방'
         return ''
 
     @property
@@ -362,8 +362,6 @@ class HospitalStage(Stage):
         if target is None:
             return None
         kind, position, obj = target
-        # 잠긴 설비의 상태는 셔터·소켓·표시등으로 보여 주고 상시 설명 문구를 띄우지 않는다.
-        if kind=='supply' and self.supply_lock_reason(obj):return None
         if kind=='repair' and not self.carried_key:return None
         if kind=='exit':return None
         labels = {'ward':'E: 비상전원' if self.ward.guard_cleared else '표식 침입자 처치 필요',

@@ -69,6 +69,10 @@ class Stage:
     def collect_pickups(self, player):
         """각 스테이지의 접촉 획득을 처리한다."""
 
+    def supply_lock_reason(self, box):
+        """진행 조건이 있는 보급함의 개방 안내를 돌려준다."""
+        return ''
+
     def apply_rewards(self, player):
         """완료 조건과 보상 지급 기록을 함께 반영한다."""
 

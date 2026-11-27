@@ -106,9 +106,12 @@ class HospitalBlackoutTests(unittest.TestCase):
     def test_return_supplies_unlock_after_module_and_never_duplicate(self):
         med=next(b for b in self.s.supply_boxes if b.item==MEDKIT)
         bomb=next(b for b in self.s.supply_boxes if b.item==LIGHT_BOMB)
-        self.at((bomb.x,bomb.feet_y));self.s.interact(self.p)
+        self.at((bomb.x,bomb.feet_y))
+        self.assertEqual(self.s.interaction_prompt(self.p)[2], 'B 전원 모듈 회수 후 개방')
+        self.s.interact(self.p)
         self.assertFalse(bomb.opened)
         self.s.parts['B']=True
+        self.assertEqual(self.s.interaction_prompt(self.p)[2], 'E: 광탄 보급함')
         for box in (med,bomb):
             self.at((box.x,box.feet_y));self.s.interact(self.p)
             self.assertTrue(box.opened);self.s.update(.3);self.s.collect_pickups(self.p)

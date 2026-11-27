@@ -5,7 +5,6 @@ from controls_view import fonts
 from effects import blended,glow,segment
 
 GOLD=(242,204,128)
-CYAN=(134,205,218)
 GREEN=(149,224,177)
 NAMES={'A':'의료 창고','B':'응급 정비실'}
 
@@ -56,9 +55,3 @@ def draw_guidance(stage,player,camera_x):
         sx,sy=stage.fixture_position[0]-camera_x,stage.fixture_position[1]
         if -50<sx<1010:
             with blended():glow(sx,sy+75,38,GOLD,alpha=75+sin(stage.visual_time*3)*12,squash=1.4)
-    for box in stage.supply_boxes:
-        bx=box.x-camera_x
-        if not box.opened and 16<bx<944:
-            with blended():
-                glow(bx,box.feet_y+22,19,CYAN,alpha=35)
-                pico2d.draw_line(bx-8,box.feet_y+44,bx+8,box.feet_y+44,*CYAN,a=185)

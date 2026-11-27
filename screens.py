@@ -9,6 +9,7 @@ from physics import camera_offset
 from window import SCREEN_WIDTH, SCREEN_HEIGHT, clear_frame
 from visibility import draw_darkness, draw_navigation, enemy_is_visible
 from item_art import draw_item
+from supply_art import draw_supply_markers,draw_supply_prompt
 from inventory import ITEM_NAMES, LIGHT_BOMB
 from bomb_aim_view import draw_bomb_aim
 from buff_visuals import draw_buffs, draw_buff_timers
@@ -65,6 +66,8 @@ def draw_game(game, font, show_hud=True):
         draw_navigation(stage, player, camera_x, SCREEN_WIDTH)
     draw_doors(stage,camera_x,cues_only=True)
     for box in stage.supply_boxes:box.draw_pickup(camera_x,SCREEN_WIDTH)
+    if show_hud:
+        draw_supply_markers(stage,player,camera_x,SCREEN_WIDTH)
     if game.state != 'TRANSITION' and hasattr(stage,'draw_objective_signals'):
         stage.draw_objective_signals(player,camera_x)
     stage.draw_labels(font, camera_x)
@@ -139,8 +142,12 @@ def draw_game(game, font, show_hud=True):
     prompt = room_hint or stage.interaction_prompt(player)
     if prompt is not None:
         x, y, label = prompt
+        supply = next((box for box in stage.supply_boxes
+                       if not box.opened and (box.x,box.feet_y)==(x,y)),None)
         if room_hint is not None and stage.stage_id=='residential':
             draw_local_interaction(x-camera_x-155,y+106,label,103)
+        elif supply is not None and room_hint is None:
+            draw_supply_prompt(supply,stage.supply_lock_reason(supply),camera_x,SCREEN_WIDTH)
         elif stage.stage_id=='residential' and (box:=stage.nearby_supply(player)) is not None and (x,y)==(box.x,box.feet_y):
             draw_local_interaction(x-camera_x+24,y+100,label.removeprefix('E: '),166)
         elif stage.stage_id == 'hospital' and (x,y) in (*stage.call_positions,(stage.lift.x,stage.lift.y)):

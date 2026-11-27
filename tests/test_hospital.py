@@ -112,9 +112,12 @@ class HospitalTests(unittest.TestCase):
 
     def test_hub_shield_requires_first_part_and_battery_does_not_waste_at_full(self):
         shield = next(b for b in self.s.supply_boxes if b.item == SHIELD)
+        self.at(shield.x, shield.feet_y)
+        self.assertEqual(self.s.interaction_prompt(self.p)[2], 'A 구역 복구 후 개방')
         self.interact((shield.x, shield.feet_y))
         self.assertFalse(shield.opened)
-        self.s.installed['B'] = True
+        self.s.installed['A'] = True
+        self.assertEqual(self.s.interaction_prompt(self.p)[2], 'E: 보호막 팩 보급함')
         self.s.interact(self.p)
         self.assertTrue(shield.opened)
         self.at(self.s.battery_pack_position[0])
