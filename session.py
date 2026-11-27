@@ -301,8 +301,9 @@ class GameSession:
                 self.player.clear_input()
             return
         if self.state=='ROOM':
+            dialogue_was_open=self.side_room.service_open
             self.side_room.update(delta_time,self)
-            self.play_time+=max(0,delta_time)
+            if not dialogue_was_open:self.play_time+=max(0,delta_time)
             return
         if self.state == 'PLAY':
             from discovery_doors import nearby_room

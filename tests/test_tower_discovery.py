@@ -89,7 +89,9 @@ class DiscoveryTests(unittest.TestCase):
         self.assertEqual((self.g.state,self.p.item_effects.attack_remaining),('PAUSED',4.5))
         tap(self.g,pico2d.SDLK_ESCAPE);self.assertEqual(self.g.state,'ROOM')
         self.g.update(2,focused=False);self.assertEqual(self.p.item_effects.attack_remaining,4.5)
-        self.talk();self.g.update(2);self.assertEqual(self.p.item_effects.attack_remaining,4.5)
+        self.talk();clock=self.g.play_time;self.g.update(2)
+        self.assertEqual(self.p.item_effects.attack_remaining,4.5)
+        self.assertEqual(self.g.play_time,clock)
 
     def test_control_repair_pause_return_and_stage_restart(self):
         self.enter(HospitalStage);self.talk();room=self.g.side_room
@@ -178,3 +180,16 @@ class TowerSplitTests(unittest.TestCase):
         s=SubstationStage();s.breakers=[True,True];s.update(.6);m=Motion(2816,288)
         for _ in range(600):m.step(1/120,1 if m.x<3120 else 0,s.solids,s.width)
         self.assertEqual(m.feet_y,144);self.assertLess(abs(m.x-3120),2)
+
+    def test_missed_seal_cut_can_return_to_preparation_charger_after_victory(self):
+        from physics import Motion
+        g=GameSession(TowerStage);g.start_game();p,s=g.player,g.stage;b=g.enemies[0]
+        b.awake=True;b.take_damage(amount=999);s.update_combat_seals(g.enemies)
+        s.boss_started=True;s.arena_gate.progress=0;s.emergency_used=True;s.update(.6)
+        p.battery=0
+        self.assertEqual(s.navigation_target(p)[:2],s.charger_position)
+        m=Motion(3496,96)
+        for _ in range(600):m.step(1/120,-1 if m.x>3032 else 0,s.solids,s.width)
+        self.assertEqual(m.feet_y,96);self.assertLess(abs(m.x-3032),2)
+        p.x,p.feet_y=s.charger_position;p.motion.on_ground=True
+        self.assertTrue(s.interact(p));self.assertEqual(p.battery,p.max_battery)

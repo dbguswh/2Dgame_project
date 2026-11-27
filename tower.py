@@ -53,7 +53,8 @@ class TowerStage(PowerFacilityStage):
     def _target(self, player):
         if (self.controls_locked or not player.motion.on_ground or player.is_attacking or player.light_cast>0):return None
         targets=[('emergency',self.emergency_position,None),('seal',self.seal_position,None)]
-        if not self.boss_started:targets.append(('charger',self.charger_position,None))
+        if not self.boss_started or self.guard_complete('core'):
+            targets.append(('charger',self.charger_position,None))
         targets += [('supply',(b.x,b.feet_y),b) for b in self.supply_boxes if not b.opened]
         candidates=[t for t in targets if abs(player.x-t[1][0])<=36 and abs(player.feet_y-t[1][1])<=8]
         return min(candidates,key=lambda t:abs(player.x-t[1][0]),default=None)
@@ -82,17 +83,28 @@ class TowerStage(PowerFacilityStage):
             text=('병원 제어실 연결 필요' if not player.tower_support_link else
                   '보조전원 사용 완료' if self.support_used else 'E: 병원 보조전원 · 배터리 +40')
             return (*self.support_position,text)
+        target=self._target(player)
+        if target is not None and target[0]=='emergency' and self.emergency_used:
+            return (*self.emergency_position,'사용 완료 · 왼쪽 준비실 충전소 이용')
         return super().interaction_prompt(player)
+
+    def emergency_charge(self,player):
+        if self.emergency_used:
+            player.notice='비상전원 사용 완료 · 왼쪽 준비실에서 충전하세요'
+        else:super().emergency_charge(player)
 
     @property
     def objective(self):
         if not self.boss_started and not self.guard_complete('core'):
             return '중앙 조명탑 · 충전·보급 후 오른쪽 핵실로 진입하세요'
+        if self.guard_complete('core') and not self.core_cut and self.player_battery<10 and self.emergency_used:
+            return '봉인 절단 배터리 부족 · 왼쪽 준비실 충전소에서 보충하세요'
         return super().objective
 
     def navigation_target(self, player):
         if self.guard_complete('core'):
-            if not self.core_cut and player.battery<10:return (*self.emergency_position,'봉인 절단용 비상전원 · E')
+            if not self.core_cut and player.battery<10:
+                return (*self.charger_position,'준비실 충전소 · E') if self.emergency_used else (*self.emergency_position,'봉인 절단용 비상전원 · E')
             return (*self.core_position,'봉인 고리 · 광륜') if not self.core_cut else (*self.seal_position,'빛 주입 단말기 · E')
         return (3504,96,'핵 수호자') if self.boss_started else (3232,96,'최종 핵실 진입')
 

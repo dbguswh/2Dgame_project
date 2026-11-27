@@ -67,7 +67,7 @@ def draw_ascent(game,font,heading):
         segment((x,0),(x,540),(39,57,72),9)
         segment((x+3,0),(x+3,540),(112,126,126),2)
         for i in range(9):
-            y=(i*100+game.transition_elapsed*210)%800-130
+            y=(i*100-game.transition_elapsed*210)%800-130
             segment((x-10,y),(x+10,y),(148,130,91),4)
     for x in (408,552):
         segment((x,360),(x,540),(49,60,66),5)
