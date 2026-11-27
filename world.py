@@ -69,6 +69,8 @@ def update_world(delta_time, player, enemies, stage, records=None):
                 if enemy.receive_weapon(direction,point,'ring',damage_multiplier=player.item_effects.damage_multiplier):
                     ring.hits.add(enemy.identity)
                     player.notice,player.notice_time='광륜 명중',.8
+    from carbine import update_bolts
+    update_bolts(delta_time,player,enemies,stage.solids)
     for bomb in player.bombs:
         bomb.update(delta_time, stage.solids)
         targets = bomb.consume_targets([(e.identity, e.get_bb()) for e in enemies if e.alive], stage.solids)

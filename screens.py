@@ -61,6 +61,8 @@ def draw_game(game, font, show_hud=True):
     for box in stage.supply_boxes:box.draw_pickup(camera_x,SCREEN_WIDTH)
     if hasattr(stage,'draw_objective_signals'):stage.draw_objective_signals(player,camera_x)
     stage.draw_labels(font, camera_x)
+    from carbine_view import draw_shots
+    draw_shots(player,camera_x)
     player.draw_flash(camera_x)
     player.draw_recovery(camera_x)
     draw_sword_stroke(player,camera_x)

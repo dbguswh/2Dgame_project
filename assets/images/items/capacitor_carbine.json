@@ -1,0 +1,18 @@
+{
+  "image": "capacitor_carbine.png",
+  "source_size": [
+    1774,
+    887
+  ],
+  "rect": [
+    230,
+    72,
+    1315,
+    749
+  ],
+  "grip": [
+    560,
+    560
+  ],
+  "draw_width": 39
+}

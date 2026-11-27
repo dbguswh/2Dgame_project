@@ -45,6 +45,8 @@ def clear_resources():
     clear_stage_previews()
     from side_room_view import clear_resources as clear_side_rooms
     clear_side_rooms()
+    from carbine_view import clear_resources as clear_carbine
+    clear_carbine()
     from discovery_doors import clear_resources as clear_discovery_doors
     clear_discovery_doors()
     from tower_view import clear_resources as clear_tower_ascent

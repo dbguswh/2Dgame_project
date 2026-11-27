@@ -14,6 +14,7 @@ from item_effects import ItemEffects
 from upgrades import CAPACITY, FOCUS, SPREAD, UPGRADE_KEYS
 from light_bomb import LightBomb, BombAim
 from halo import Halo,HaloAim,HALO_COST,HALO_COOLDOWN
+import carbine
 from light_sword import sword_box,spin_box
 from sword_motion import AcrobatStep
 import power_strike
@@ -130,6 +131,10 @@ class Player:
         self.fragments = 0
         self.money = 0
         self.boost_upgraded = False
+        self.carbine_unlocked=False
+        self.story_records=set()
+        self.carbine_bolts=[]
+        self.carbine_cooldown=0.
         self.tower_support_link = False
         self.rewarded_enemies = set()
         self.reward_popups = []
@@ -453,6 +458,7 @@ class Player:
         return len(ends) - 1
 
     def _attack_frame_ends(self):
+        if self.attack_kind=='carbine':return carbine.FRAME_ENDS
         if self.attack_kind=='heavy':return power_strike.FRAME_ENDS
         if self.attack_kind in ('flash', 'bomb', 'ring'):
             return FLASH_FRAME_ENDS
@@ -464,7 +470,7 @@ class Player:
     @property
     def attack_lean(self):
         """발 기준으로 준비 때 뒤로, 타격 때 앞으로 힘을 싣는 시각 회전이다."""
-        if not self.is_attacking or self.attack_kind in ('flash', 'bomb', 'ring','heavy'):
+        if not self.is_attacking or self.attack_kind in ('flash', 'bomb', 'ring','heavy','carbine'):
             return 0.0
         if self.attack_kind=='ground' and self.attack_stage==3:return 0.0
         ends = self._attack_frame_ends()
@@ -515,7 +521,7 @@ class Player:
             self.attack_elapsed = None
             self.finisher_motion=None
             self.combo_queued = False
-            if self.attack_kind in ('air', 'flash', 'bomb'):
+            if self.attack_kind in ('air', 'flash', 'bomb', 'carbine'):
                 self.attack_cooldown = 0.0
             else:
                 self.attack_cooldown = power_strike.RECOVERY if self.attack_kind=='heavy' else SPIN_RECOVERY if self.attack_stage==3 else COMBO_RECOVERY if self.attack_stage == 2 else ATTACK_RECOVERY
@@ -524,6 +530,9 @@ class Player:
         if not self.attack_requested or self.light_cast > 0:
             return
         if self.is_attacking and self.attack_kind == 'bomb':
+            return
+        if self.weapon=='carbine':
+            carbine.fire(self)
             return
         if self.weapon == 'ring':
             if not self.is_attacking and self.bomb_aim is None and self.halo_aim is None:
@@ -647,6 +656,7 @@ class Player:
             if m.interruptible and acting or not m.update(delta_time):self.context_motion=None
         self.heavy_cooldown=max(0,self.heavy_cooldown-delta_time)
         self.halo_cooldown=max(0,self.halo_cooldown-max(0,delta_time))
+        self.carbine_cooldown=max(0,self.carbine_cooldown-max(0,delta_time))
         self.item_effects.update(delta_time)
         self.heal_effect = max(0.0, self.heal_effect - delta_time)
         self.invulnerability = max(0.0, self.invulnerability - delta_time)
@@ -681,15 +691,16 @@ class Player:
         self._update_heavy_charge(delta_time)
         if self.weapon_change_requested:
             if self.halo_aim is not None:self.cancel_halo_aim()
-            if not self.ring_unlocked:
+            if not self.ring_unlocked and not self.carbine_unlocked:
                 self.notice,self.notice_time='첫 관리소에서 광륜을 해금하세요',1.1
             elif self.is_attacking or self.bomb_aim is not None or self.light_cast > 0:
                 self.notice,self.notice_time='현재 동작을 마친 뒤 무기를 전환하세요',.8
             else:
-                self.weapon='ring' if self.weapon=='sword' else 'sword'
+                weapons=['sword']+(['ring'] if self.ring_unlocked else [])+(['carbine'] if self.carbine_unlocked else [])
+                self.weapon=weapons[(weapons.index(self.weapon)+1)%len(weapons)]
                 self.combo_window=0
                 self.combo_queued=False
-                self.notice,self.notice_time=f'{"광륜" if self.weapon=="ring" else "광검"} 장착',.9
+                self.notice,self.notice_time=f'{dict(sword="광검",ring="광륜",carbine="축전총")[self.weapon]} 장착',.9
             self.weapon_change_requested=False
         higher_priority_action = self.light_requested or self.flash_requested
         if (self.halo_aim is not None and (higher_priority_action or self.jump_requested
@@ -740,7 +751,7 @@ class Player:
         if self.heavy_charge is not None:
             direction=0;self.face_dir=self.heavy_charge.direction
         if (self.is_attacking and (self.attack_kind == 'ground'
-                                  or (self.attack_kind in ('flash', 'bomb', 'ring', 'upper','heavy') and self.motion.on_ground))) or self.light_cast > 0:
+                                  or (self.attack_kind in ('flash', 'bomb', 'ring', 'upper','heavy','carbine') and self.motion.on_ground))) or self.light_cast > 0:
             direction = 0
         previous_direction = self.face_dir
         if direction and not self.is_attacking and self.bomb_aim is None and self.halo_aim is None:
@@ -810,6 +821,8 @@ class Player:
             from context_motion_view import weapon_frame
             carried=weapon_frame(self)
         else:carried=carried_frame(self,state)
+        from carbine_view import firing_frame
+        carried=firing_frame(self) or carried
         if state in ('heavy_charge','heavy_attack'):
             data,image=self.heavy_data,self.heavy_image
             index=(1 if self.heavy_charge.elapsed>=.3 else 0) if state=='heavy_charge' else power_strike.POSES[self.attack_frame]
@@ -880,6 +893,8 @@ class Player:
         image.clip_composite_draw(*body_draw_args)
         from halo_view import draw_carried_halo
         draw_carried_halo(self,camera_x,lambda:image.clip_composite_draw(*body_draw_args))
+        from carbine_view import draw_carried
+        draw_carried(self,camera_x,lambda:image.clip_composite_draw(*body_draw_args))
         for piece in frame.get('pieces', ()) if state in ('attack', 'air_attack', 'flash', 'bomb_aim') else ():
             left, bottom, width, height = piece['rect']
             feet_x, feet_y = piece['feet']
@@ -896,7 +911,7 @@ class Player:
 
     def get_attack_box(self):
         """광검 타격 프레임. 전방 80px이며 올려 베기는 위쪽, 공중은 아래쪽을 포함한다."""
-        if self.attack_kind in ('flash', 'bomb', 'ring'):
+        if self.attack_kind in ('flash', 'bomb', 'ring','carbine'):
             return None
         if self.attack_kind=='heavy':
             if not self.is_attacking or not .18<=self.attack_elapsed<.31:return None
@@ -1029,6 +1044,8 @@ class Player:
         self.flash_effect = None
         self.heal_effect = 0.0
         self.bombs.clear()
+        self.carbine_bolts.clear()
+        self.carbine_cooldown=0.
         self.halo = None
         if clear_consumable_effects:
             self.item_effects.clear()

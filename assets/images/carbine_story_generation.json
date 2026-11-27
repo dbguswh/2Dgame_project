@@ -1,0 +1,36 @@
+{
+  "props": [
+    {
+      "key": "carbine",
+      "refs": [
+        "C:/Users/hyunj/2Dgamepg/2Dgame_project/assets/images/items/attack_booster.png"
+      ],
+      "prompt": "Create a single game weapon sprite on a TRUE TRANSPARENT background for BLACKOUT. Reference is art style only. A compact one-handed steampunk capacitor carbine, dark steel and aged brass, a small amber energy chamber, short horizontal barrel pointing RIGHT, clear trigger grip underneath centered near the back, sturdy stockless silhouette readable at 48 pixels wide. Restored equipment of an old city repair crew, utility energy tool converted to combat, elegant original design not resembling a real-world firearm model. Orthographic SIDE VIEW, perfectly horizontal barrel, NOT isometric or perspective, full object centered with generous padding, no hand or person, no muzzle flash, no text, no UI, no speed arrows. Finely rendered pixel art consistent with the reference. Warm amber lens at the muzzle, small copper conductor on top, worn metal scratches. One object only, isolated cutout."
+    },
+    {
+      "key": "team_photo",
+      "refs": [
+        "C:/Users/hyunj/2Dgamepg/2Dgame_project/assets/images/characters/player_interact_sword.png"
+      ],
+      "prompt": "Create one framed old sepia group photograph as a transparent-background pixel-art game prop for BLACKOUT. Reference is visual language only, not an instruction to copy the player into the photo. Three former city repair crew members in weathered coats holding maintenance lanterns and electrical tools stand beside a gothic canal-city utility tower. One is a middle-aged mechanic in a leather apron, grey at the temples, recognizable as the younger version of an elderly repairman. The other two have distinct coats and silhouettes. No one is the current ninja player. The old lanterns share the small brass-and-amber design language of the reference. Worn rectangular brass frame, cracked glass corner, a few faded scratches, wistful warm photographic sepia, handcrafted detailed pixel art readable as a wall photograph. Whole frame visible, front view, landscape 3:2 proportion inside a square transparent canvas. No readable text, no symbols or UI, no caption, no extra objects or multiple frames."
+    }
+  ],
+  "poses": [
+    {
+      "key": "interact_carbine",
+      "refs": [
+        "C:/Users/hyunj/2Dgamepg/2Dgame_project/assets/images/characters/player_interact_sword.png",
+        "C:/Users/hyunj/2Dgamepg/2Dgame_project/assets/images/items/capacitor_carbine.png"
+      ],
+      "prompt": "Edit the first reference into a consistent 3 columns by 2 rows SIX-FRAME sprite sheet, TRUE TRANSPARENT background. Same masked ninja repair agent, charcoal hood, amber scarf, boots and small brass lantern, all six full bodies facing RIGHT. Replace the light sword in EVERY frame with the compact brass capacitor carbine in reference two, held naturally in the rear LEFT hand, muzzle pointing RIGHT slightly down when resting. Lantern remains in the front right hand. Match source cell 512x512, canvas1536x1024, equal feet baseline per row, no overlap between cells, generous padding. Poses in reading order: 1 relaxed idle holding carbine at hip; 2 kneel slightly and operate a console with lantern hand; 3 extend lantern hand to project light while carbine stays lowered; 4 brace and aim carbine horizontally forward with left arm, lantern lowered; 5 fire with a tiny backward shoulder recoil, NO painted projectile or muzzle flash; 6 recover from shot with weapon still aimed forward. Original coherent detailed pixel-art game sprites, no text, no panels, no sword or ring, preserve appearance and height."
+    },
+    {
+      "key": "lift_carbine",
+      "refs": [
+        "C:/Users/hyunj/2Dgamepg/2Dgame_project/assets/images/characters/player_lift_sword.png",
+        "C:/Users/hyunj/2Dgamepg/2Dgame_project/assets/images/items/capacitor_carbine.png"
+      ],
+      "prompt": "Edit first reference into a 4 columns by 2 rows EIGHT FRAME sprite sheet, true TRANSPARENT background, same 1536x1024 canvas and384x512 cells. Same charcoal hooded masked ninja repair agent with amber scarf and small brass lantern, full body facing RIGHT in every cell. Replace sword in EVERY pose with the compact brass capacitor carbine from second reference, held securely low in left rear hand with horizontal muzzle pointing right slightly down, no floating weapon. Keep lantern in front right hand. Eight subtle lift-riding balance poses: relaxed stance, lower knees, steady torso, small upward gaze, steady bracing, small downward gaze, relaxed bracing, final relaxed stance. Feet baseline consistent within each row, no exaggerated hopping, no FX, no text, no other characters, no sword, no rings. Match source fine pixel-art game sprite proportions. Full objects fit within cells with padding."
+    }
+  ]
+}

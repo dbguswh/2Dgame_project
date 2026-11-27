@@ -217,9 +217,10 @@ class Shade:
     def receive_weapon(self,direction,point,kind='sword',heavy=False,damage_multiplier=1.0):
         from math import ceil
         from power_strike import DAMAGE
-        amount = ceil((DAMAGE if kind == 'breaker' else WEAPON_DAMAGE) * damage_multiplier)
+        from carbine import DAMAGE as CARBINE_DAMAGE
+        amount = ceil((DAMAGE if kind == 'breaker' else CARBINE_DAMAGE if kind=='carbine' else WEAPON_DAMAGE) * damage_multiplier)
         return self.take_damage(direction=direction,heavy=heavy or kind=='breaker',point=point,
-                                sword_style=None if kind=='ring' else kind,amount=amount)
+                                sword_style=None if kind in ('ring','carbine') else kind,amount=amount)
 
     def receive_flash(self, direction, point=None):
         if not self.take_damage(direction=direction, heavy=True, point=point,amount=FLASH_DAMAGE):
