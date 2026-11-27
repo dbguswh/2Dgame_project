@@ -70,7 +70,7 @@ def draw_service(room,p,heading):
         pico2d.draw_line(104,344,856,344,62,79,94)
         for y,line in zip((300,260),pages[room.page]):body_font().draw(104,y,line,TEXT)
         body_font().draw(104,139,f'{room.page+1} / {len(pages)}',MUTED)
-        label='다음 기록' if room.page+1<len(pages) else '확인·회로 복구' if room.panel=='grid' and not p.tower_support_link else '확인'
+        label=('다음 기록' if room.panel=='grid' else '다음 대화') if room.page+1<len(pages) else '확인·회로 복구' if room.panel=='grid' and not p.tower_support_link else '확인'
         footer(((104,'E',label),(590,'ESC','닫기')))
         return
     if room.panel=='acquired':

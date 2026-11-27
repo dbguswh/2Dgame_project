@@ -12,6 +12,8 @@ def clear_resources():
 
 
 def weapon_frame(player,index=0,riding=False):
+    if player.weapon=='carbine' and not riding and player.context_motion is not None and player.context_motion.kind=='seal':
+        index={1:1,3:2,4:2,5:0}.get(index,index)
     kind=player.weapon;key=('lift' if riding else 'interact',kind)
     if key not in _assets:
         data=json.loads((ROOT/f'player_{key[0]}_{kind}.json').read_text(encoding='utf8'))
@@ -52,8 +54,6 @@ def draw_context(player,camera_x):
         index=1 if player.attack_elapsed<.18 else 2 if player.attack_elapsed<.26 else 0
     elif player.light_cast>0:index=0 if player.light_cast>.12 else 2 if player.light_cast>.04 else 0
     else:return False
-    if player.weapon=='carbine' and motion is not None and motion.kind=='seal':
-        index={1:1,3:2,4:2,5:0}.get(index,index)
     data,image,f=weapon_frame(player,index,riding)
     l,b,w,h=f['rect'];ax,ay=f['feet'];s=96/data['reference_height']
     direction=motion.direction if motion is not None else player.face_dir

@@ -88,3 +88,12 @@ class CarbinePlayerTests(unittest.TestCase):
         update_bolts(.5,p,[armor,enemy],self.floor)
         self.assertEqual((armor.health,enemy.health),(140,100))
         self.assertFalse(p.carbine_bolts[0].active)
+
+    def test_seal_lantern_origin_uses_the_same_extended_pose_as_rendering(self):
+        from context_motion_view import weapon_frame,lantern_position
+        p=self.p;p.begin_context('seal',2.2);p.context_motion.elapsed=.9
+        data,_,frame=weapon_frame(p,p.context_motion.frame)
+        self.assertEqual(frame,data['frames'][2])
+        x,y=lantern_position(p);scale=96/data['reference_height']
+        self.assertAlmostEqual(x,p.x+(frame['lantern'][0]-frame['feet'][0])*scale)
+        self.assertAlmostEqual(y,p.feet_y+(frame['rect'][3]-frame['lantern'][1]-frame['feet'][1])*scale)

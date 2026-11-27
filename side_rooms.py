@@ -115,7 +115,9 @@ class SideRoom:
             if abs(p.x-480)<=44:self.open_panel('photo',p)
             elif abs(p.x-640)<=44:self.open_panel('relic',p)
             elif abs(p.x-776)<=52:
-                self.open_panel('service' if RESTORE_RECORDS<=p.story_records else 'mechanic',p)
+                if RESTORE_RECORDS<=p.story_records:self.open_panel('service',p)
+                elif 'mechanic_story' in p.story_records:self.notice='왼쪽 진열대의 축전총을 먼저 살펴보세요'
+                else:self.open_panel('mechanic',p)
         elif abs(p.x-776)<=52:self.open_panel('grid',p)
 
     def leave(self,game):
