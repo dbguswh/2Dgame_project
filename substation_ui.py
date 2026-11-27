@@ -27,6 +27,13 @@ def draw_labels(stage,font,camera_x):
     if 70<x<890:label(small,x,212,'배터리 충전소' if stage.breakers[0] else '충전소 · 전원 대기',
                            (143,207,216) if stage.breakers[0] else GOLD,178)
     if hasattr(stage,'tower_lift_position'):
+        gate=stage.core_gate
+        gate_x=gate.x-camera_x
+        if 24<gate_x<936:
+            state='개방' if gate.is_open else '개방 중' if stage.both_breakers else '전원 대기'
+            color=GREEN if gate.is_open else GOLD if stage.both_breakers else (235,155,126)
+            sign_x=max(96,min(864,gate_x))
+            label(small,sign_x,min(412,gate.feet_y+gate.height-42),f'고압 격벽 · {state}',color,172)
         x,y=stage.tower_lift_position
         if 50<x-camera_x<910:label(small,x-camera_x,y+166,'중앙 조명탑 승강기',GREEN if stage.both_breakers else GOLD,190)
         return

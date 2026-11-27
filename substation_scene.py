@@ -147,10 +147,34 @@ class SubstationScene:
     @staticmethod
     def gate(stage,camera_x):
         door=stage.core_gate;x=door.x-camera_x;y=door.feet_y;top=y+door.height
-        for dx in (-27,24):pico2d.draw_rectangle(x+dx,y,x+dx+4,top,79,99,108,filled=True)
-        segment((x-28,top),(x+28,top),(168,152,107),5)
+        if not -60<x<1020:return
+        color = (143, 231, 176) if door.is_open else (249, 191, 92) if stage.both_breakers else (241, 124, 82)
         if not door.is_open:
-            with blended((x-23,y,x+23,top-6)):
-                bottom=y+door.progress*door.height
-                for dx in range(-20,22,8):segment((x+dx,bottom),(x+dx,bottom+door.height),(96,108,110),3)
-                for yy in range(int(bottom),int(bottom+door.height),32):segment((x-22,yy),(x+22,yy),(58,77,91),3)
+            # 바닥까지 채운 철판이 상단 권취함으로 들어간다. 레일은 제자리에 남긴다.
+            bottom = y + door.progress * door.height
+            with blended((x-24,y,x+24,top-12)):
+                pico2d.draw_rectangle(x-24,bottom,x+24,bottom+door.height,49,67,74,filled=True)
+                for dy in range(22,door.height,22):
+                    segment((x-23,bottom+dy),(x+23,bottom+dy),(24,37,46),4)
+                    pico2d.draw_line(x-22,bottom+dy+4,x+22,bottom+dy+4,116,133,131)
+                pico2d.draw_rectangle(x-24,bottom,x+24,bottom+15,33,40,42,filled=True)
+                for dx in range(-26,24,11):
+                    segment((x+dx,bottom+2),(x+dx+9,bottom+13),(240,187,83),5)
+                mark = bottom + stage.upper_gallery.top - y + 35
+                pico2d.draw_rectangle(x-24,mark-8,x+24,mark+8,37,45,45,filled=True)
+                for dx in range(-22,21,12):
+                    segment((x+dx,mark-6),(x+dx+8,mark+6),(240,187,83),5)
+        for dx in (-30,30):
+            segment((x+dx,y),(x+dx,top),(36,50,60),12)
+            segment((x+dx-3,y),(x+dx-3,top),(128,147,146),2)
+            for yy in range(y+22,top,54):
+                pico2d.draw_circle(x+dx,yy,2,191,182,143,filled=True)
+        pico2d.draw_rectangle(x-41,top-27,x+41,top,45,60,66,filled=True)
+        pico2d.draw_rectangle(x-41,top-27,x+41,top,137,149,140)
+        for dx in (-28,28):
+            segment((x+dx-6,top-13),(x+dx+6,top-13),color,4)
+        sill = stage.upper_gallery.top
+        for dx in (-30,30):
+            segment((x+dx,sill+4),(x+dx,sill+27),color,3)
+            with blended():glow(x+dx,sill+16,15,color,alpha=56,squash=1.3)
+        segment((x-25,y+1),(x+25,y+1),color,3)
