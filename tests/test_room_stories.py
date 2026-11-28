@@ -98,7 +98,11 @@ class RoomStoryTests(unittest.TestCase):
         self.interact(CONTROL_RELAY_X)
         self.assertEqual(r.repair_elapsed,0);self.assertIn('grid_record',self.p.story_records)
         self.g.update(1.1);self.assertTrue(self.p.tower_support_link)
+        finished_at=r.link_finished_at
+        self.assertEqual(finished_at,r.elapsed)
+        self.g.update(.2)
         self.interact(CONTROL_RELAY_X);self.assertIsNone(r.repair_elapsed)
+        self.assertEqual(r.link_finished_at,finished_at)
 
     def test_new_game_clears_optional_story_and_weapon(self):
         self.p.story_records={'team_photo','grid_record'};self.p.carbine_unlocked=True

@@ -60,7 +60,7 @@ class TowerStage(PowerFacilityStage):
         if self.boss_started and not was_started:player.checkpoint_position=(3032,96)
         if self.support_enabled and self.boss_active and not self.support_announced:
             self.support_announced = True
-            player.notice = '병원 제어실 연결 · 방호 단말기에서 E'
+            player.notice = '병원에서 연결한 방호벽 준비 완료 · 단말기에서 E'
             player.notice_time = 3.0
 
     def _target(self, player):

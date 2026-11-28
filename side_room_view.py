@@ -8,7 +8,7 @@ from side_rooms import (STORIES,ROOM_ENTER_TIME,CONTROL_ARCHIVE_X,CONTROL_RELAY_
 from menu_ui import body_font,panel,footer,GOLD,TEXT,MUTED,GREEN
 from ui_text import UIFont
 from controls_view import fonts,keycap
-from defense_view import draw_mark,LIVE,OFFLINE,WARNING
+from defense_view import draw_mark,LIVE,OFFLINE,WARNING,EFFECT
 
 ROOT=Path(__file__).resolve().parent/'assets/images/environments'
 _images={}
@@ -52,6 +52,13 @@ def room_background(kind):
 
 def draw_room(game,font,heading):
     room,p=game.side_room,game.player
+    near_relay = room.kind=='control' and abs(p.x-CONTROL_RELAY_X)<=52
+    transfer_progress = None
+    if near_relay:
+        if room.repair_elapsed is not None:
+            transfer_progress = room.repair_elapsed / CIRCUIT_REPAIR_TIME
+        elif room.link_finished_at is not None and room.elapsed-room.link_finished_at<1.5:
+            transfer_progress = 1.0
     room_background(room.kind).draw(480,284 if room.kind=='control' else 270,960,540)
     # 새 실내 원화의 바닥과 실제 발 위치96을 일치시킨다.
     pico2d.draw_rectangle(0,0,959,95,17,26,32,filled=True)
@@ -66,11 +73,15 @@ def draw_room(game,font,heading):
     p.draw(0)
     with blended():pico2d.draw_rectangle(0,424,959,539,8,15,23,a=220,filled=True)
     heading.draw(40,490,room.title,GOLD)
-    if not room.service_open:
+    if not room.service_open and transfer_progress is None:
         body_font().draw(40,450,room.notice,GREEN if p.tower_support_link and room.kind=='control' else MUTED)
     if room.kind=='workshop':body_font().draw(764,488,f'보유 금액 {p.money}G',GOLD)
     if room.service_open:
         draw_service(room,p,heading);return
+    if transfer_progress is not None:
+        draw_circuit_transfer(transfer_progress,heading)
+    elif near_relay and p.motion.on_ground:
+        draw_defense_hint(p,heading)
     if abs(p.x-112)<=44:font.draw(55,240,'E: 원래 구역으로 복귀',GOLD)
     elif room.kind=='workshop' and abs(p.x-480)<=44:
         small,keys=fonts()
@@ -85,6 +96,8 @@ def draw_control_room(room,player):
     progress=1 if player.tower_support_link else (room.repair_elapsed or 0)/CIRCUIT_REPAIR_TIME
     plate=(398,445,523)
     with blended():
+        if progress<1:
+            pico2d.draw_rectangle(635,97,939,309,8,23,29,a=round(60*(1-progress)),filled=True)
         for index,x in enumerate((657,693,731,767,811,865)):
             color=LIVE if progress>index/6 else OFFLINE
             pico2d.draw_circle(x,299,3,*color,filled=True)
@@ -102,10 +115,60 @@ def draw_control_room(room,player):
     if archive:keycap('E','복구팀 기록 읽기',361,336,small,keys,width=23)
     else:small.draw(366,336,'복구팀 기록대',GOLD)
     draw_mark(693,337,LIVE if player.tower_support_link else WARNING)
-    if player.tower_support_link:small.draw(708,337,'조명탑 회로 연결됨',LIVE)
+    if player.tower_support_link:small.draw(708,337,'방호벽 전원 연결됨',LIVE)
     elif relay and 'grid_record' in player.story_records:
-        keycap('E','방호 회로 연결',707,337,small,keys,width=23)
+        small.draw(708,337,'조명탑 방호 제어기',GOLD)
     else:small.draw(708,337,'조명탑 방호 제어기',MUTED)
+
+
+def draw_defense_hint(player,heading):
+    panel(409,128,709,292)
+    draw_mark(433,265,LIVE if player.tower_support_link else GOLD,scale=1.5)
+    heading.draw(453,264,'조명탑 방호벽',TEXT)
+    story_font().draw(432,225,EFFECT,LIVE)
+    body_font().draw(432,197,'최종전 시도당 한 번 사용',MUTED)
+    segment((429,175),(689,175),(75,110,112),1)
+    if player.tower_support_link:
+        body_font().draw(432,151,'최종전 방호 단말기에서 E',LIVE)
+    elif 'grid_record' in player.story_records:
+        small,keys=fonts()
+        keycap('E','전원 연결',432,151,small,keys,width=29)
+    else:
+        body_font().draw(432,151,'중앙 기록대부터 확인하세요',GOLD)
+
+
+def draw_circuit_transfer(progress,heading):
+    connected=progress>=1
+    with blended():
+        pico2d.draw_rectangle(0,93,959,423,8,18,25,a=136,filled=True)
+    panel(217,185,725,421,True)
+    heading.draw(245,389,'조명탑 방호벽 연결 완료' if connected else '조명탑으로 전력 전송 중',
+                 LIVE if connected else TEXT)
+    segment((245,365),(696,365),(76,110,110),1)
+
+    # 실제 전송 방향을 두 시설 사이의 분리된 배선과 접점으로 보여 준다.
+    start, joint, end, wire_y=318,470,622,314
+    dark=(68,101,111)
+    segment((start,wire_y),(joint-6,wire_y),dark,4)
+    segment((joint+6,wire_y),(end,wire_y),dark,4)
+    tip=start+(end-start)*max(0,min(1,progress))
+    segment((start,wire_y),(min(tip,joint-6),wire_y),LIVE,3)
+    if tip>=joint:
+        segment((joint-6,wire_y),(joint+6,wire_y),LIVE,3)
+        segment((joint+6,wire_y),(max(tip,joint+6),wire_y),LIVE,3)
+    with blended():
+        glow(tip,wire_y,23,LIVE,alpha=150,squash=.8)
+        if connected:glow(end,wire_y,35,LIVE,alpha=100)
+    for x,color in ((start,LIVE),(joint,LIVE if tip>=joint else WARNING),(end,LIVE if connected else OFFLINE)):
+        pico2d.draw_circle(x,wire_y,7,*color,filled=True)
+        pico2d.draw_circle(x,wire_y,3,16,36,43,filled=True)
+    segment((start-10,341),(start+10,341),LIVE,4)
+    segment((start,331),(start,351),LIVE,4)
+    draw_mark(end,341,LIVE if connected else OFFLINE,scale=1.7)
+    body_font().draw(284,279,'운하 병원',TEXT)
+    body_font().draw(575,279,'중앙 조명탑',TEXT)
+    story_font().draw(246,224,EFFECT if connected else '전력이 끊겼던 구간을 다시 잇고 있습니다.',LIVE)
+    if connected:body_font().draw(482,224,'최종전 방호 단말기에서 E',TEXT)
 
 
 def draw_service(room,p,heading):
@@ -127,6 +190,9 @@ def draw_service(room,p,heading):
             draw_mark(822,379,LIVE)
         rows=(273,234) if room.panel=='grid' else (300,260)
         for y,line in zip(rows,pages[room.page]):story_font().draw(104,y,line,TEXT)
+        if room.panel=='grid' and room.page==len(pages)-1 and not p.tower_support_link:
+            segment((104,198),(856,198),(65,96,100),1)
+            story_font().draw(104,174,'오른쪽 제어기에서 전원을 연결하세요.',LIVE)
         body_font().draw(104,139,f'{room.page+1} / {len(pages)}',MUTED)
         label=('다음 기록' if room.panel=='grid' else '다음 대화') if room.page+1<len(pages) else '확인'
         footer(((104,'E',label),(590,'ESC','닫기')))

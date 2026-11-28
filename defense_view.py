@@ -4,17 +4,18 @@ import pico2d
 
 from controls_view import fonts, keycap
 from effects import blended, glow, segment
-from tower import DEFENSE_FLOOR, DEFENSE_RISE, DEFENSE_X
+from tower import DEFENSE_FLOOR, DEFENSE_HOLD, DEFENSE_RISE, DEFENSE_X
 
 LIVE = (132, 232, 213)
 OFFLINE = (115, 142, 149)
 WARNING = (249, 194, 109)
+EFFECT = f'지면 파동 {DEFENSE_HOLD:g}초 차단'
 
 
-def draw_mark(x, y, color=LIVE):
+def draw_mark(x, y, color=LIVE, scale=1):
     for dx, height in ((-5, 6), (0, 9), (5, 6)):
-        pico2d.draw_rectangle(x+dx-1,y-4,x+dx+1,y-4+height,*color,filled=True)
-    pico2d.draw_line(x-9,y-6,x+9,y-6,*color)
+        pico2d.draw_rectangle(x+(dx-1)*scale,y-4*scale,x+(dx+1)*scale,y+(height-4)*scale,*color,filled=True)
+    pico2d.draw_line(x-9*scale,y-6*scale,x+9*scale,y-6*scale,*color)
 
 
 def draw_station(scene, stage, camera_x):
@@ -52,7 +53,7 @@ def draw_signals(stage, player, camera_x):
         pico2d.draw_rectangle(left,bottom,left+182,y+245,93,152,151)
         draw_mark(left+17,y+231,color)
         small.draw(left+32,y+231,'병원 제어실 연결',LIVE)
-        state = '지면 파동 예고' if warning else '방호벽 사용 가능' if stage.boss_active else '수호자 교전 대기'
+        state = '지면 파동 예고' if warning else EFFECT if stage.boss_active else '수호자 교전 대기'
         small.draw(left+14,y+208,state,color)
         if show_key:keycap('E','방호벽 전개',left+14,y+183,small,keys,width=23)
         with blended():
