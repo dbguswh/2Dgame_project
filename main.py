@@ -10,6 +10,7 @@ from session import GameSession
 from window import has_input_focus, open_game_window
 from world import update_world
 from effects import clear_resources
+from game_audio import GameAudio
 from ui_text import UIFont
 from title_view import title_font_path
 from residential import ResidentialStage
@@ -24,7 +25,9 @@ def main(argv=None):
     game = GameSession(GameSession.NEXT_STAGES.get(options.stage,ResidentialStage),
                        show_field_guide=options.stage=='residential')
     font = menu_font = title_font = None
+    audio = None
     try:
+        audio = GameAudio()
         font = UIFont(18)
         menu_font = UIFont(26)
         title_font = UIFont(82, title_font_path())
@@ -37,11 +40,15 @@ def main(argv=None):
                 game.handle_event(event)
             if not game.running:
                 break
-            game.update(delta_time, focused=has_input_focus())
+            focused = has_input_focus()
+            game.update(delta_time, focused=focused)
+            audio.sync(game, delta_time, focused=focused)
             draw_session(game, font, menu_font, title_font)
             pico2d.update_canvas()
             pico2d.delay(0.001)
     finally:
+        if audio is not None:
+            audio.close()
         game.close_world()
         for loaded_font in (font, menu_font, title_font):
             if loaded_font is not None:

@@ -1,0 +1,63 @@
+import unittest
+from unittest.mock import Mock, patch
+
+import pico2d
+
+from audio_events import AudioEvents
+from hospital import HospitalStage
+from session import GameSession
+from tests.test_management import key, tap
+
+
+class AudioEventTests(unittest.TestCase):
+    def setUp(self):
+        patcher = patch('pico2d.load_image', return_value=Mock())
+        patcher.start()
+        self.addCleanup(patcher.stop)
+        self.game = GameSession()
+        self.names = []
+        self.audio = AudioEvents(lambda cue, *_: self.names.append(cue))
+
+    def tick(self, dt):
+        self.game.update(dt)
+        self.audio.sync(self.game)
+
+    def test_held_sword_key_plays_one_swing_and_no_illusory_hit(self):
+        self.game.start_game()
+        self.game.enemies.clear()
+        self.audio.sync(self.game)
+        key(self.game, pico2d.SDLK_w)
+        for _ in range(65):
+            key(self.game, pico2d.SDLK_w)
+            self.tick(1/120)
+        self.assertEqual(self.names.count('blade'), 1)
+        self.assertNotIn('hit', self.names)
+
+    def test_hospital_chest_is_silent_when_locked_and_plays_on_real_open(self):
+        self.game.stage_factory = HospitalStage
+        self.game.start_game()
+        stage, player = self.game.stage, self.game.player
+        box = stage.supply_boxes[2]
+        player.x, player.feet_y = box.x, box.feet_y
+        self.audio.sync(self.game)
+        tap(self.game, pico2d.SDLK_e)
+        self.tick(0)
+        self.assertNotIn('chest', self.names)
+        stage.installed['A'] = True
+        tap(self.game, pico2d.SDLK_e)
+        self.tick(0)
+        self.tick(.3)
+        self.assertEqual(self.names.count('chest'), 1)
+        self.assertEqual(self.names.count('pickup'), 1)
+
+    def test_field_guide_turn_and_departure_do_not_repeat_transition_cue(self):
+        self.audio.sync(self.game)
+        tap(self.game, pico2d.SDLK_e)
+        self.tick(0)
+        tap(self.game, pico2d.SDLK_RIGHT)
+        self.tick(0)
+        tap(self.game, pico2d.SDLK_RETURN)
+        self.tick(.03)
+        self.tick(1)
+        self.tick(1)
+        self.assertEqual(self.names, ['page', 'page', 'portal', 'arrival'])

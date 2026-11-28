@@ -1,0 +1,137 @@
+"""SDL 오디오 믹서, 구역 음악 전환과 효과음 레벨."""
+
+from pathlib import Path
+
+import pico2d
+from pico2d import pico2d as canvas
+from sdl2 import sdlmixer as mixer
+
+from audio_events import AudioEvents
+
+
+ROOT = Path(__file__).resolve().parent / 'assets/audio'
+MUSIC_LEVELS = {
+    'title':.43, 'residential':.34, 'hospital':.31, 'substation':.36,
+    'tower':.34, 'boss':.40, 'workshop':.33, 'control':.30, 'ending':.42,
+}
+QUIET_CUES = {'foot', 'foot_run', 'jump', 'land', 'currency', 'ui_move', 'page'}
+PRIORITY_CUES = {
+    'defeat', 'slam_warn', 'wave_warn', 'power', 'boss_awake', 'boss_phase',
+    'ending_power', 'seal', 'clear', 'portal', 'defense_hit', 'wraith_warn',
+    'spawn_warning', 'bridge', 'fault',
+}
+MENU_STATES = {'CITY_MAP', 'MANAGEMENT', 'STAGE_CLEAR', 'PAUSED'}
+
+
+class GameAudio:
+    def __init__(self):
+        self.available = canvas.audio_on
+        self.events = AudioEvents(self.play)
+        self.music = None
+        self.track = None
+        self.volume = 0.0
+        self.sent_volume = -1
+        self.duck = 0.0
+        self.clock = 0.0
+        self.focused = True
+        self.chunks = {}
+        self.tracks = {}
+        self.last_cue = {}
+        if self.available:
+            mixer.Mix_AllocateChannels(24)
+
+    def play(self, name, distance=0.0, height=0.0):
+        if not self.available or not self.focused or abs(distance)>580:
+            return
+        minimum_gap = .075
+        if name in ('spawn_warning','wraith_warn','shade_warn','brute_warn'):
+            minimum_gap = .21
+        if self.clock-self.last_cue.get(name,-1)<minimum_gap:
+            return
+        if name not in self.chunks:
+            self.chunks[name] = pico2d.load_wav(str(ROOT/'sfx'/(name+'.wav')))
+        chunk = self.chunks[name]
+        channel = mixer.Mix_GroupAvailable(-1)
+        if channel<0:
+            return
+        pan = max(-.62,min(.62,distance/560))
+        mixer.Mix_SetPanning(channel,round(255*(1-max(0,pan))),round(255*(1+min(0,pan))))
+        base = .24 if name in QUIET_CUES else .58 if name in PRIORITY_CUES else .43
+        headroom = max(.54,1-.045*mixer.Mix_Playing(-1))
+        distance_gain = max(.075,1-abs(distance)/620)**1.45
+        height_gain = .53 if abs(height)>85 else 1.
+        mixer.Mix_Volume(channel,round(128*base*headroom*distance_gain*height_gain))
+        if mixer.Mix_PlayChannel(channel,chunk.wav,0)<0:
+            return
+        self.last_cue[name] = self.clock
+        if name in PRIORITY_CUES and distance_gain>.22:
+            self.duck = max(self.duck,.58)
+
+    def desired_music(self, game):
+        state = game.state
+        if state in ('TITLE','FIELD_GUIDE') or game.stage is None:
+            return 'title'
+        if state=='ENDING':
+            return 'ending'
+        if game.side_room is not None:
+            return game.side_room.kind
+        if game.stage.stage_id=='tower' and game.stage.boss_started and not game.stage.guard_complete('core'):
+            return 'boss'
+        return game.stage.stage_id if game.stage.stage_id in MUSIC_LEVELS else 'title'
+
+    def sync(self, game, dt, focused=True):
+        if not self.available:
+            return
+        if focused!=self.focused:
+            self.focused = focused
+            if focused:
+                mixer.Mix_ResumeMusic()
+                mixer.Mix_Resume(-1)
+            else:
+                mixer.Mix_PauseMusic()
+                mixer.Mix_Pause(-1)
+        if not focused:
+            return
+        dt = max(0,dt)
+        self.clock += dt
+        self.duck = max(0.,self.duck-dt)
+        self.events.sync(game)
+
+        track = self.desired_music(game)
+        target = MUSIC_LEVELS[track]
+        if game.state in MENU_STATES:
+            target *= .62
+        elif game.state in ('TRANSITION','STAGE_EXIT','SIDE_ROOM_ENTER'):
+            target *= .69
+        elif game.state=='ENDING' and game.ending is not None and game.ending.paused:
+            target *= .28
+        if game.side_room is not None and game.side_room.service_open:
+            target *= .63
+        if self.duck>0:
+            target *= .64
+
+        if self.track!=track and self.music is not None and self.volume>.005:
+            target = 0
+        elif self.track!=track:
+            if track not in self.tracks:
+                self.tracks[track] = pico2d.load_music(str(ROOT/'music'/(track+'.wav')))
+            self.music = self.tracks[track]
+            self.music.set_volume(0)
+            self.music.repeat_play()
+            self.track = track
+            self.sent_volume = 0
+            self.volume = 0
+        step = dt*(1.5 if target<self.volume else .73)
+        self.volume += max(-step,min(step,target-self.volume))
+        value = round(128*self.volume)
+        if value!=self.sent_volume:
+            self.music.set_volume(value)
+            self.sent_volume = value
+
+    def close(self):
+        if self.available:
+            mixer.Mix_HaltChannel(-1)
+            mixer.Mix_HaltMusic()
+        self.music = None
+        self.tracks.clear()
+        self.chunks.clear()
