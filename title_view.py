@@ -37,17 +37,10 @@ def draw_city_background(width, height, offset_x=0):
     _background.draw(width/2+offset_x, height/2, _background.w*scale, _background.h*scale)
 
 
-def draw_warden(feet_x, feet_y, height):
+def draw_title(game, font, menu_font, title_font, width, height):
     global _player
     if _player is None:
         _player = pico2d.load_image(str(ROOT/'characters/player.png'))
-    scale = height/1134
-    offset = (766/2-330)*scale
-    _player.clip_composite_draw(330,39,766,1134,0,'h',
-                                 feet_x-offset,feet_y+height/2,766*scale,height)
-
-
-def draw_title(game, font, menu_font, title_font, width, height):
     clock = game.title_time
     draw_city_background(width, height, 3*sin(clock*.08))
     with blended():
@@ -62,7 +55,10 @@ def draw_title(game, font, menu_font, title_font, width, height):
         glow(733,59,103,(242,178,86),alpha=50,squash=.18)
 
     # 플레이에 사용 중인 확정 캐릭터를 그대로 확대한다.
-    draw_warden(740,58,258+sin(clock*1.8)*.8)
+    hero_scale = (258+sin(clock*1.8)*.8)/1134
+    dx = (766/2-330)*hero_scale
+    _player.clip_composite_draw(330,39,766,1134,0,'h',
+                                740-dx,58+1134*hero_scale/2,766*hero_scale,1134*hero_scale)
     with blended():
         for index in range(10):
             phase=(clock*.035+index*.117)%1
