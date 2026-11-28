@@ -9,7 +9,7 @@ from tower import TowerStage
 from progress import ProgressRecords
 from inventory import ATTACK_BOOST
 from discovery_doors import DOORS,nearby_room
-from side_rooms import WORKSHOP_ENTER_TIME
+from side_rooms import CONTROL_ARCHIVE_X, CONTROL_RELAY_X, ROOM_ENTER_TIME
 
 
 def tap(g,key):
@@ -29,7 +29,7 @@ class DiscoveryTests(unittest.TestCase):
         if s.stage_id=='hospital':s.parts['B']=True
         self.p.x,self.p.feet_y=DOORS[s.stage_id][1:]
         self.p.motion.on_ground=True;tap(self.g,pico2d.SDLK_e);self.g.update(0)
-        if s.stage_id=='residential':self.g.update(WORKSHOP_ENTER_TIME)
+        self.g.update(ROOM_ENTER_TIME)
         self.assertEqual(self.g.state,'ROOM')
         return self.g.side_room
 
@@ -37,8 +37,8 @@ class DiscoveryTests(unittest.TestCase):
         self.p.x,self.p.feet_y=112,96;self.p.motion.on_ground=True
         tap(self.g,pico2d.SDLK_e);self.g.update(0)
 
-    def talk(self):
-        self.p.x,self.p.feet_y=776,96;self.p.motion.on_ground=True
+    def talk(self,x=776):
+        self.p.x,self.p.feet_y=x,96;self.p.motion.on_ground=True
         tap(self.g,pico2d.SDLK_e);self.g.update(0)
 
     def test_room_requires_ground_close_range_and_hospital_b_part(self):
@@ -102,8 +102,9 @@ class DiscoveryTests(unittest.TestCase):
         self.assertEqual(self.g.play_time,clock)
 
     def test_control_repair_pause_return_and_stage_restart(self):
-        self.enter(HospitalStage);self.talk();room=self.g.side_room
+        self.enter(HospitalStage);self.talk(CONTROL_ARCHIVE_X);room=self.g.side_room
         tap(self.g,pico2d.SDLK_e);tap(self.g,pico2d.SDLK_e)
+        self.talk(CONTROL_RELAY_X)
         self.g.update(.5);self.assertFalse(self.p.tower_support_link)
         tap(self.g,pico2d.SDLK_ESCAPE);self.g.update(3);self.assertEqual(room.repair_elapsed,.5)
         tap(self.g,pico2d.SDLK_ESCAPE);self.g.update(.6)
@@ -174,15 +175,34 @@ class TowerSplitTests(unittest.TestCase):
         self.assertEqual([e.kind for e in g.enemies],['guardian'])
         g.restart_stage();self.assertIsInstance(g.stage,TowerStage);self.assertEqual(p.battery,17)
 
-    def test_auxiliary_charge_requires_discovery_and_only_consumes_when_missing(self):
+    def test_defense_wall_requires_discovery_and_blocks_waves_once_per_attempt(self):
+        from guardian_wave import GroundWave
+        from tower import DEFENSE_RISE, DEFENSE_HOLD, DEFENSE_X
         g=GameSession(TowerStage);g.start_game();p,s=g.player,g.stage
         p.x,p.feet_y=s.support_position;p.motion.on_ground=True
-        p.battery=0;s.interact(p);self.assertEqual(p.battery,0)
-        p.tower_support_link=True;p.battery=100;s.interact(p);self.assertFalse(s.support_used)
-        p.battery=10;s.interact(p);self.assertEqual(p.battery,50);self.assertTrue(s.support_used)
-        p.context_motion=None;p.battery=0;s.interact(p);self.assertEqual(p.battery,0)
+        p.tower_support_link=True;s.interact(p);self.assertFalse(s.support_used)
+        s.boss_started=True;s.boss_intro=1.1
+        p.tower_support_link=False;s.interact(p);self.assertFalse(s.support_used)
+        p.tower_support_link=True;p.battery=0
+        tap(g,pico2d.SDLK_e);g.update(0)
+        self.assertTrue(s.support_used)
+        self.assertEqual(s.defense_remaining,0)
+        self.assertEqual(p.battery,0)
+        g.update(DEFENSE_RISE)
+        self.assertAlmostEqual(s.defense_remaining,DEFENSE_HOLD)
+        for _ in range(2):
+            wave=GroundWave(DEFENSE_X+47,96,-1)
+            g.enemies[0].bolts.append(wave)
+            g.update(.45)
+            self.assertFalse(wave.active)
+            self.assertEqual(p.health,3)
+            self.assertGreater(wave.x,DEFENSE_X)
+        g.update(DEFENSE_HOLD)
+        self.assertEqual(s.defense_remaining,0)
+        s.interact(p);self.assertIsNone(s.support_elapsed)
         g.records.remember(p,s);g.records.restore_after_death(p,s)
-        self.assertTrue(s.support_used and p.tower_support_link)
+        self.assertFalse(s.support_used)
+        self.assertTrue(p.tower_support_link)
 
     def test_tower_defeat_checkpoint_and_preparation_charger(self):
         g=GameSession(TowerStage);g.start_game();p,s=g.player,g.stage

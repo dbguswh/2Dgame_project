@@ -144,8 +144,16 @@ def draw_game(game, font, show_hud=True):
         x, y, label = prompt
         supply = next((box for box in stage.supply_boxes
                        if not box.opened and (box.x,box.feet_y)==(x,y)),None)
-        if room_hint is not None and stage.stage_id=='residential':
-            draw_local_interaction(x-camera_x-155,y+106,label,103)
+        if room_hint is not None:
+            if label.startswith('E: '):
+                draw_local_interaction(x-camera_x-158,y+116,label[3:],151)
+            elif stage.stage_id=='residential':
+                draw_local_interaction(x-camera_x-155,y+106,label,103)
+            else:
+                prompt_x=max(14,min(SCREEN_WIDTH-182,x-camera_x-81))
+                small,_=control_fonts()
+                pico2d.draw_rectangle(prompt_x,y+170,prompt_x+168,y+195,19,31,37,filled=True)
+                small.draw(prompt_x+9,y+183,label,(239,194,128))
         elif supply is not None and room_hint is None:
             draw_supply_prompt(supply,stage.supply_lock_reason(supply),camera_x,SCREEN_WIDTH)
         elif stage.stage_id=='residential' and (box:=stage.nearby_supply(player)) is not None and (x,y)==(box.x,box.feet_y):
@@ -153,6 +161,9 @@ def draw_game(game, font, show_hud=True):
         elif stage.stage_id == 'hospital' and (x,y) in (*stage.call_positions,(stage.lift.x,stage.lift.y)):
             from hospital_transfer_view import draw_transfer_prompt
             draw_transfer_prompt(x-camera_x,y,label)
+        elif stage.stage_id == 'tower' and (x,y) == stage.support_position:
+            # 방호벽 단말기는 연결 상태와 E 키를 한 안내판에서 표시한다.
+            pass
         elif stage.stage_id != 'residential' or (x,y) != stage.exit_position:
             prompt_x = max(20, min(SCREEN_WIDTH - 220, x - camera_x - 55))
             font.draw(prompt_x, min(y + 132, 430), label, (255, 223, 137))
@@ -196,11 +207,11 @@ def draw_session(game, font, menu_font, title_font):
         from side_room_view import draw_room
         draw_room(game,font,menu_font)
         if game.state=='PAUSED':choice_overlay(menu_font,'일시정지',game.PAUSE_ITEMS,game.selection,'선택 공간과 바깥 진행이 멈춰 있습니다.')
-    elif game.state=='WORKSHOP_ENTER':
-        from side_room_view import draw_room,draw_workshop_entry
-        if game.side_room is None:draw_game(game,font)
+    elif game.state=='SIDE_ROOM_ENTER':
+        from side_room_view import draw_room,draw_room_entry
+        if game.side_room is None:draw_game(game,font,show_hud=False)
         else:draw_room(game,font,menu_font)
-        draw_workshop_entry(game,menu_font)
+        draw_room_entry(game,menu_font)
     elif game.state == 'CITY_MAP':
         draw_city_map(game, font, menu_font)
     elif game.state == 'MANAGEMENT':

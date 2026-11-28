@@ -1,12 +1,14 @@
 """선택 방의 실제 공간·짧은 대화와 장치 복구 반응."""
 from pathlib import Path
-from math import sin
 import pico2d
 from effects import blended,glow,segment
 from carbine_view import art,draw_prop
-from side_rooms import STORIES,WORKSHOP_ENTER_TIME
+from side_rooms import (STORIES,ROOM_ENTER_TIME,CONTROL_ARCHIVE_X,CONTROL_RELAY_X,
+                        CIRCUIT_REPAIR_TIME)
 from menu_ui import body_font,panel,footer,GOLD,TEXT,MUTED,GREEN
 from ui_text import UIFont
+from controls_view import fonts,keycap
+from defense_view import draw_mark,LIVE,OFFLINE,WARNING
 
 ROOT=Path(__file__).resolve().parent/'assets/images/environments'
 _images={}
@@ -27,28 +29,30 @@ def story_font():
     return _story_font
 
 
-def draw_workshop_entry(game,heading):
-    elapsed=game.workshop_entry_elapsed
-    fade=min(1.,elapsed/.20,max(0.,(WORKSHOP_ENTER_TIME-elapsed)/.25))
+def draw_room_entry(game,heading):
+    elapsed=game.room_entry_elapsed
+    fade=min(1.,elapsed/.20,max(0.,(ROOM_ENTER_TIME-elapsed)/.25))
     with blended():
         pico2d.draw_rectangle(0,0,959,539,8,13,21,a=round(255*fade),filled=True)
     if fade<.65:return
     # 화면 가운데에 목적지를 먼저 보여준 뒤 실제 방으로 이어진다.
-    body_font().draw(428,319,'운하 주택가',MUTED)
-    heading.draw(398,276,'숨겨진 정비실',GOLD)
-    segment((329,237),(631,237),(130,97,59),1)
-    with blended():glow(480,237,18,(231,174,92),alpha=70,squash=.30)
+    control=game.room_entry_kind=='control'
+    color=LIVE if control else GOLD
+    body_font().draw(428,319,'운하 병원' if control else '운하 주택가',MUTED)
+    heading.draw(398,276,'오래된 제어실' if control else '숨겨진 정비실',color)
+    segment((329,237),(631,237),color,1)
+    with blended():glow(480,237,18,color,alpha=70,squash=.30)
 
 
 def room_background(kind):
-    name='hidden_workshop' if kind=='workshop' else 'old_control_room'
+    name='hidden_workshop' if kind=='workshop' else 'defense_control_room'
     if name not in _images:_images[name]=pico2d.load_image(str(ROOT/(name+'.png')))
     return _images[name]
 
 
 def draw_room(game,font,heading):
     room,p=game.side_room,game.player
-    room_background(room.kind).draw(480,270,960,540)
+    room_background(room.kind).draw(480,284 if room.kind=='control' else 270,960,540)
     # 새 실내 원화의 바닥과 실제 발 위치96을 일치시킨다.
     pico2d.draw_rectangle(0,0,959,95,17,26,32,filled=True)
     segment((0,96),(959,96),(115,121,115),2)
@@ -58,42 +62,50 @@ def draw_room(game,font,heading):
         panel(586,219,694,281)
         draw_prop(640,251,82)
         with blended():glow(640,251,28,(223,171,92),alpha=24)
-    if room.kind=='control':
-        live=p.tower_support_link
-        progress=1 if live else (room.repair_elapsed or 0)/1.1
-        for i in range(12):
-            x=650+(i%6)*29;y=252-(i//6)*25
-            color=(124,223,193) if (i+1)/12<=progress else (65,80,78)
-            pico2d.draw_circle(x,y,3,*color,filled=True)
-            if (i+1)/12<=progress:
-                with blended():glow(x,y,7,color,alpha=75)
-        if progress>0:
-            with blended():glow(755,205,43,(116,214,206),alpha=45*progress)
-            nodes=((360,337),(396,337),(396,365),(445,365),(490,365),(490,390),(548,390))
-            for i,(nx,ny) in enumerate(nodes):
-                if (i+1)/len(nodes)>progress:continue
-                with blended():
-                    pulse=.65+.35*sin(room.elapsed*4-i*.7)
-                    glow(nx,ny,7,(126,221,184),alpha=95*pulse)
-                    pico2d.draw_circle(nx,ny,2,174,243,203,filled=True)
+    elif room.kind=='control':draw_control_room(room,p)
     p.draw(0)
     with blended():pico2d.draw_rectangle(0,424,959,539,8,15,23,a=220,filled=True)
     heading.draw(40,490,room.title,GOLD)
     if not room.service_open:
         body_font().draw(40,450,room.notice,GREEN if p.tower_support_link and room.kind=='control' else MUTED)
-    body_font().draw(764,488,f'보유 금액 {p.money}G',GOLD)
+    if room.kind=='workshop':body_font().draw(764,488,f'보유 금액 {p.money}G',GOLD)
     if room.service_open:
         draw_service(room,p,heading);return
     if abs(p.x-112)<=44:font.draw(55,240,'E: 원래 구역으로 복귀',GOLD)
     elif room.kind=='workshop' and abs(p.x-480)<=44:
-        from controls_view import keycap,fonts
         small,keys=fonts()
         panel(406,373,554,402)
         keycap('E','사진 보기',415,388,small,keys,width=28)
     elif room.kind=='workshop' and abs(p.x-640)<=44:font.draw(548,323,'E: 보관 무기',GOLD)
-    elif abs(p.x-776)<=52:
-        font.draw(608,340,'E: 정비공과 대화' if room.kind=='workshop' else 'E: 중앙 관리 기록',GOLD)
+    elif room.kind=='workshop' and abs(p.x-776)<=52:font.draw(608,340,'E: 정비공과 대화',GOLD)
     footer(((40,'← →','이동'),(260,'SPACE','점프'),(480,'E','살펴보기'),(720,'ESC','메뉴')))
+
+
+def draw_control_room(room,player):
+    progress=1 if player.tower_support_link else (room.repair_elapsed or 0)/CIRCUIT_REPAIR_TIME
+    plate=(398,445,523)
+    with blended():
+        for index,x in enumerate((657,693,731,767,811,865)):
+            color=LIVE if progress>index/6 else OFFLINE
+            pico2d.draw_circle(x,299,3,*color,filled=True)
+            if progress>index/6:glow(x,299,12,color,alpha=105)
+        for index,x in enumerate(plate,1):
+            if progress<index/len(plate):continue
+            glow(x,381,29,LIVE,alpha=92)
+            draw_mark(x,381,LIVE)
+
+    small,keys=fonts()
+    archive=abs(player.x-CONTROL_ARCHIVE_X)<=46 and not room.service_open
+    relay=abs(player.x-CONTROL_RELAY_X)<=52 and not room.service_open and room.repair_elapsed is None
+    panel(353,321,500,351,archive)
+    panel(675,322,879,352,relay)
+    if archive:keycap('E','복구팀 기록 읽기',361,336,small,keys,width=23)
+    else:small.draw(366,336,'복구팀 기록대',GOLD)
+    draw_mark(693,337,LIVE if player.tower_support_link else WARNING)
+    if player.tower_support_link:small.draw(708,337,'조명탑 회로 연결됨',LIVE)
+    elif relay and 'grid_record' in player.story_records:
+        keycap('E','방호 회로 연결',707,337,small,keys,width=23)
+    else:small.draw(708,337,'조명탑 방호 제어기',MUTED)
 
 
 def draw_service(room,p,heading):
@@ -109,9 +121,14 @@ def draw_service(room,p,heading):
         heading.draw(104,379,title,GOLD)
         if room.panel=='relic':draw_prop(781,365,104)
         pico2d.draw_line(104,344,856,344,62,79,94)
-        for y,line in zip((300,260),pages[room.page]):story_font().draw(104,y,line,TEXT)
+        if room.panel=='grid':
+            title=('중앙 차단 승인','복구팀의 마지막 교전')[room.page]
+            body_font().draw(104,314,title,LIVE)
+            draw_mark(822,379,LIVE)
+        rows=(273,234) if room.panel=='grid' else (300,260)
+        for y,line in zip(rows,pages[room.page]):story_font().draw(104,y,line,TEXT)
         body_font().draw(104,139,f'{room.page+1} / {len(pages)}',MUTED)
-        label=('다음 기록' if room.panel=='grid' else '다음 대화') if room.page+1<len(pages) else '확인·회로 복구' if room.panel=='grid' and not p.tower_support_link else '확인'
+        label=('다음 기록' if room.panel=='grid' else '다음 대화') if room.page+1<len(pages) else '확인'
         footer(((104,'E',label),(590,'ESC','닫기')))
         return
     if room.panel=='acquired':

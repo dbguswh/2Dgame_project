@@ -2,7 +2,7 @@ import unittest
 from unittest.mock import Mock,patch
 import pico2d
 from session import GameSession
-from side_rooms import WORKSHOP_ENTER_TIME, WORKSHOP_SCENE_CHANGE
+from side_rooms import CONTROL_ARCHIVE_X, CONTROL_RELAY_X, ROOM_ENTER_TIME, ROOM_SCENE_CHANGE
 from hospital import HospitalStage
 from carbine import Bolt
 from discovery_doors import DOORS
@@ -25,7 +25,7 @@ class RoomStoryTests(unittest.TestCase):
         else:self.p.x=DOORS['residential'][1]
         self.p.feet_y=96;self.p.motion.on_ground=True
         tap(self.g,pico2d.SDLK_e);self.g.update(0)
-        if kind=='workshop':self.g.update(WORKSHOP_ENTER_TIME)
+        self.g.update(ROOM_ENTER_TIME)
         self.assertEqual(self.g.state,'ROOM');return self.g.side_room
 
     def interact(self,x):
@@ -87,13 +87,18 @@ class RoomStoryTests(unittest.TestCase):
         self.assertEqual((self.p.money,self.p.carbine_unlocked,self.p.story_records),(0,False,set()))
 
     def test_grid_cancel_requires_reading_before_repair_and_support(self):
-        r=self.enter('control');self.interact(776);self.confirm()
+        r=self.enter('control');self.interact(CONTROL_RELAY_X)
+        self.assertIsNone(r.repair_elapsed)
+        self.interact(CONTROL_ARCHIVE_X);self.confirm()
         self.assertIsNone(r.repair_elapsed);self.assertFalse(self.p.tower_support_link)
         tap(self.g,pico2d.SDLK_ESCAPE);self.assertNotIn('grid_record',self.p.story_records)
-        self.interact(776);self.confirm(2)
+        self.interact(CONTROL_ARCHIVE_X);self.confirm(2)
+        self.assertIsNone(r.repair_elapsed)
+        self.assertFalse(self.p.tower_support_link)
+        self.interact(CONTROL_RELAY_X)
         self.assertEqual(r.repair_elapsed,0);self.assertIn('grid_record',self.p.story_records)
         self.g.update(1.1);self.assertTrue(self.p.tower_support_link)
-        self.interact(776);self.confirm(2);self.assertIsNone(r.repair_elapsed)
+        self.interact(CONTROL_RELAY_X);self.assertIsNone(r.repair_elapsed)
 
     def test_new_game_clears_optional_story_and_weapon(self):
         self.p.story_records={'team_photo','grid_record'};self.p.carbine_unlocked=True
@@ -106,16 +111,16 @@ class RoomStoryTests(unittest.TestCase):
         p.x,p.feet_y=entrance;p.motion.on_ground=True
         bolt=Bolt(p.x-8,145,1);p.carbine_bolts=[bolt]
         tap(g,pico2d.SDLK_e);g.update(0)
-        self.assertEqual(g.state,'WORKSHOP_ENTER')
-        g.update(WORKSHOP_ENTER_TIME,focused=False)
-        self.assertEqual(g.workshop_entry_elapsed,0.)
+        self.assertEqual(g.state,'SIDE_ROOM_ENTER')
+        g.update(ROOM_ENTER_TIME,focused=False)
+        self.assertEqual(g.room_entry_elapsed,0.)
         self.assertIsNone(g.side_room)
-        g.update(WORKSHOP_SCENE_CHANGE)
-        self.assertEqual(g.state,'WORKSHOP_ENTER')
+        g.update(ROOM_SCENE_CHANGE)
+        self.assertEqual(g.state,'SIDE_ROOM_ENTER')
         room=g.side_room
         self.assertIsNotNone(room)
         tap(g,pico2d.SDLK_e);tap(g,pico2d.SDLK_SPACE)
-        g.update(WORKSHOP_ENTER_TIME)
+        g.update(ROOM_ENTER_TIME)
         self.assertEqual(g.state,'ROOM')
         g.update(0)
         self.assertIs(g.side_room,room)

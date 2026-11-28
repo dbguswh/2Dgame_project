@@ -29,7 +29,6 @@ class TowerScene(SubstationScene):
         pico2d.draw_rectangle(x-13,y+48,x+10,y+63,19,30,39,filled=True)
         for dy in (51,56,61):segment((x-10,y+dy),(x+7,y+dy),color,2)
         for position,enabled,used,scale in ((stage.charger_position,not stage.boss_started,False,78),
-                                            (stage.support_position,stage.support_enabled,stage.support_used,72),
                                             (stage.emergency_position,stage.guard_complete('core'),stage.emergency_used,60)):
             x,y=position;x-=camera_x
             self.sprite('charger',x,y,scale,scale*.65,opacity=.5 if used or not enabled else 1)
@@ -43,12 +42,8 @@ class TowerScene(SubstationScene):
             top=96+stage.arena_gate.height*(1-stage.arena_gate.progress)
             pico2d.draw_rectangle(x-18,96,x+18,top,37,47,59,filled=True)
             for dx in (-12,0,12):segment((x+dx,96),(x+dx,top),(130,112,91),3)
-        # 고정된 청록 배선은 지원 연결 여부만 표시하며 전투용 광원은 아니다.
-        if stage.support_enabled:
-            x=stage.support_position[0]-camera_x
-            segment((x,96),(x,196),(52,109,120),4)
-            for y in (112,136,160,184):
-                with blended():glow(x,y,4,(130,225,232),alpha=120 if not stage.support_used else 35)
+        from defense_view import draw_station
+        draw_station(self,stage,camera_x)
 
 
 def draw_ascent(game,font,heading):

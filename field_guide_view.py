@@ -182,8 +182,8 @@ def draw_discovery(font, heading):
     line(LEFT, 236, LEFT + COLUMN_WIDTH, 236, RULE)
 
     font.draw(LEFT, 210, '병원 · 오래된 제어실', TEAL)
-    write(font, LEFT, 179, '병원 어딘가에 정전 기록이 남아 있다.',
-          '복구 도중 낡은 설비와 기록을 찾아봐라.')
+    write(font, LEFT, 179, '병원 어딘가에 옛 복구팀의 기록이 있다.',
+          '조명탑 방호 회로의 단서도 남아 있다.')
     body_font().draw(LEFT, 104, '두 장소는 원하는 경우에 들를 수 있다.', TEAL)
 
     page_title(heading, RIGHT, '정비실 내부')

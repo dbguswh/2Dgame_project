@@ -8,12 +8,21 @@ from supplies import SupplyBox
 from inventory import MEDKIT
 from respawn import RespawnDirector
 
+DEFENSE_X = 3419
+DEFENSE_FLOOR = 96
+DEFENSE_RISE = .38
+DEFENSE_HOLD = 8.0
+DEFENSE_FALL = .32
+DEFENSE_TOTAL = DEFENSE_RISE + DEFENSE_HOLD + DEFENSE_FALL
+
 
 class TowerStage(PowerFacilityStage):
     name = '중앙 조명탑 — 핵실'
     stage_id = 'tower'
 
     def __init__(self):
+        self.support_elapsed = None
+        self.support_announced = False
         super().__init__()
         self.start = (3008,96)
         self.charger_position = (3032,96)
@@ -49,6 +58,10 @@ class TowerStage(PowerFacilityStage):
         was_started = self.boss_started
         super().before_update(player)
         if self.boss_started and not was_started:player.checkpoint_position=(3032,96)
+        if self.support_enabled and self.boss_active and not self.support_announced:
+            self.support_announced = True
+            player.notice = '병원 제어실 연결 · 방호 단말기에서 E'
+            player.notice_time = 3.0
 
     def _target(self, player):
         if (self.controls_locked or not player.motion.on_ground or player.is_attacking or player.light_cast>0):return None
@@ -64,16 +77,34 @@ class TowerStage(PowerFacilityStage):
         return (not self.controls_locked and player.motion.on_ground and not player.is_attacking
                 and player.light_cast<=0 and abs(player.x-x)<=32 and abs(player.feet_y-y)<=8)
 
+    @property
+    def defense_height(self):
+        if self.support_elapsed is None:return 0.0
+        return 64 * max(0, min(1, self.support_elapsed / DEFENSE_RISE,
+                               (DEFENSE_TOTAL - self.support_elapsed) / DEFENSE_FALL))
+
+    @property
+    def defense_remaining(self):
+        if self.support_elapsed is None or self.support_elapsed < DEFENSE_RISE or not self.boss_active:
+            return 0.0
+        return max(0, DEFENSE_RISE + DEFENSE_HOLD - self.support_elapsed)
+
+    @property
+    def enemy_projectile_solids(self):
+        if self.defense_remaining > 0:
+            return (*self.solids, Solid(DEFENSE_X-9,DEFENSE_FLOOR,DEFENSE_X+9,DEFENSE_FLOOR+64))
+        return self.solids
+
     def interact(self, player):
         if self.near_support(player):
             if not player.tower_support_link:player.notice='병원의 오래된 제어실과 연결되지 않았습니다'
-            elif self.support_used:player.notice='보조전원 사용 완료'
-            elif player.battery>=player.max_battery:player.notice='배터리가 가득 차 있습니다'
+            elif self.support_used:player.notice='이번 전투의 방호벽을 이미 사용했습니다'
+            elif not self.boss_active:player.notice='방호벽은 수호자와 교전 중에 펼칠 수 있습니다'
             else:
-                amount=min(40,player.max_battery-player.battery)
-                player.battery+=amount;self.support_used=True
+                self.support_used=True
+                self.support_elapsed=0.0
                 player.begin_context('console',.45,direction=1)
-                player.notice=f'병원 보조전원 · 배터리 +{amount}'
+                player.notice='병원 방호 회로 작동 · 벽 뒤에서 지면 파동을 피하세요'
             player.notice_time=2
             return True
         return super().interact(player)
@@ -81,7 +112,8 @@ class TowerStage(PowerFacilityStage):
     def interaction_prompt(self, player):
         if self.near_support(player):
             text=('병원 제어실 연결 필요' if not player.tower_support_link else
-                  '보조전원 사용 완료' if self.support_used else 'E: 병원 보조전원 · 배터리 +40')
+                  '방호벽 사용 완료' if self.support_used else
+                  'E: 병원 회로 · 방호벽 전개' if self.boss_active else '병원 회로 연결 · 교전 대기')
             return (*self.support_position,text)
         target=self._target(player)
         if target is not None and target[0]=='emergency' and self.emergency_used:
@@ -116,10 +148,22 @@ class TowerStage(PowerFacilityStage):
     def restore_state(self,state):
         if state:
             base,self.support_used=state
+            self.support_elapsed=None
+            self.support_announced=False
             super().restore_state(base)
+
+    def restore_after_death(self):
+        self.support_used=False
+        self.support_elapsed=None
+        self.support_announced=False
+        super().restore_after_death()
 
     def update(self,dt):
         super().update(dt)
+        if self.support_elapsed is not None:
+            self.support_elapsed += max(0,dt)
+            if self.support_elapsed >= DEFENSE_TOTAL or not self.boss_active:
+                self.support_elapsed=None
         # 준비실/보스실만 실제 바닥으로 사용한다. 기존 승강대의 충돌은 추가하지 않는다.
         self.solids=list(self.base_solids)
         if not self.arena_gate.is_open:self.solids.append(self.arena_gate.solid)
@@ -136,5 +180,7 @@ class TowerStage(PowerFacilityStage):
     def draw_objective_signals(self,player,camera_x):
         from guardian_view import draw_arena_signals
         from core_ritual_view import draw_core_ritual
+        from defense_view import draw_signals
         draw_arena_signals(self,camera_x)
         draw_core_ritual(self,player,camera_x)
+        draw_signals(self,player,camera_x)

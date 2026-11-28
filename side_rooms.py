@@ -3,8 +3,11 @@ import pico2d
 from physics import Solid
 
 WORKSHOP_COST=40
-WORKSHOP_ENTER_TIME=1.05
-WORKSHOP_SCENE_CHANGE=.34
+ROOM_ENTER_TIME=1.05
+ROOM_SCENE_CHANGE=.34
+CONTROL_ARCHIVE_X=438
+CONTROL_RELAY_X=776
+CIRCUIT_REPAIR_TIME=1.1
 RESTORE_RECORDS={'mechanic_story','carbine_examined'}
 STORIES={
  'photo':('옛 복구팀의 사진',(
@@ -18,11 +21,11 @@ STORIES={
  'relic':('돌아온 장비: 축전총',(
      ('옛 복구팀이 사용했던 축전총. 총열에는 수리 흔적이 남아 있다.',
       '배터리로 직선 에너지탄을 쏜다. 복원은 정비공에게 의뢰한다.'),)),
- 'grid':('중앙 관리 기록',(
+ 'grid':('조명탑 방호 기록',(
      ('그림자 핵이 주 전력망을 타고 확산한다. 중앙 차단을 승인한다.',
       '분리된 비상 회로는 유지할 것. 정전은 확산을 막기 위한 조치다.'),
-     ('핵을 봉쇄하기 전에는 주 전력을 연결하지 마라.',
-      '지역 비상전원을 복구하고, 핵 봉쇄 뒤 도시망을 재가동하라.'))),
+     ('옛 복구팀은 수호자의 지면 파동을 발견했으나 방호벽의 전원을 잃었다.',
+      '병원 회로를 연결하면 조명탑에서 파동을 막을 방호벽을 올릴 수 있다.'))),
 }
 
 
@@ -35,7 +38,7 @@ class SideRoom:
         self.saved_objects=(player.light,player.bombs,player.halo,player.carbine_bolts)
         self.elapsed=0.;self.repair_elapsed=None
         self.service_open=False;self.selection=0;self.panel=None;self.page=0
-        self.notice='사진과 보관 장비, 정비공을 살펴보세요' if kind=='workshop' else '오른쪽 제어 장치에서 옛 기록을 확인하세요'
+        self.notice='사진과 보관 장비, 정비공을 살펴보세요' if kind=='workshop' else '중앙 기록대에서 옛 복구팀의 기록을 확인하세요'
         self.solids=[Solid(0,0,960,96)]
         player.clear_input();player.cancel_bomb_aim();player.cancel_halo_aim();player.cancel_heavy_charge()
         player.x,player.feet_y=144,96
@@ -70,14 +73,22 @@ class SideRoom:
         record={'photo':'team_photo','mechanic':'mechanic_story','relic':'carbine_examined','grid':'grid_record'}[kind]
         player.story_records.add(record);self.close_panel(player)
         if kind=='grid':
-            if player.tower_support_link:self.notice='기록 확인 완료 · 조명탑 보조전원 연결 유지'
-            else:
-                self.repair_elapsed=0.;player.begin_context('console',.65,direction=1)
-                self.notice='비상 회로 연결 중…'
+            self.notice=('조명탑 방호 회로 연결 완료' if player.tower_support_link else
+                         '기록 확인 완료 · 오른쪽 제어기에서 방호 회로를 연결하세요')
         elif kind=='mechanic' and 'carbine_examined' in player.story_records:self.open_panel('service',player)
         elif kind=='mechanic':self.notice='왼쪽 진열대의 축전총을 살펴보세요'
         elif kind=='relic':self.notice='정비공에게 복원을 의뢰할 수 있습니다' if 'mechanic_story' in player.story_records else '정비공에게 이 무기의 이야기를 물어보세요'
         else:self.notice='사진 확인 완료 · 이전 복구팀의 흔적'
+
+    def connect_defense(self, player):
+        if player.tower_support_link:
+            self.notice='연결 완료 · 최종전에서 방호벽을 사용할 수 있습니다'
+        elif 'grid_record' not in player.story_records:
+            self.notice='중앙 기록대에서 방호 기록을 먼저 확인하세요'
+        else:
+            self.repair_elapsed=0.
+            player.begin_context('console',.65,direction=1)
+            self.notice='조명탑 방호 회로 연결 중…'
 
     def handle_event(self,event,new_press,player):
         if self.service_open:
@@ -105,9 +116,9 @@ class SideRoom:
         dt=max(0,dt);self.elapsed+=dt
         if self.repair_elapsed is not None:
             p.clear_input();self.repair_elapsed+=dt
-            if self.repair_elapsed>=1.1:
+            if self.repair_elapsed>=CIRCUIT_REPAIR_TIME:
                 self.repair_elapsed=None;p.tower_support_link=True
-                self.notice='연결 완료 · 중앙 조명탑 보조전원 가동'
+                self.notice='조명탑 방호 회로 연결 완료 · 최종전에서 방호벽 사용 가능'
         p.update(dt,960,self.solids,())
         requested=p.interaction_requested;p.interaction_requested=False
         if not requested or not p.motion.on_ground or p.is_attacking or self.repair_elapsed is not None:return
@@ -120,7 +131,8 @@ class SideRoom:
                 if RESTORE_RECORDS<=p.story_records:self.open_panel('service',p)
                 elif 'mechanic_story' in p.story_records:self.notice='왼쪽 진열대의 축전총을 먼저 살펴보세요'
                 else:self.open_panel('mechanic',p)
-        elif abs(p.x-776)<=52:self.open_panel('grid',p)
+        elif abs(p.x-CONTROL_ARCHIVE_X)<=46:self.open_panel('grid',p)
+        elif abs(p.x-CONTROL_RELAY_X)<=52:self.connect_defense(p)
 
     def leave(self,game):
         p=game.player;p.clear_input()

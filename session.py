@@ -49,7 +49,8 @@ class GameSession:
         self.weapon_tip_open = False
         self.ending = None
         self.side_room = None
-        self.workshop_entry_elapsed = 0.0
+        self.room_entry_elapsed = 0.0
+        self.room_entry_kind = None
         self.pause_return_state = 'PLAY'
 
     @property
@@ -355,26 +356,24 @@ class GameSession:
             self.side_room.update(delta_time,self)
             if not dialogue_was_open:self.play_time+=max(0,delta_time)
             return
-        if self.state=='WORKSHOP_ENTER':
-            from side_rooms import SideRoom,WORKSHOP_ENTER_TIME,WORKSHOP_SCENE_CHANGE
-            self.workshop_entry_elapsed += max(0.,delta_time)
-            if self.side_room is None and self.workshop_entry_elapsed>=WORKSHOP_SCENE_CHANGE:
-                self.side_room=SideRoom('workshop',self.player)
-            if self.workshop_entry_elapsed>=WORKSHOP_ENTER_TIME:
+        if self.state=='SIDE_ROOM_ENTER':
+            from side_rooms import SideRoom,ROOM_ENTER_TIME,ROOM_SCENE_CHANGE
+            self.room_entry_elapsed += max(0.,delta_time)
+            if self.side_room is None and self.room_entry_elapsed>=ROOM_SCENE_CHANGE:
+                self.side_room=SideRoom(self.room_entry_kind,self.player)
+            if self.room_entry_elapsed>=ROOM_ENTER_TIME:
                 self.state='ROOM'
+                self.room_entry_kind=None
                 self.player.clear_input()
             return
         if self.state == 'PLAY':
             from discovery_doors import nearby_room
             room_kind=nearby_room(self.stage,self.player) if self.player.interaction_requested else None
-            if room_kind=='workshop':
-                self.player.clear_input()
-                self.workshop_entry_elapsed=0.0
-                self.state='WORKSHOP_ENTER'
-                return
             if room_kind is not None:
-                from side_rooms import SideRoom
-                self.side_room=SideRoom(room_kind,self.player);self.state='ROOM'
+                self.player.clear_input()
+                self.room_entry_elapsed=0.0
+                self.room_entry_kind=room_kind
+                self.state='SIDE_ROOM_ENTER'
                 return
             if self.bridge_reveal is not None and self.bridge_reveal.active:
                 self.bridge_reveal.update(delta_time,self.stage)
@@ -428,7 +427,8 @@ class GameSession:
         self.ending=None
         self.guide_page=0
         self.side_room=None
-        self.workshop_entry_elapsed=0.0
+        self.room_entry_elapsed=0.0
+        self.room_entry_kind=None
         self.pause_return_state='PLAY'
         self.weapon_tip_open=False
         self.bridge_reveal=None

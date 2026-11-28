@@ -137,8 +137,9 @@ def update_world(delta_time, player, enemies, stage, records=None):
         if enemy.alive and overlaps(attack, player.get_bb()):
             enemy.mark_attack_contact()
             player.take_damage()
+        projectile_solids = getattr(stage, 'enemy_projectile_solids', stage.solids)
         for bolt in enemy.bolts:
-            bolt.update(delta_time, stage.solids, player, player.light, fixed_light=stage.is_temporarily_lit)
+            bolt.update(delta_time, projectile_solids, player, player.light, fixed_light=stage.is_temporarily_lit)
             if bolt.consume_hit():
                 player.take_damage()
         enemy.bolts[:] = [bolt for bolt in enemy.bolts if bolt.active or bolt.fade > 0]

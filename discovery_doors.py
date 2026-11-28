@@ -3,36 +3,15 @@ import pico2d
 from effects import blended,glow,segment
 
 DOORS={'residential':('workshop',1592,96),'hospital':('control',2080,96)}
-_assets={}
-
-
-def clear_resources():_assets.clear()
-
-
-def draw_door_art(kind,x,y):
-    if kind=='workshop':
-        from carbine_view import draw_prop,art
-        data,_=art('environments/workshop_entrance')
-        _,_,width,height=data['rect']
-        draw_prop(x,y+70,140*width/height,'environments/workshop_entrance')
-        return
-    import json
-    from pathlib import Path
-    root=Path(__file__).resolve().parent/'assets/images/environments'
-    if kind not in _assets:
-        data=json.loads((root/'discovery_doors.json').read_text(encoding='utf8'))[kind]
-        _assets[kind]=(pico2d.load_image(str(root/data['image'])),data)
-    image,data=_assets[kind]
-    image.clip_draw(*data['clip'],x,y+66,*data['draw_size'])
 
 
 def room_available(stage):
     return stage.stage_id!='hospital' or stage.parts['B']
 
 
-def nearby_room(stage,player):
+def near_door(stage,player):
     door=DOORS.get(stage.stage_id)
-    if door is None or not room_available(stage):return None
+    if door is None:return None
     kind,x,y=door
     if (abs(player.x-x)<=36 and abs(player.feet_y-y)<=8 and player.motion.on_ground
             and not player.is_attacking and player.light_cast<=0
@@ -42,11 +21,18 @@ def nearby_room(stage,player):
     return None
 
 
+def nearby_room(stage,player):
+    return near_door(stage,player) if room_available(stage) else None
+
+
 def room_prompt(stage,player):
-    kind=nearby_room(stage,player)
+    kind=near_door(stage,player)
     if kind is None:return None
     _,x,y=DOORS[stage.stage_id]
-    return x,y,'들어가기' if kind=='workshop' else 'E: 낡은 제어실 살펴보기'
+    if kind=='workshop':return x,y,'들어가기'
+    if room_available(stage):return x,y,'E: 제어실 들어가기'
+    if abs(player.x-x)<=30:return x,y,'B 모듈 회수 후 진입'
+    return None
 
 
 def draw_doors(stage,camera_x,cues_only=False):
@@ -54,24 +40,44 @@ def draw_doors(stage,camera_x,cues_only=False):
     if door is None:return
     kind,wx,y=door;x=wx-camera_x
     if not -75<x<1035:return
-    enabled=room_available(stage)
-    color=(241,184,96) if kind=='workshop' else (116,199,207) if enabled else (117,123,119)
-    if cues_only:
-        if kind=='workshop':
-            draw_workshop_marker(x,y)
-            return
-        with blended():
-            glow(x+36,y+87,12,color,alpha=75)
-            segment((x+30,y+95),(x+42,y+95),color,2)
+    if kind=='control':
+        draw_control_entry(x,y,room_available(stage),cues_only)
         return
-    draw_door_art(kind,x,y)
-    # 실제 방 원화의 문을 잘라 표시하며, 조작 지점/단서는 원래 위치를 유지한다.
+    if cues_only:
+        draw_workshop_marker(x,y)
+        return
+    from carbine_view import draw_prop,art
+    data,_=art('environments/workshop_entrance')
+    _,_,width,height=data['rect']
+    draw_prop(x,y+70,140*width/height,'environments/workshop_entrance')
+    color=(241,184,96)
     with blended():
         glow(x+36,y+87,9,color,alpha=60)
         segment((x+30,y+95),(x+42,y+95),color,2)
-    if not enabled:
-        segment((x-16,y+53),(x+16,y+53),(136,114,97),5)
-    return
+
+
+def draw_control_entry(x,y,enabled,cues_only):
+    from defense_view import draw_mark, LIVE, WARNING
+    color=LIVE if enabled else WARNING
+    if not cues_only:
+        from hospital_access_view import draw_passage
+        draw_passage(x,y,.33 if enabled else 0,148)
+        segment((x-35,y+2),(x+35,y+2),(106,135,132),3)
+        for dx in (-39,39):
+            segment((x+dx,y+41),(x+dx,y+96),(44,65,71),6)
+            segment((x+dx,y+64),(x+dx,y+88),color,2)
+        if not enabled:
+            segment((x-22,y+52),(x+22,y+52),(52,66,71),8)
+            segment((x-21,y+54),(x+21,y+54),color,2)
+        return
+    from menu_ui import body_font
+    with blended():
+        glow(x,y+18,47,color,alpha=90 if enabled else 30,squash=.30)
+        glow(x+39,y+78,23,color,alpha=80)
+    pico2d.draw_rectangle(x-79,y+143,x+79,y+169,15,33,41,filled=True)
+    pico2d.draw_rectangle(x-79,y+143,x+79,y+169,119,158,152)
+    draw_mark(x-61,y+156,color)
+    body_font().draw(x-44,y+156,'오래된 제어실',(222,240,227))
 
 
 def draw_workshop_marker(x,y):
