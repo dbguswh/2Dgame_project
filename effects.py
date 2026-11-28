@@ -43,6 +43,8 @@ def clear_resources():
     clear_hospital_access()
     from stage_preview import clear_resources as clear_stage_previews
     clear_stage_previews()
+    from field_guide_view import clear_resources as clear_field_guide
+    clear_field_guide()
     from side_room_view import clear_resources as clear_side_rooms
     clear_side_rooms()
     from carbine_view import clear_resources as clear_carbine
