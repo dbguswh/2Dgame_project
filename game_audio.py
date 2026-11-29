@@ -19,10 +19,11 @@ CUE_LEVELS = {
     'title_move': .13, 'guide_depart': .24, 'ui_move': .16, 'ui_ok': .23,
     'deny': .21, 'page': .19, 'currency': .23, 'equip': .27,
     'blade': .37, 'blade_second': .39, 'blade_spin': .42, 'blade_air': .38,
-    'blade_dash': .43, 'dash_return': .31, 'blade_heavy': .50,
+    'blade_upper': .40, 'blade_dash': .43, 'dash_return': .31, 'blade_heavy': .50,
     'hit': .51, 'guard': .52, 'player_hit': .58, 'shield_break': .50,
     'shade_warn': .41, 'shade_attack': .43, 'shade_shot': .47, 'brute_warn': .47,
     'ring_throw': .42, 'ring_return': .34, 'carbine': .55, 'flash': .51,
+    'ring_ready': .24, 'bomb_ready': .29, 'brute_attack': .49, 'wraith_hit': .50,
     'chest': .37, 'portal': .34, 'arrival': .28, 'switch': .33,
     'door': .40, 'lift_start': .43, 'lift_stop': .39, 'bridge': .55,
 }
@@ -30,7 +31,7 @@ MOVEMENT_LEVELS = dict(zip(MOVEMENT_CUES, (.18, .24, .23, .27, .42)))
 PRIORITY_CUES = {
     'defeat', 'slam_warn', 'wave_warn', 'power', 'boss_awake', 'boss_phase',
     'ending_power', 'seal', 'clear', 'defense_hit', 'wraith_warn',
-    'spawn_warning', 'bridge', 'fault',
+    'spawn_warning', 'bridge',
 }
 MENU_STATES = {'CITY_MAP', 'MANAGEMENT', 'STAGE_CLEAR', 'PAUSED'}
 

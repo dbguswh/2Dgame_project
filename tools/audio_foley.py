@@ -7,12 +7,12 @@ from audio_catalog import MOVEMENT_CUES
 
 SINGLE_CUES = """
 title_move guide_depart ui_move ui_ok deny page
-blade blade_second blade_spin blade_air blade_dash dash_return blade_heavy
-charge ring_throw ring_return carbine flash lantern bomb_throw bomb_blast
-hit guard player_hit shield_break defeat enemy_down enemy_fade
-spawn_warning spawn shade_warn shade_attack shade_shot wraith_warn wraith_dive brute_warn
+blade blade_second blade_spin blade_air blade_upper blade_dash dash_return blade_heavy
+charge ring_ready ring_throw ring_return carbine flash lantern bomb_ready bomb_throw bomb_blast
+hit guard player_hit wraith_hit shield_break defeat enemy_down enemy_fade
+spawn_warning spawn shade_warn shade_attack shade_shot wraith_warn wraith_dive brute_warn brute_attack
 boss_awake boss_phase slam_warn slam wave_warn wave pickup battery currency chest heal boost shield equip mission
-door portal arrival lift_start lift_stop switch power bridge fault defense defense_hit coil overload cut_core seal ending_power clear
+door gate_release portal arrival lift_start lift_stop switch power bridge install_part defense defense_hit coil overload cut_core seal ending_power clear
 """.split()
 
 SURFACE_DETAIL = {
@@ -26,6 +26,7 @@ SWINGS = {
     'blade_second': ((0, .18, .93, .84),),
     'blade_spin': ((0, .19, 1.04, .72), (.115, .17, .83, 1.22)),
     'blade_air': ((0, .18, .92, 1.31),),
+    'blade_upper': ((0, .22, 1.01, .91), (.093, .11, .59, 1.40)),
     'blade_dash': ((0, .12, 1.1, .65), (.052, .10, .7, 1.39)),
     'dash_return': ((0, .105, .57, .80),),
     'blade_heavy': ((0, .26, 1.18, .61), (.156, .12, .54, 1.29)),
@@ -134,8 +135,8 @@ def render_sound(mix, name, rng, rate):
             f.strike(0, root, .34, length=.075)
             if name in ('ui_ok', 'deny'):
                 f.strike(.064, root * (.76 if name == 'deny' else 1.5), .20, length=.073)
-    elif name in ('charge', 'ring_throw', 'ring_return', 'carbine', 'flash', 'lantern',
-                  'bomb_throw', 'bomb_blast'):
+    elif name in ('charge', 'ring_ready', 'ring_throw', 'ring_return', 'carbine',
+                  'flash', 'lantern', 'bomb_ready', 'bomb_throw', 'bomb_blast'):
         if name in ('ring_throw', 'ring_return'):
             caught = name == 'ring_return'
             f.air(0, .18 if caught else .27, .65, 1.23)
@@ -146,6 +147,12 @@ def render_sound(mix, name, rng, rate):
         elif name == 'charge':
             f.texture(0, .39, 470, 3000, .19, rise=.18, decay=.6, pulse=21)
             f.modes(.16, 760, .29, .12, metal=True)
+        elif name == 'ring_ready':
+            f.modes(0, 672, .16, .20, metal=True)
+            f.modes(.052, 995, .13, .14, metal=True)
+        elif name == 'bomb_ready':
+            f.strike(0, 376, .35, length=.10)
+            f.strike(.046, 720, .22, metal=True, length=.10)
         elif name == 'carbine':
             f.texture(0, .10, 400, 5800, .56, rise=.001, decay=5)
             f.modes(.006, 105, .17, .73)
@@ -166,7 +173,8 @@ def render_sound(mix, name, rng, rate):
             f.texture(0, .36, 330, 4600, .52, rise=.002, decay=4.2)
             f.modes(0, 68, .36, .94)
             f.spark(.06, .31, .20, count=18)
-    elif name in ('hit', 'guard', 'player_hit', 'shield_break', 'defeat', 'enemy_down', 'enemy_fade'):
+    elif name in ('hit', 'guard', 'player_hit', 'wraith_hit', 'shield_break', 'defeat',
+                  'enemy_down', 'enemy_fade'):
         if name == 'guard':
             f.strike(0, 610, .73, metal=True, length=.28)
             f.spark(.015, .10, .17)
@@ -179,6 +187,9 @@ def render_sound(mix, name, rng, rate):
             f.strike(0, low, body, length=.21)
             f.texture(.008, .12, 760, 3360 if name == 'hit' else 1950,
                       .35, rise=.003, decay=5)
+        elif name == 'wraith_hit':
+            f.strike(0, 210, .43, length=.14)
+            f.texture(.016, .17, 1060, 5840, .43, rise=.005, decay=4.4, pulse=21)
         elif name == 'defeat':
             f.strike(0, 72, .49, length=.37)
             f.notes(.095, (52, 48, 45), .27, step=.15, decay=5.2)
@@ -197,7 +208,7 @@ def render_sound(mix, name, rng, rate):
 
 
 ENEMY_SOUNDS = """
-spawn_warning spawn shade_warn shade_attack shade_shot wraith_warn wraith_dive brute_warn
+spawn_warning spawn shade_warn shade_attack shade_shot wraith_warn wraith_dive brute_warn brute_attack
 boss_awake boss_phase slam_warn slam wave_warn wave
 """.split()
 
@@ -229,6 +240,10 @@ def enemy_sound(f, name):
         f.strike(0, 159, .61, metal=True, length=.28)
         f.strike(.19, 119, .48, metal=True)
         f.texture(.041, .39, 200, 2000, .32, rise=.022, decay=2.3, pulse=23)
+    elif name == 'brute_attack':
+        f.air(0, .28, 1.28, .60)
+        f.strike(.052, 183, .55, metal=True, length=.25)
+        f.texture(.07, .19, 410, 2700, .45, rise=.017, decay=3.5)
     elif name in ('slam_warn', 'wave_warn'):
         slam = name == 'slam_warn'
         for i, at in enumerate((0, .205, .335) if slam else (0, .275)):
@@ -269,12 +284,15 @@ def item_sound(f, name):
 
 
 def device_sound(f, name):
-    if name in ('door', 'switch', 'lift_start', 'lift_stop', 'bridge', 'coil'):
+    if name in ('door', 'gate_release', 'switch', 'lift_start', 'lift_stop', 'bridge',
+                'coil', 'install_part'):
         # Latches, drive gears and the final frame contact read in that order.
         times, root, size = {
             'switch': ((0, .065), 404, .15), 'door': ((0, .16, .34), 238, .46),
             'lift_start': ((0, .16, .35), 136, .64), 'lift_stop': ((0, .109), 159, .35),
             'bridge': ((0, .185, .34, .56), 123, .86), 'coil': ((0, .115, .21), 83, .59),
+            'gate_release': ((0, .09, .23), 221, .36),
+            'install_part': ((0, .062), 313, .23),
         }[name]
         for index, at in enumerate(times):
             f.strike(at, root * (.69 + index * .29), .63 / (1 + index * .15),
@@ -283,14 +301,16 @@ def device_sound(f, name):
             f.texture(.03, size, 320, 3060, .32, rise=.024, decay=2.3, pulse=28)
         if name in ('bridge', 'coil'):
             f.modes(.035, root * .59, .43, .58)
+        if name == 'install_part':
+            f.notes(.10, (62, 66), .20, step=.11, decay=7.0)
     elif name in ('portal', 'arrival'):
         outgoing = name == 'portal'
         f.texture(0, .45 if outgoing else .32, 630, 3600, .22, rise=.13, decay=1.65)
         f.notes(.05, (57, 62, 69) if outgoing else (69, 62), .28, step=.115, decay=6.2)
         if not outgoing:
             f.strike(.027, 307, .30, length=.11)
-    elif name in ('fault', 'defense_hit', 'overload', 'cut_core'):
-        colors = {'fault': (428, .31), 'defense_hit': (290, .34),
+    elif name in ('defense_hit', 'overload', 'cut_core'):
+        colors = {'defense_hit': (290, .34),
                   'overload': (96, .58), 'cut_core': (462, .53)}
         root, size = colors[name]
         f.strike(0, root, .66, metal=True, length=size)

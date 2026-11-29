@@ -7,7 +7,7 @@ from tower import DEFENSE_X
 
 MENUS = {'TITLE','PAUSED','CITY_MAP','MANAGEMENT','STAGE_CLEAR'}
 ATTACKS = {
-    'air':'blade_air', 'upper':'blade_air', 'dash':'blade_dash', 'heavy':'blade_heavy',
+    'air':'blade_air', 'upper':'blade_upper', 'dash':'blade_dash', 'heavy':'blade_heavy',
     'flash':'flash','ring':'ring_throw','carbine':'carbine','bomb':'bomb_throw',
 }
 ENEMY_ACTIONS = {
@@ -112,14 +112,14 @@ class AudioEvents:
             if before<6.6<=elapsed:
                 self.cue('clear')
 
-    def surface(self, player):
+    def surface(self, x, feet_y):
         if self.room is not None:
             return 'metal' if self.room.kind == 'control' else 'stone'
         if self.stage.stage_id == 'hospital':
             lift = self.stage.lift.solid
-            on_lift = lift.left < player.x < lift.right and abs(player.feet_y - lift.top) < 1
-            return 'metal' if on_lift or player.feet_y > 145 else 'tile'
-        if self.stage.stage_id in ('substation', 'tower') or player.feet_y > 145:
+            on_lift = lift.left < x < lift.right and abs(feet_y - lift.top) < 1
+            return 'metal' if on_lift or feet_y > 145 else 'tile'
+        if self.stage.stage_id in ('substation', 'tower') or feet_y > 145:
             return 'metal'
         return 'stone'
 
@@ -127,7 +127,8 @@ class AudioEvents:
         x,y = player.x,player.feet_y
         grounded, velocity = player.motion.on_ground, player.motion.velocity_y
         old_x,old_y,was_grounded,last_velocity = self.prior('position',(x,y,grounded,velocity))
-        surface = self.surface(player)
+        surface = self.surface(x,y)
+        respawned = self.prior('life',player.respawn_count)!=player.respawn_count
         distance = abs(x-old_x)
         if (player.is_moving and grounded and was_grounded and abs(y-old_y)<5
                 and distance<35 and player.finisher_motion is None):
@@ -142,9 +143,9 @@ class AudioEvents:
             self.next_step=12
         old_peak = self.prior('air_peak', y)
         self.current['air_peak'] = y if grounded or was_grounded else max(old_peak, y)
-        if self.audible and player.context_motion is None:
+        if not respawned and player.context_motion is None:
             if was_grounded and not grounded and velocity>0:
-                self.cue(f'jump_{surface}')
+                self.cue(f'jump_{self.surface(old_x,old_y)}')
             if not was_grounded and grounded and 0 <= old_y-y < 30:
                 cue = 'land_heavy' if old_peak-y>86 or last_velocity<-425 else 'land'
                 self.cue(f'{cue}_{surface}')
@@ -160,6 +161,8 @@ class AudioEvents:
                 self.cue(cue)
         self.rise('dash_return',player.finisher_motion is not None and player.finisher_motion.returning,'dash_return')
         self.rise('charge',player.heavy_charge is not None,'charge')
+        self.rise('halo_aim',player.halo_aim is not None,'ring_ready')
+        self.rise('bomb_aim',player.bomb_aim is not None,'bomb_ready')
         self.rise('lantern',player.light is not None,'lantern')
         ring_phase = player.halo.phase if player.halo is not None else None
         if ring_phase=='RETURN' and self.prior('ring_phase',ring_phase)!='RETURN':
@@ -170,7 +173,7 @@ class AudioEvents:
 
         if self.prior('weapon',player.weapon)!=player.weapon:
             self.cue('equip')
-        if self.prior('life',player.respawn_count)!=player.respawn_count:
+        if respawned:
             self.cue('defeat')
         elif player.health<self.prior('hp',player.health):
             self.cue('player_hit')
@@ -204,14 +207,14 @@ class AudioEvents:
             x,y=enemy.x,enemy.feet_y
             if enemy.state!=previous:
                 cue = ENEMY_ACTIONS.get(enemy.state)
-                if cue=='shade_warn' and enemy.kind=='brute':
-                    cue='brute_warn'
+                if enemy.kind=='brute':
+                    cue = {'shade_warn':'brute_warn', 'shade_attack':'brute_attack'}.get(cue,cue)
                 if cue:
                     self.cue(cue,x,y)
                 elif enemy.state=='DYING':
                     self.cue('enemy_down' if enemy.death_by_hit else 'enemy_fade',x,y)
             if enemy.health<health and enemy.alive:
-                self.cue('hit',x,y)
+                self.cue('wraith_hit' if enemy.kind=='wraith' else 'hit',x,y)
             if guard_flash>block:
                 self.cue('guard',x,y)
             for bolt in enemy.bolts:
@@ -240,6 +243,8 @@ class AudioEvents:
             self.rise('cache',cache.opened,'chest',cache.x,cache.feet_y)
 
         self.rise('main_power',stage.fixture_powered and not getattr(stage,'sealed',False),'power')
+        for seal in getattr(stage,'combat_seals',()):
+            self.rise(('combat_seal', seal.target), seal.opened, 'gate_release')
         if self.prior('fuse',stage.fuse_state)!=stage.fuse_state and stage.fuse_state=='CARRIED':
             self.cue('mission')
         self.stage_devices(stage,game)
@@ -254,9 +259,11 @@ class AudioEvents:
             self.rise('ward_power',stage.ward.activated,'switch',*stage.ward.power_position)
             self.rise('ward_open',stage.ward.gate.is_open,'door',stage.ward.gate.x,stage.ward.gate.feet_y)
             self.rise('a_installed',stage.installed['A'],'power')
+            self.rise('hospital_transfer',stage.transfer_gate.is_open,'gate_release',
+                      stage.transfer_gate.x, stage.transfer_gate.feet_y)
             self.rise('hospital_exit',stage.doors['exit'].is_open,'door',*stage.exit_position)
             if stage.part_count>self.prior('parts',stage.part_count):
-                self.cue('fault')
+                self.cue('install_part')
                 self.cue('mission')
         elif stage_id=='substation':
             count=sum(stage.breakers)
