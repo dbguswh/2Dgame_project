@@ -36,6 +36,7 @@ LUNGE_SPEED = 360
 
 
 class Shade:
+    kind = 'shade'
     MAX_HEALTH=SHADE_HEALTH
     recovery_duration=RECOVER_TIME
     def __init__(self, x, feet_y, identity=0, combat_bounds=(288, 544), can_shoot=False):

@@ -4,6 +4,7 @@ from unittest.mock import Mock, patch
 import pico2d
 
 from audio_events import AudioEvents
+from enemy import Shade
 from hospital import HospitalStage
 from session import GameSession
 from tests.test_management import key, tap
@@ -49,6 +50,22 @@ class AudioEventTests(unittest.TestCase):
         self.tick(.3)
         self.assertEqual(self.names.count('chest'), 1)
         self.assertEqual(self.names.count('pickup'), 1)
+
+    def test_residential_shade_warning_and_projectile_play_once(self):
+        self.game.start_game()
+        shade = next(enemy for enemy in self.game.enemies if type(enemy) is Shade)
+        self.audio.sync(self.game)
+
+        shade._enter('RANGED_WINDUP')
+        self.audio.sync(self.game)
+        player = self.game.player
+        shade.shot_event = ((shade.x, shade.feet_y + 40), (player.x, player.feet_y + 40))
+        shade.launch_pending_shot()
+        self.audio.sync(self.game)
+        self.audio.sync(self.game)
+
+        self.assertEqual(self.names.count('shade_warn'), 1)
+        self.assertEqual(self.names.count('shade_shot'), 1)
 
     def test_field_guide_turn_and_departure_do_not_repeat_transition_cue(self):
         self.audio.sync(self.game)
