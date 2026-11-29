@@ -21,7 +21,8 @@ CUE_LEVELS = {
     'blade': .37, 'blade_second': .39, 'blade_spin': .42, 'blade_air': .38,
     'blade_upper': .40, 'blade_dash': .43, 'dash_return': .31, 'blade_heavy': .50,
     'hit': .51, 'guard': .52, 'player_hit': .58, 'shield_break': .50,
-    'shade_warn': .41, 'shade_attack': .43, 'shade_shot': .47, 'brute_warn': .47,
+    'shade_warn': .41, 'shade_lunge_warn': .44, 'shade_shot_warn': .45,
+    'shade_attack': .43, 'shade_shot': .47, 'brute_warn': .47,
     'ring_throw': .43, 'ring_return': .40, 'ring_catch': .34, 'ring_hit': .49,
     'carbine': .51, 'carbine_hit': .46, 'flash': .46, 'flash_hit': .39, 'armor_break': .53,
     'ring_ready': .24, 'bomb_ready': .29, 'brute_attack': .49, 'wraith_hit': .50,
@@ -31,12 +32,14 @@ CUE_LEVELS = {
     'hospital_aux': .50, 'hospital_mains': .55, 'collect_part': .34,
     'breaker_aux': .50, 'breaker_grid': .57, 'control_solder': .37, 'control_link': .45,
     'seal': .52, 'core_collapse': .58, 'ending_power': .44, 'city_online': .39,
+    'pickup_medkit': .30, 'pickup_boost': .32, 'pickup_bomb': .32, 'pickup_shield': .31,
+    'fragment': .28, 'workshop_door': .36, 'control_door': .40,
 }
 MOVEMENT_LEVELS = dict(zip(MOVEMENT_CUES, (.18, .24, .23, .27, .42)))
 PRIORITY_CUES = {
     'defeat', 'slam_warn', 'wave_warn', 'boss_awake', 'boss_phase', 'seal',
     'ending_power', 'core_collapse', 'clear', 'defense_hit', 'wraith_warn',
-    'spawn_warning', 'residential_relay', 'bridge', 'hospital_mains', 'breaker_grid',
+    'spawn_warning', 'shade_shot_warn', 'residential_relay', 'bridge', 'hospital_mains', 'breaker_grid',
 }
 MENU_STATES = {'CITY_MAP', 'MANAGEMENT', 'STAGE_CLEAR', 'PAUSED'}
 
@@ -63,7 +66,7 @@ class GameAudio:
         if not self.available or not self.focused or abs(distance)>580:
             return
         minimum_gap = .075
-        if name in ('spawn_warning','wraith_warn','shade_warn','brute_warn'):
+        if name in ('spawn_warning','wraith_warn','shade_warn','shade_lunge_warn','shade_shot_warn','brute_warn'):
             minimum_gap = .21
         if self.clock-self.last_cue.get(name,-1)<minimum_gap:
             return

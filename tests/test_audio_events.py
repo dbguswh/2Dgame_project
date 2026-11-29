@@ -50,7 +50,7 @@ class AudioEventTests(unittest.TestCase):
         self.tick(0)
         self.tick(.3)
         self.assertEqual(self.names.count('chest'), 1)
-        self.assertEqual(self.names.count('pickup'), 1)
+        self.assertEqual(self.names.count('pickup_shield'), 1)
 
     def test_residential_shade_warning_and_projectile_play_once(self):
         self.game.start_game()
@@ -65,7 +65,7 @@ class AudioEventTests(unittest.TestCase):
         self.audio.sync(self.game)
         self.audio.sync(self.game)
 
-        self.assertEqual(self.names.count('shade_warn'), 1)
+        self.assertEqual(self.names.count('shade_shot_warn'), 1)
         self.assertEqual(self.names.count('shade_shot'), 1)
 
     def test_footstrike_and_normal_jump_follow_stone_contacts(self):

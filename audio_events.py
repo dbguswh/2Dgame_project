@@ -1,6 +1,7 @@
 """실제 플레이 상태의 변화에만 효과음을 연결한다."""
 
 from tower import DEFENSE_X
+from inventory import ATTACK_BOOST, LIGHT_BOMB, MEDKIT, SHIELD
 
 
 MENUS = {'TITLE','PAUSED','CITY_MAP','MANAGEMENT','STAGE_CLEAR'}
@@ -9,8 +10,12 @@ ATTACKS = {
     'flash':'flash','carbine':'carbine','bomb':'bomb_throw',
 }
 HIT_CUES = {'ring':'ring_hit', 'carbine':'carbine_hit', 'flash':'flash_hit', 'bomb':None}
+PICKUP_CUES = {
+    MEDKIT: 'pickup_medkit', ATTACK_BOOST: 'pickup_boost', LIGHT_BOMB: 'pickup_bomb',
+    SHIELD: 'pickup_shield',
+}
 ENEMY_ACTIONS = {
-    'WINDUP':'shade_warn','LUNGE_WINDUP':'shade_warn','RANGED_WINDUP':'shade_warn',
+    'WINDUP':'shade_warn','LUNGE_WINDUP':'shade_lunge_warn','RANGED_WINDUP':'shade_shot_warn',
     'DIVE_WINDUP':'wraith_warn','DIVE':'wraith_dive','LUNGE':'shade_attack',
     'STRIKE':'shade_attack','PHASE_SHIFT':'boss_phase','SLAM_WINDUP':'slam_warn',
     'BOSS_SLAM':'slam','WAVE_WINDUP':'wave_warn',
@@ -82,7 +87,9 @@ class AudioEvents:
                 else:
                     target = game.stage.stage_id if game.transition_swapped else game.stage.next_stage_id
                     self.cue('lift_start' if target=='tower' else 'portal')
-            elif state in ('SIDE_ROOM_ENTER','STAGE_EXIT'):
+            elif state=='SIDE_ROOM_ENTER':
+                self.cue('workshop_door' if game.room_entry_kind=='workshop' else 'control_door')
+            elif state=='STAGE_EXIT':
                 self.cue('door')
             elif state=='FIELD_GUIDE':
                 self.cue('page')
@@ -192,14 +199,16 @@ class AudioEvents:
         self.rise('shield',effects.shield_remaining>0,'shield')
         self.rise('shield_break',effects.shield_flash>0,'shield_break')
         counts=tuple(player.inventory.counts)
-        if any(a>b for a,b in zip(counts,self.prior('inventory',counts))):
-            self.cue('pickup')
+        before=self.prior('inventory',counts)
+        for slot,cue in PICKUP_CUES.items():
+            if counts[slot]>before[slot]:
+                self.cue(cue)
         if player.battery>self.prior('battery',player.battery):
             self.cue('battery')
         if player.money>self.prior('money',player.money):
             self.cue('currency')
         if player.fragments>self.prior('fragments',player.fragments):
-            self.cue('mission')
+            self.cue('fragment')
         if self.prior('notice',player.notice)!=player.notice and player.notice.startswith(
                 ('배터리 부족','수량 최대','보유 수량','보유한 광탄이 없습니다')):
             self.cue('deny')
@@ -217,7 +226,10 @@ class AudioEvents:
             if enemy.state!=previous:
                 cue = ENEMY_ACTIONS.get(enemy.state)
                 if enemy.kind=='brute':
-                    cue = {'shade_warn':'brute_warn', 'shade_attack':'brute_attack'}.get(cue,cue)
+                    if enemy.state in ('WINDUP','LUNGE_WINDUP','RANGED_WINDUP'):
+                        cue='brute_warn'
+                    elif cue=='shade_attack':
+                        cue='brute_attack'
                 if cue:
                     self.cue(cue,x,y)
                 elif enemy.state=='DYING' and (enemy.death_by_hit or not just_powered):

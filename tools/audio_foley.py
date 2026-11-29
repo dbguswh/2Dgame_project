@@ -10,9 +10,10 @@ title_move guide_depart ui_move ui_ok deny page
 blade blade_second blade_spin blade_air blade_upper blade_dash dash_return blade_heavy
 charge ring_ready ring_throw ring_return ring_catch carbine flash lantern bomb_ready bomb_throw bomb_blast
 hit guard player_hit wraith_hit shield_break defeat enemy_down enemy_fade ring_hit carbine_hit flash_hit armor_break
-spawn_warning spawn shade_warn shade_attack shade_shot wraith_warn wraith_dive brute_warn brute_attack
-boss_awake boss_phase slam_warn slam wave_warn wave pickup battery currency chest heal boost shield equip mission
-door gate_release portal arrival lift_start lift_stop switch bridge bridge_lock collect_part defense defense_hit coil overload cut_core seal ending_power clear
+spawn_warning spawn shade_warn shade_lunge_warn shade_shot_warn shade_attack shade_shot wraith_warn wraith_dive brute_warn brute_attack
+boss_awake boss_phase slam_warn slam wave_warn wave pickup_medkit pickup_boost pickup_bomb pickup_shield
+battery currency chest fragment heal boost shield equip mission
+door workshop_door control_door gate_release portal arrival lift_start lift_stop switch bridge bridge_lock collect_part defense defense_hit coil overload cut_core seal ending_power clear
 residential_relay ward_relay hospital_aux hospital_mains breaker_aux breaker_grid control_solder control_link core_collapse city_online
 """.split()
 
@@ -24,6 +25,10 @@ POWER_SOUNDS = {
 WEAPON_SOUNDS = {
     'charge', 'ring_ready', 'ring_throw', 'ring_return', 'ring_catch', 'ring_hit', 'carbine',
     'carbine_hit', 'flash', 'flash_hit', 'lantern', 'bomb_ready', 'bomb_throw', 'bomb_blast', 'armor_break',
+}
+ITEM_SOUNDS = {
+    'pickup_medkit', 'pickup_boost', 'pickup_bomb', 'pickup_shield', 'battery',
+    'currency', 'chest', 'fragment', 'heal', 'boost', 'shield', 'equip', 'mission',
 }
 
 SURFACE_DETAIL = {
@@ -193,15 +198,15 @@ def render_sound(mix, name, rng, rate):
         elif name == 'defeat':
             f.strike(0, 72, .49, length=.37)
             f.notes(.095, (52, 48, 45), .27, step=.15, decay=5.2)
+        elif name == 'enemy_down':
+            f.strike(0,93,.63,length=.28)
+            f.texture(.014,.31,420,2420,.37,rise=.029,decay=2.8)
         else:
-            falling = name == 'enemy_down'
-            f.texture(0, .52, 370, 2800, .39, rise=.023 if falling else .19, decay=1.7, pulse=14)
-            f.spark(.08, .29, .12)
-            if falling:
-                f.modes(.018, 78, .28, .52)
+            f.texture(0,.42,950,4810,.27,rise=.14,decay=1.2,pulse=8)
+            f.spark(.15,.23,.16,count=13)
     elif name in ENEMY_SOUNDS:
         enemy_sound(f, name)
-    elif name in ('pickup', 'battery', 'currency', 'chest', 'heal', 'boost', 'shield', 'equip', 'mission'):
+    elif name in ITEM_SOUNDS:
         item_sound(f, name)
     elif name in POWER_SOUNDS:
         power_sound(f, name)
@@ -268,7 +273,7 @@ def weapon_sound(f, name):
 
 
 ENEMY_SOUNDS = """
-spawn_warning spawn shade_warn shade_attack shade_shot wraith_warn wraith_dive brute_warn brute_attack
+spawn_warning spawn shade_warn shade_lunge_warn shade_shot_warn shade_attack shade_shot wraith_warn wraith_dive brute_warn brute_attack
 boss_awake boss_phase slam_warn slam wave_warn wave
 """.split()
 
@@ -289,13 +294,22 @@ def enemy_sound(f, name):
         else:
             f.strike(0, 222, .43, length=.13)
             f.texture(.006, .20, 410, 2560, .31, rise=.012, decay=2.4, pulse=40)
+    elif name == 'shade_lunge_warn':
+        f.modes(0,129,.19,.37)
+        f.texture(.016,.19,870,4480,.42,rise=.026,decay=2.6,pulse=16)
+        f.texture(.142,.15,1420,5080,.31,rise=.011,decay=2.7)
+    elif name == 'shade_shot_warn':
+        f.contact(0,.32,486)
+        f.current(.049,.49,.22,root=188,rise=.30)
+        f.spark(.19,.32,.25,count=16)
     elif name in ('wraith_warn', 'wraith_dive'):
         if name == 'wraith_warn':
             f.texture(0, .36, 1090, 5340, .40, rise=.065, decay=1.6, pulse=8)
             f.modes(.065, 461, .32, .23, metal=True)
         else:
-            f.air(0, .32, 1.35, 1.22)
-            f.air(.10, .22, .81, .59)
+            for at,gain in ((0,.45),(.083,.37),(.156,.23)):
+                f.texture(at,.13,470,2610,gain,rise=.013,decay=3.9)
+            f.texture(.063,.27,1350,5850,.20,rise=.086,decay=1.1)
     elif name == 'brute_warn':
         f.strike(0, 159, .61, metal=True, length=.28)
         f.strike(.19, 119, .48, metal=True)
@@ -331,16 +345,40 @@ def item_sound(f, name):
     elif name == 'currency':
         for at, hz in ((0, 1281), (.04, 1564), (.074, 1198)):
             f.modes(at, hz, .19, .29, metal=True)
+    elif name in ('pickup_medkit','heal'):
+        using = name == 'heal'
+        f.texture(0,.16,1300,4100,.37,rise=.015,decay=2.7,pulse=31)
+        f.texture(.065,.19 if using else .092,860,3750,.32,rise=.007,decay=3.1)
+        f.modes(.11,294,.31,.23 if using else .13)
+    elif name == 'pickup_boost':
+        f.contact(0,.35,650)
+        f.modes(.041,372,.17,.30)
+    elif name == 'pickup_bomb':
+        f.contact(0,.43,536)
+        f.modes(.047,216,.16,.27,metal=True)
+    elif name == 'pickup_shield':
+        f.modes(0,595,.18,.35,metal=True)
+        f.modes(.064,874,.18,.24,metal=True)
+    elif name == 'battery':
+        f.contact(0,.49,397)
+        f.current(.082,.29,.19,root=224,rise=.094)
+    elif name == 'fragment':
+        f.strike(0,787,.46,length=.10)
+        f.strike(.052,609,.27,length=.073)
     elif name == 'equip':
         f.strike(0, 319, .39, length=.13)
         f.strike(.091, 698, .38, metal=True)
-    else:
-        sequence = {'pickup': (72, 76), 'battery': (57, 64, 71), 'heal': (60, 64, 67),
-                    'boost': (59, 62, 69), 'shield': (50, 57, 62), 'mission': (62, 69, 74)}
-        f.notes(.027, sequence[name], .40 if name == 'mission' else .30,
-                step=.061 if name in ('pickup', 'boost') else .12)
-        if name in ('battery', 'shield', 'boost'):
-            f.texture(0, .25, 660, 3200, .17, rise=.068, decay=2, pulse=24)
+    elif name == 'boost':
+        for at,root in ((0,176),(.095,214),(.176,275)):
+            f.strike(at,root,.38,length=.11)
+        f.texture(.04,.27,710,3150,.24,rise=.086,decay=1.5,pulse=19)
+    elif name == 'shield':
+        f.modes(0,272,.43,.40,metal=True)
+        f.modes(.074,407,.38,.25,metal=True)
+        f.texture(.037,.35,1480,5700,.16,rise=.12,decay=1.6)
+    else:  # Mission milestone.
+        f.strike(0,348,.45,length=.14)
+        f.notes(.055,(62,69),.27,step=.15,decay=6.8)
 
 
 def power_sound(f, name):
@@ -420,7 +458,15 @@ def power_sound(f, name):
 
 
 def device_sound(f, name):
-    if name in ('door', 'gate_release', 'switch', 'lift_start', 'lift_stop', 'coil', 'collect_part'):
+    if name == 'workshop_door':
+        f.contact(0,.49,340)
+        f.texture(.045,.29,530,2510,.36,rise=.076,decay=1.7,pulse=8)
+        f.strike(.28,166,.28,length=.16)
+    elif name == 'control_door':
+        f.contact(0,.51,543)
+        f.texture(.077,.36,990,3380,.29,rise=.11,decay=1.4,pulse=23)
+        f.contact(.31,.31,258)
+    elif name in ('door', 'gate_release', 'switch', 'lift_start', 'lift_stop', 'coil', 'collect_part'):
         # Latches, drive gears and the final frame contact read in that order.
         times, root, size = {
             'switch': ((0, .065), 404, .15), 'door': ((0, .16, .34), 238, .46),
