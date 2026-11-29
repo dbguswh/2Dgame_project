@@ -129,15 +129,33 @@ class Foley:
         shape *= (.36+.64*t/duration) if approaching else np.exp(-1.4*t/duration)
         self.mix.add(ringing*shape*spin,at,gain)
 
+    def footstep(self, action, surface):
+        running = action == 'foot_run'
+        pressure = 1.0 if running else .76
+        lift = self.rng.uniform(.026,.036) if running else self.rng.uniform(.040,.052)
+        grit, top, flex = {
+            'stone': (1350,4100,910), 'tile': (2020,5730,1480), 'metal': (1710,5200,1240),
+        }[surface]
+        # One compact contact with a quieter sole movement immediately behind it.
+        self.texture(0,.056,340,1070,.23*pressure,rise=.0024,decay=5.4)
+        self.texture(.003,.061,grit,top,.38*pressure,rise=.004,decay=4.3)
+        self.texture(lift,.047,flex,top*.88,.14*pressure,rise=.008,decay=4.4)
+        if surface=='metal':
+            self.modes(.008,self.rng.uniform(660,730),.068,.085*pressure,metal=True)
+        elif surface=='stone':
+            self.texture(lift+.008,.030,2240,4750,.095*pressure,rise=.006,decay=3.5)
+
     def movement(self, action, surface):
+        if action in ('foot','foot_run'):
+            self.footstep(action,surface)
+            return
         root, grit, ceiling, ring, detail = SURFACE_DETAIL[surface]
         rng = self.rng
-        strength = {'foot': .54, 'foot_run': .76, 'jump': .43,
-                    'land': .74, 'land_heavy': 1.0}[action]
+        strength = {'jump': .43, 'land': .74, 'land_heavy': 1.0}[action]
         heavy = action == 'land_heavy'
         tilt = rng.uniform(.88, 1.15)
         heel = 0.0 if action != 'jump' else .026
-        toe = heel + rng.uniform(.031, .056) * (.73 if action == 'foot_run' else 1)
+        toe = heel + rng.uniform(.031, .056)
         self.modes(heel, root * tilt * (.76 if heavy else 1), .12, strength * .29)
         self.texture(heel, .092, grit * .57, ceiling, strength * .22,
                      rise=.0028, decay=4.2)
