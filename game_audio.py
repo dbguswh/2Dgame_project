@@ -26,12 +26,16 @@ CUE_LEVELS = {
     'ring_ready': .24, 'bomb_ready': .29, 'brute_attack': .49, 'wraith_hit': .50,
     'chest': .37, 'portal': .34, 'arrival': .28, 'switch': .33,
     'door': .40, 'lift_start': .43, 'lift_stop': .39, 'bridge': .55,
+    'residential_relay': .58, 'bridge_lock': .50, 'ward_relay': .46,
+    'hospital_aux': .50, 'hospital_mains': .55, 'collect_part': .34,
+    'breaker_aux': .50, 'breaker_grid': .57, 'control_solder': .37, 'control_link': .45,
+    'seal': .52, 'core_collapse': .58, 'ending_power': .44, 'city_online': .39,
 }
 MOVEMENT_LEVELS = dict(zip(MOVEMENT_CUES, (.18, .24, .23, .27, .42)))
 PRIORITY_CUES = {
-    'defeat', 'slam_warn', 'wave_warn', 'power', 'boss_awake', 'boss_phase',
-    'ending_power', 'seal', 'clear', 'defense_hit', 'wraith_warn',
-    'spawn_warning', 'bridge',
+    'defeat', 'slam_warn', 'wave_warn', 'boss_awake', 'boss_phase', 'seal',
+    'ending_power', 'core_collapse', 'clear', 'defense_hit', 'wraith_warn',
+    'spawn_warning', 'residential_relay', 'bridge', 'hospital_mains', 'breaker_grid',
 }
 MENU_STATES = {'CITY_MAP', 'MANAGEMENT', 'STAGE_CLEAR', 'PAUSED'}
 

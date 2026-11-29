@@ -89,8 +89,6 @@ class AudioEvents:
                 self.cue('page')
             elif state=='STAGE_CLEAR':
                 self.cue('mission')
-            elif state=='ENDING':
-                self.cue('ending_power')
             elif state in MENUS:
                 self.cue('ui_ok')
             elif state=='PLAY' and (
@@ -105,10 +103,14 @@ class AudioEvents:
         self.rise('weapon_tip',game.weapon_tip_open,'equip')
 
         if game.ending is not None:
-            elapsed = game.ending.elapsed
+            ending = game.ending
+            elapsed = ending.elapsed
             before = self.prior('ending_elapsed',elapsed)
-            if before<1<=elapsed and elapsed-before<1:
-                self.cue('power')
+            if elapsed-before<.25:
+                if before<ending.RESTORE_START<=elapsed:
+                    self.cue('ending_power')
+                if before<ending.RESTORE_START+ending.RESTORE_TIME<=elapsed:
+                    self.cue('city_online')
             if before<6.6<=elapsed:
                 self.cue('clear')
 
@@ -199,6 +201,8 @@ class AudioEvents:
 
     def world(self, game):
         stage = self.stage
+        was_powered = self.prior('main_power',stage.fixture_powered)
+        just_powered = stage.fixture_powered and not was_powered
         for enemy in game.enemies:
             key = ('enemy',id(enemy))
             guard_flash = getattr(enemy,'block_flash',0.)
@@ -211,7 +215,7 @@ class AudioEvents:
                     cue = {'shade_warn':'brute_warn', 'shade_attack':'brute_attack'}.get(cue,cue)
                 if cue:
                     self.cue(cue,x,y)
-                elif enemy.state=='DYING':
+                elif enemy.state=='DYING' and (enemy.death_by_hit or not just_powered):
                     self.cue('enemy_down' if enemy.death_by_hit else 'enemy_fade',x,y)
             if enemy.health<health and enemy.alive:
                 self.cue('wraith_hit' if enemy.kind=='wraith' else 'hit',x,y)
@@ -242,38 +246,49 @@ class AudioEvents:
         if cache is not None:
             self.rise('cache',cache.opened,'chest',cache.x,cache.feet_y)
 
-        self.rise('main_power',stage.fixture_powered and not getattr(stage,'sealed',False),'power')
         for seal in getattr(stage,'combat_seals',()):
-            self.rise(('combat_seal', seal.target), seal.opened, 'gate_release')
+            self.rise(('combat_seal', seal.target), seal.opened and not stage.fixture_powered, 'gate_release')
         if self.prior('fuse',stage.fuse_state)!=stage.fuse_state and stage.fuse_state=='CARRIED':
             self.cue('mission')
-        self.stage_devices(stage,game)
+        self.stage_devices(stage,game,just_powered)
 
-    def stage_devices(self, stage, game):
+    def stage_devices(self, stage, game, just_powered):
         stage_id=stage.stage_id
-        if stage_id=='residential' and game.bridge_reveal is not None:
-            elapsed=game.bridge_reveal.elapsed
-            if self.prior('bridge_motion',elapsed)<.6<=elapsed and elapsed<3.6:
-                self.cue('bridge')
+        if stage_id=='residential':
+            if just_powered:
+                self.cue('residential_relay',*stage.fixture_position)
+            if game.bridge_reveal is not None:
+                elapsed=game.bridge_reveal.elapsed
+                before=self.prior('bridge_motion',elapsed)
+                # Give the camera cut its own perspective. A skip should not replay the machinery.
+                if elapsed-before<.25:
+                    if before<.6<=elapsed:
+                        self.cue('bridge')
+                    if before+1e-8<.6+stage.BRIDGE_TIME<=elapsed+1e-8:
+                        self.cue('bridge_lock')
         elif stage_id=='hospital':
-            self.rise('ward_power',stage.ward.activated,'switch',*stage.ward.power_position)
+            self.rise('ward_power',stage.ward.activated,'ward_relay',*stage.ward.power_position)
             self.rise('ward_open',stage.ward.gate.is_open,'door',stage.ward.gate.x,stage.ward.gate.feet_y)
-            self.rise('a_installed',stage.installed['A'],'power')
+            self.rise('a_installed',stage.installed['A'],'hospital_aux',*stage.fixture_position)
+            if just_powered:
+                self.cue('hospital_mains',*stage.fixture_position)
             self.rise('hospital_transfer',stage.transfer_gate.is_open,'gate_release',
                       stage.transfer_gate.x, stage.transfer_gate.feet_y)
             self.rise('hospital_exit',stage.doors['exit'].is_open,'door',*stage.exit_position)
             if stage.part_count>self.prior('parts',stage.part_count):
-                self.cue('install_part')
-                self.cue('mission')
+                self.cue('collect_part')
         elif stage_id=='substation':
-            count=sum(stage.breakers)
-            if count>self.prior('breaker_count',count):
-                self.cue('power')
+            for index,cue in enumerate(('breaker_aux','breaker_grid')):
+                self.rise(('breaker',index),stage.breakers[index],cue,*stage.breaker_positions[index])
             self.rise('core_gate',stage.core_gate.is_open,'door',stage.core_gate.x,stage.core_gate.feet_y)
         elif stage_id=='tower':
             self.rise('boss',stage.boss_started,'boss_awake')
             self.rise('core_cut',stage.core_cut,'cut_core',*stage.core_position)
             self.rise('core_seal',stage.sealed,'seal',*stage.core_position)
+            if stage.sealed:
+                elapsed=stage.seal_elapsed
+                if self.prior('seal_time',elapsed)<1.35<=elapsed:
+                    self.cue('core_collapse',*stage.core_position)
             self.rise('defense',stage.support_used,'defense',*stage.support_position)
             self.rise('overload',stage.boss_devices.overload_used,'overload',*stage.boss_devices.overload_position)
             self.rise('coil_fall',stage.boss_devices.coil_state=='FALLING','switch',*stage.boss_devices.latch_position)
@@ -296,5 +311,5 @@ class AudioEvents:
         page=(room.panel,room.page)
         if page!=self.prior('room_page',page):
             self.cue('equip' if room.panel=='acquired' else 'page')
-        self.rise('repair_started',room.repair_elapsed is not None,'switch')
-        self.rise('repair_done',player.tower_support_link,'power')
+        self.rise('repair_started',room.repair_elapsed is not None,'control_solder')
+        self.rise('repair_done',player.tower_support_link,'control_link')

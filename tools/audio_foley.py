@@ -12,8 +12,15 @@ charge ring_ready ring_throw ring_return carbine flash lantern bomb_ready bomb_t
 hit guard player_hit wraith_hit shield_break defeat enemy_down enemy_fade
 spawn_warning spawn shade_warn shade_attack shade_shot wraith_warn wraith_dive brute_warn brute_attack
 boss_awake boss_phase slam_warn slam wave_warn wave pickup battery currency chest heal boost shield equip mission
-door gate_release portal arrival lift_start lift_stop switch power bridge install_part defense defense_hit coil overload cut_core seal ending_power clear
+door gate_release portal arrival lift_start lift_stop switch bridge bridge_lock collect_part defense defense_hit coil overload cut_core seal ending_power clear
+residential_relay ward_relay hospital_aux hospital_mains breaker_aux breaker_grid control_solder control_link core_collapse city_online
 """.split()
+
+POWER_SOUNDS = {
+    'residential_relay', 'bridge', 'bridge_lock', 'ward_relay', 'hospital_aux', 'hospital_mains',
+    'breaker_aux', 'breaker_grid', 'control_solder', 'control_link', 'seal', 'core_collapse',
+    'ending_power', 'city_online',
+}
 
 SURFACE_DETAIL = {
     'stone': (105, 430, 1800, .048, .29),
@@ -87,6 +94,19 @@ class Foley:
             hz = 440 * 2 ** ((midi - 69) / 12)
             self.mix.tone(at + i * step, .48, hz, gain=gain / (1 + i * .18),
                           attack=.018, decay=decay, partials=(1, .12, .027))
+
+    def contact(self, at, gain, root=410):
+        self.modes(at, root, .092, gain * .69, metal=True)
+        self.texture(at, .045, 870, 6300, gain * .36, rise=.001, decay=4.6)
+
+    def current(self, at, duration, gain, *, root=118, rise=.12):
+        # Brief motor or transformer body. The mains frequency stays nearly constant.
+        t = self.time(duration)
+        phase = 2 * np.pi * root * t + .11 * np.sin(2 * np.pi * 7 * t)
+        signal = np.sin(phase) + .32 * np.sin(2 * phase) + .15 * np.sin(3 * phase)
+        shape = np.minimum(t/rise,1) * np.minimum((duration-t)/(.19*duration),1)
+        self.mix.add(signal*shape, at, gain)
+        self.texture(at, duration, 320, 1400, gain*.37, rise=rise, decay=1.2, pulse=17)
 
     def movement(self, action, surface):
         root, grit, ceiling, ring, detail = SURFACE_DETAIL[surface]
@@ -203,6 +223,8 @@ def render_sound(mix, name, rng, rate):
         enemy_sound(f, name)
     elif name in ('pickup', 'battery', 'currency', 'chest', 'heal', 'boost', 'shield', 'equip', 'mission'):
         item_sound(f, name)
+    elif name in POWER_SOUNDS:
+        power_sound(f, name)
     else:
         device_sound(f, name)
 
@@ -283,25 +305,100 @@ def item_sound(f, name):
             f.texture(0, .25, 660, 3200, .17, rise=.068, decay=2, pulse=24)
 
 
+def power_sound(f, name):
+    if name == 'residential_relay':
+        f.contact(0,.69,338)
+        f.contact(.107,.40,507)
+        f.spark(.11,.23,.21,count=13)
+        f.current(.14,.41,.19,root=127,rise=.14)
+    elif name == 'bridge':
+        f.strike(0,143,.74,metal=True,length=.29)
+        f.current(.105,1.94,.20,root=83,rise=.36)
+        f.texture(.29,1.64,425,1880,.16,rise=.22,decay=1.5,pulse=12)
+        for i, at in enumerate((.34,.57,.76,.94,1.12,1.31,1.53,1.82)):
+            f.contact(at,.21 if i%2 else .29,205 if i%2 else 286)
+    elif name == 'bridge_lock':
+        f.strike(0,79,.88,length=.28)
+        f.contact(.035,.49,245)
+        f.modes(.076,173,.32,.26,metal=True)
+    elif name == 'ward_relay':
+        f.contact(0,.56,512)
+        f.texture(.044,.27,835,4040,.30,rise=.012,decay=2.2,pulse=28)
+        f.contact(.24,.30,680)
+    elif name == 'hospital_aux':
+        f.strike(0,286,.45,length=.11)
+        f.contact(.105,.58,731)
+        f.current(.144,.53,.152,root=161,rise=.132)
+        f.contact(.49,.30,410)
+    elif name == 'hospital_mains':
+        f.contact(0,.61,327)
+        f.current(.08,.92,.17,root=154,rise=.18)
+        for i, at in enumerate((.15,.30,.45,.60,.75)):
+            f.spark(at,.052,.21-i*.018,count=3)
+            f.modes(at+.028,1005-i*51,.10,.12,metal=True)
+    elif name == 'breaker_aux':
+        f.strike(0,137,.70,metal=True,length=.22)
+        f.contact(.049,.36,310)
+        f.current(.125,.43,.24,root=94,rise=.19)
+    elif name == 'breaker_grid':
+        f.strike(0,76,.83,length=.35)
+        f.contact(.052,.48,233)
+        for at, root in ((.146,375),(.302,285),(.438,219)):
+            f.contact(at,.29,root)
+            f.spark(at+.021,.094,.16,count=4)
+        f.current(.133,.98,.30,root=105,rise=.42)
+    elif name == 'control_solder':
+        f.contact(0,.52,633)
+        for at, gain in ((.09,.18),(.34,.24),(.68,.21)):
+            f.spark(at,.15,gain,count=15)
+        f.texture(.08,.78,1380,3950,.09,rise=.14,decay=.65,pulse=39)
+    elif name == 'control_link':
+        f.contact(0,.55,546)
+        f.contact(.083,.28,773)
+        f.current(.115,.35,.108,root=176,rise=.12)
+    elif name == 'seal':
+        f.strike(0,308,.46,metal=True,length=.18)
+        t = f.time(1.27)
+        flow = np.sin(2 * np.pi * (147*t + 46*t*t)) + .23 * np.sin(2 * np.pi * (306*t + 101*t*t))
+        f.mix.add(flow * np.sin(np.pi*t/1.27)**1.42, .03, .19)
+        f.texture(.18,1.05,645,2570,.17,rise=.44,decay=.58,pulse=13)
+    elif name == 'core_collapse':
+        f.strike(0,59,.74,length=.37)
+        f.texture(.015,.48,670,4030,.29,rise=.004,decay=2.9)
+        f.spark(.058,.33,.25,count=19)
+        f.modes(.055,103,.49,.18)
+    elif name == 'ending_power':
+        f.current(0,1.27,.21,root=115,rise=.45)
+        for at, root in ((.18,387),(.36,589),(.68,459)):
+            f.contact(at,.23,root)
+        # Longer light-up tail belongs to the wide city shot.
+        f.texture(.13,1.42,530,2550,.11,rise=.39,decay=.95)
+    elif name == 'city_online':
+        f.modes(0,295,.51,.21)
+        f.modes(.086,442,.72,.23)
+        f.texture(.05,.71,1230,4400,.095,rise=.18,decay=1.7)
+    else:
+        raise ValueError(name)
+
+
 def device_sound(f, name):
-    if name in ('door', 'gate_release', 'switch', 'lift_start', 'lift_stop', 'bridge',
-                'coil', 'install_part'):
+    if name in ('door', 'gate_release', 'switch', 'lift_start', 'lift_stop', 'coil', 'collect_part'):
         # Latches, drive gears and the final frame contact read in that order.
         times, root, size = {
             'switch': ((0, .065), 404, .15), 'door': ((0, .16, .34), 238, .46),
             'lift_start': ((0, .16, .35), 136, .64), 'lift_stop': ((0, .109), 159, .35),
-            'bridge': ((0, .185, .34, .56), 123, .86), 'coil': ((0, .115, .21), 83, .59),
+            'coil': ((0, .115, .21), 83, .59),
             'gate_release': ((0, .09, .23), 221, .36),
-            'install_part': ((0, .062), 313, .23),
+            'collect_part': ((0, .062), 313, .23),
         }[name]
         for index, at in enumerate(times):
             f.strike(at, root * (.69 + index * .29), .63 / (1 + index * .15),
                      metal=True, length=.16 + size * .33)
         if name != 'switch':
             f.texture(.03, size, 320, 3060, .32, rise=.024, decay=2.3, pulse=28)
-        if name in ('bridge', 'coil'):
+        if name == 'coil':
             f.modes(.035, root * .59, .43, .58)
-        if name == 'install_part':
+        if name == 'collect_part':
             f.notes(.10, (62, 66), .20, step=.11, decay=7.0)
     elif name in ('portal', 'arrival'):
         outgoing = name == 'portal'
@@ -317,8 +414,7 @@ def device_sound(f, name):
         f.spark(.015, size * .72, .28, count=18)
         f.texture(.028, size, 730, 5500, .27, rise=.041, decay=2.2, pulse=31)
     else:
-        notes = {'power': (50, 57, 62, 66), 'defense': (57, 62, 67),
-                 'seal': (50, 57, 62, 69), 'ending_power': (50, 57, 66, 74),
+        notes = {'defense': (57, 62, 67),
                  'clear': (62, 66, 69, 74)}[name]
         f.notes(.045, notes, .39, step=.16, decay=4.1)
         if name != 'clear':

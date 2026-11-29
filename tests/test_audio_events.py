@@ -6,6 +6,7 @@ import pico2d
 from audio_events import AudioEvents
 from enemy import Shade
 from hospital import HospitalStage
+from restoration_ending import RestorationEnding
 from session import GameSession
 from tests.test_management import key, tap
 
@@ -120,3 +121,51 @@ class AudioEventTests(unittest.TestCase):
         tap(self.game, pico2d.SDLK_UP)
         self.tick(0)
         self.assertEqual(self.names, ['title_move', 'title_move'])
+
+    def test_residential_relay_bridge_drive_and_lock_follow_repair(self):
+        self.game.start_game()
+        stage = self.game.stage
+        self.game.player.x, self.game.player.feet_y = stage.fixture_position
+        stage.fuse_state = 'CARRIED'
+        self.audio.sync(self.game)
+        self.assertNotIn('residential_relay', self.names)
+        tap(self.game, pico2d.SDLK_e)
+        self.tick(.025)
+        self.assertTrue(stage.fixture_powered)
+        self.assertIn('residential_relay', self.names)
+        self.assertNotIn('bridge', self.names)
+        for _ in range(150):
+            self.tick(.025)
+        cues = {'residential_relay', 'bridge', 'bridge_lock'}
+        self.assertEqual([cue for cue in self.names if cue in cues],
+                         ['residential_relay', 'bridge', 'bridge_lock'])
+
+    def test_hospital_auxiliary_and_full_power_have_separate_cues(self):
+        self.game.stage_factory = HospitalStage
+        self.game.start_game()
+        self.game.enemies.clear()
+        stage = self.game.stage
+        player = self.game.player
+        player.x, player.feet_y = stage.fixture_position
+        self.audio.sync(self.game)
+        for part in ('A','B'):
+            stage.parts[part] = stage.returned[part] = True
+            stage.install_part(player)
+            self.tick(.025)
+        self.assertEqual(self.names.count('hospital_aux'), 1)
+        self.assertEqual(self.names.count('hospital_mains'), 1)
+        self.assertLess(self.names.index('hospital_aux'), self.names.index('hospital_mains'))
+
+    def test_ending_power_waits_for_lights_and_clear_waits_for_title(self):
+        self.game.start_game()
+        self.audio.sync(self.game)
+        self.game.state = 'ENDING'
+        self.game.ending = RestorationEnding()
+        for _ in range(36):
+            self.tick(.025)
+        self.assertNotIn('ending_power', self.names)
+        for _ in range(245):
+            self.tick(.025)
+        cues = {'ending_power', 'city_online', 'clear'}
+        self.assertEqual([cue for cue in self.names if cue in cues],
+                         ['ending_power', 'city_online', 'clear'])

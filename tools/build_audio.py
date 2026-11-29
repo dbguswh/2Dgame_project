@@ -232,7 +232,7 @@ def render_effects():
         for take in range(BANK_SIZES.get(cue, 1)):
             name = recording(cue, take)
             seed = int.from_bytes(hashlib.blake2s(name.encode(), digest_size=8).digest(), 'little')
-            mix = Mix(1.8)
+            mix = Mix(2.35 if cue == 'bridge' else 1.8)
             render_sound(mix, cue, np.random.default_rng(seed), RATE)
             audible = np.flatnonzero(np.max(np.abs(mix.samples), axis=1) > .001)
             mix.samples = mix.samples[:audible[-1] + round(.038 * RATE)]
