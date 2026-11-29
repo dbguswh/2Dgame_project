@@ -24,7 +24,7 @@ CUE_LEVELS = {
     'shade_warn': .41, 'shade_lunge_warn': .44, 'shade_shot_warn': .45,
     'shade_attack': .43, 'shade_shot': .47, 'brute_warn': .47,
     'ring_throw': .43, 'ring_return': .40, 'ring_catch': .34, 'ring_hit': .49,
-    'carbine': .51, 'carbine_hit': .46, 'flash': .46, 'flash_hit': .39, 'armor_break': .53,
+    'carbine': .56, 'carbine_hit': .43, 'flash': .46, 'flash_hit': .39, 'armor_break': .53,
     'ring_ready': .24, 'bomb_ready': .29, 'brute_attack': .49, 'wraith_hit': .50,
     'chest': .37, 'portal': .34, 'arrival': .28, 'switch': .33,
     'door': .40, 'lift_start': .43, 'lift_stop': .39, 'bridge': .55,

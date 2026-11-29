@@ -236,7 +236,7 @@ def render_effects():
             render_sound(mix, cue, np.random.default_rng(seed), RATE)
             audible = np.flatnonzero(np.max(np.abs(mix.samples), axis=1) > .001)
             mix.samples = mix.samples[:audible[-1] + round(.038 * RATE)]
-            level = .65 if cue in ('slam', 'bomb_blast', 'coil', 'boss_awake') else .52
+            level = .65 if cue in ('slam', 'bomb_blast', 'coil', 'boss_awake', 'carbine') else .52
             mix.save(f'sfx/{name}.wav', level, mono=True)
     print(f'{sum(BANK_SIZES.get(cue, 1) for cue in cues)} sound effects rendered')
 

@@ -240,12 +240,15 @@ def weapon_sound(f, name):
             f.contact(at,.43,root)
         f.spark(.038,.18,.20,count=9)
     elif name == 'carbine':
-        f.modes(0,128,.13,.79)
-        f.texture(0,.097,430,2900,.53,rise=.001,decay=7.2)
-        f.contact(.086,.37,329)
+        f.texture(0,.033,590,7880,.75,rise=.0007,decay=4.4)
+        f.texture(.001,.12,70,1540,.80,rise=.0018,decay=5.8)
+        f.modes(.003,78,.106,.46)
+        f.texture(.036,.14,215,2100,.13,rise=.015,decay=3.5)
+        f.contact(.070,.19,445)
     elif name == 'carbine_hit':
-        f.strike(0,243,.62,length=.13)
-        f.texture(.005,.077,950,3470,.32,rise=.002,decay=4.6)
+        f.texture(0,.061,370,4600,.51,rise=.0016,decay=4.9)
+        f.modes(.003,172,.10,.44)
+        f.texture(.022,.098,1440,5400,.14,rise=.004,decay=3.7)
     elif name == 'flash':
         f.texture(0,.175,2480,8500,.42,rise=.001,decay=5.0)
         f.spark(.012,.13,.29,count=9)
