@@ -8,8 +8,8 @@ from audio_catalog import MOVEMENT_CUES
 SINGLE_CUES = """
 title_move guide_depart ui_move ui_ok deny page
 blade blade_second blade_spin blade_air blade_upper blade_dash dash_return blade_heavy
-charge ring_ready ring_throw ring_return carbine flash lantern bomb_ready bomb_throw bomb_blast
-hit guard player_hit wraith_hit shield_break defeat enemy_down enemy_fade
+charge ring_ready ring_throw ring_return ring_catch carbine flash lantern bomb_ready bomb_throw bomb_blast
+hit guard player_hit wraith_hit shield_break defeat enemy_down enemy_fade ring_hit carbine_hit flash_hit armor_break
 spawn_warning spawn shade_warn shade_attack shade_shot wraith_warn wraith_dive brute_warn brute_attack
 boss_awake boss_phase slam_warn slam wave_warn wave pickup battery currency chest heal boost shield equip mission
 door gate_release portal arrival lift_start lift_stop switch bridge bridge_lock collect_part defense defense_hit coil overload cut_core seal ending_power clear
@@ -20,6 +20,10 @@ POWER_SOUNDS = {
     'residential_relay', 'bridge', 'bridge_lock', 'ward_relay', 'hospital_aux', 'hospital_mains',
     'breaker_aux', 'breaker_grid', 'control_solder', 'control_link', 'seal', 'core_collapse',
     'ending_power', 'city_online',
+}
+WEAPON_SOUNDS = {
+    'charge', 'ring_ready', 'ring_throw', 'ring_return', 'ring_catch', 'ring_hit', 'carbine',
+    'carbine_hit', 'flash', 'flash_hit', 'lantern', 'bomb_ready', 'bomb_throw', 'bomb_blast', 'armor_break',
 }
 
 SURFACE_DETAIL = {
@@ -108,6 +112,18 @@ class Foley:
         self.mix.add(signal*shape, at, gain)
         self.texture(at, duration, 320, 1400, gain*.37, rise=rise, decay=1.2, pulse=17)
 
+    def rotor(self, at, duration, start_hz, end_hz, rate, gain, *, approaching=False):
+        t = self.time(duration)
+        phase = 2 * np.pi * (start_hz*t + (end_hz-start_hz)*t*t/(2*duration))
+        ratios = (1., 2.37, 3.19, 4.86)
+        ringing = sum(np.sin(phase*ratio) / (1 + 1.5*i) for i,ratio in enumerate(ratios))
+        angle = 2*np.pi*(rate*t - 3*t*t)
+        spin = (.43+.57*np.sin(angle)**2) * (.78+.22*np.sin(angle*.49+.4)**2)
+        shape = np.minimum(t/(.098 if approaching else .055),1)
+        shape *= np.minimum((duration-t)/.050,1)
+        shape *= (.36+.64*t/duration) if approaching else np.exp(-1.4*t/duration)
+        self.mix.add(ringing*shape*spin,at,gain)
+
     def movement(self, action, surface):
         root, grit, ceiling, ring, detail = SURFACE_DETAIL[surface]
         rng = self.rng
@@ -142,7 +158,7 @@ def render_sound(mix, name, rng, rate):
     elif name in SWINGS:
         for at, duration, gain, color in SWINGS[name]:
             f.air(at, duration * rng.uniform(.93, 1.07), gain, color)
-        f.texture(.012, .081, 640, 2800, .055, rise=.006, decay=4)
+        f.texture(.009, .061, 1030, 5300, .085, rise=.009, decay=4.4)
     elif name in ('title_move', 'ui_move', 'ui_ok', 'deny', 'page', 'guide_depart'):
         if name == 'page':
             f.texture(0, .21, 1550, 5100, .23, rise=.038, decay=1.9, pulse=17)
@@ -155,44 +171,8 @@ def render_sound(mix, name, rng, rate):
             f.strike(0, root, .34, length=.075)
             if name in ('ui_ok', 'deny'):
                 f.strike(.064, root * (.76 if name == 'deny' else 1.5), .20, length=.073)
-    elif name in ('charge', 'ring_ready', 'ring_throw', 'ring_return', 'carbine',
-                  'flash', 'lantern', 'bomb_ready', 'bomb_throw', 'bomb_blast'):
-        if name in ('ring_throw', 'ring_return'):
-            caught = name == 'ring_return'
-            f.air(0, .18 if caught else .27, .65, 1.23)
-            for at, gain in ((.025, .24), (.092, .14), (.145, .08)):
-                f.modes(at, 710 if caught else 925, .11, gain, metal=True)
-            if caught:
-                f.strike(.076, 320, .35, length=.088)
-        elif name == 'charge':
-            f.texture(0, .39, 470, 3000, .19, rise=.18, decay=.6, pulse=21)
-            f.modes(.16, 760, .29, .12, metal=True)
-        elif name == 'ring_ready':
-            f.modes(0, 672, .16, .20, metal=True)
-            f.modes(.052, 995, .13, .14, metal=True)
-        elif name == 'bomb_ready':
-            f.strike(0, 376, .35, length=.10)
-            f.strike(.046, 720, .22, metal=True, length=.10)
-        elif name == 'carbine':
-            f.texture(0, .10, 400, 5800, .56, rise=.001, decay=5)
-            f.modes(.006, 105, .17, .73)
-            f.strike(.076, 525, .24, metal=True)
-            f.spark(.047, .12, .09)
-        elif name == 'flash':
-            f.texture(0, .16, 1830, 7300, .53, rise=.0018, decay=3.4)
-            f.spark(.035, .14, .16, count=7)
-            f.modes(.008, 254, .10, .35)
-        elif name == 'lantern':
-            f.strike(0, 260, .49, metal=True)
-            f.strike(.062, 547, .24, metal=True)
-            f.notes(.09, (57, 64, 69), .18, decay=6)
-        elif name == 'bomb_throw':
-            f.strike(0, 580, .33, metal=True, length=.08)
-            f.air(.029, .15, .47, .90)
-        else:
-            f.texture(0, .36, 330, 4600, .52, rise=.002, decay=4.2)
-            f.modes(0, 68, .36, .94)
-            f.spark(.06, .31, .20, count=18)
+    elif name in WEAPON_SOUNDS:
+        weapon_sound(f, name)
     elif name in ('hit', 'guard', 'player_hit', 'wraith_hit', 'shield_break', 'defeat',
                   'enemy_down', 'enemy_fade'):
         if name == 'guard':
@@ -227,6 +207,64 @@ def render_sound(mix, name, rng, rate):
         power_sound(f, name)
     else:
         device_sound(f, name)
+
+
+def weapon_sound(f, name):
+    if name == 'ring_ready':
+        f.contact(0,.46,694)
+        f.modes(.049,391,.20,.18,metal=True)
+    elif name == 'ring_throw':
+        f.contact(0,.56,605)
+        tuning = f.rng.uniform(.95,1.06)
+        f.rotor(.022,.393,391*tuning,312*tuning,12,.48)
+    elif name == 'ring_return':
+        f.rotor(0,.32,286,423,13,.52,approaching=True)
+    elif name == 'ring_catch':
+        f.contact(0,.55,428)
+        f.strike(.039,252,.32,length=.105)
+    elif name == 'ring_hit':
+        f.modes(0,465,.24,.61,metal=True)
+        f.modes(.026,731,.15,.37,metal=True)
+        f.strike(.009,171,.22,length=.11)
+    elif name == 'charge':
+        f.strike(0,194,.31,length=.12)
+        f.texture(.043,.37,335,1920,.22,rise=.22,decay=.72,pulse=8)
+    elif name == 'armor_break':
+        f.strike(0,116,.75,length=.26)
+        for at, root in ((.012,507),(.044,399),(.071,618)):
+            f.contact(at,.43,root)
+        f.spark(.038,.18,.20,count=9)
+    elif name == 'carbine':
+        f.modes(0,128,.13,.79)
+        f.texture(0,.097,430,2900,.53,rise=.001,decay=7.2)
+        f.contact(.086,.37,329)
+    elif name == 'carbine_hit':
+        f.strike(0,243,.62,length=.13)
+        f.texture(.005,.077,950,3470,.32,rise=.002,decay=4.6)
+    elif name == 'flash':
+        f.texture(0,.175,2480,8500,.42,rise=.001,decay=5.0)
+        f.spark(.012,.13,.29,count=9)
+    elif name == 'flash_hit':
+        f.spark(0,.17,.35,count=15)
+        f.texture(.018,.13,1170,5150,.18,rise=.015,decay=2.8)
+    elif name == 'lantern':
+        f.strike(0,181,.51,metal=True,length=.19)
+        f.contact(.066,.41,546)
+        f.spark(.094,.21,.15,count=12)
+        f.modes(.12,393,.52,.18,metal=True)
+    elif name == 'bomb_ready':
+        f.contact(0,.44,473)
+        f.texture(.035,.085,1330,4600,.22,rise=.014,decay=2.2)
+        f.contact(.086,.27,756)
+    elif name == 'bomb_throw':
+        f.contact(0,.40,527)
+        f.texture(.025,.095,432,2340,.17,rise=.014,decay=3.4)
+    elif name == 'bomb_blast':
+        f.modes(0,67,.33,.98)
+        f.texture(0,.39,367,3790,.56,rise=.002,decay=4.6)
+        f.spark(.07,.41,.22,count=21)
+    else:
+        raise ValueError(name)
 
 
 ENEMY_SOUNDS = """

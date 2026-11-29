@@ -40,6 +40,7 @@ class Halo:
     segments: list = field(default_factory=list)
     trail: list = field(default_factory=list)
     angle: float | None = None
+    caught: bool = False
 
     def update(self, dt, player, solids):
         self.segments.clear()
@@ -59,6 +60,7 @@ class Halo:
                 vx,vy = player.x-self.x, player.feet_y+44-self.y
                 length = hypot(vx,vy)
                 if length <= RETURN_SPEED*step+12:
+                    self.caught = True
                     self.active = False
                     break
                 dx,dy = vx/length*RETURN_SPEED*step,vy/length*RETURN_SPEED*step

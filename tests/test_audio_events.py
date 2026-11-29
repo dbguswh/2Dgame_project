@@ -169,3 +169,27 @@ class AudioEventTests(unittest.TestCase):
         cues = {'ending_power', 'city_online', 'clear'}
         self.assertEqual([cue for cue in self.names if cue in cues],
                          ['ending_power', 'city_online', 'clear'])
+
+    def test_ring_release_contact_turn_and_catch_use_distinct_cues(self):
+        self.game.start_game()
+        player = self.game.player
+        shade = self.game.enemies[0]
+        self.game.enemies[:] = [shade]
+        player.x, player.feet_y = 475, 96
+        player.face_dir = 1
+        shade.motion.x, shade.motion.feet_y = 565, 96
+        player.unlock_ring()
+        player.weapon = 'ring'
+        self.audio.sync(self.game)
+        key(self.game, pico2d.SDLK_w)
+        for _ in range(8):
+            self.tick(.025)
+        self.assertNotIn('ring_throw', self.names)
+        key(self.game, pico2d.SDLK_w, False)
+        for _ in range(60):
+            self.tick(.025)
+
+        cues = ('ring_ready', 'ring_throw', 'ring_hit', 'ring_return', 'ring_catch')
+        self.assertEqual([cue for cue in self.names if cue in cues], list(cues))
+        self.assertNotIn('blade', self.names)
+        self.assertNotIn('hit', self.names)

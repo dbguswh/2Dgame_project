@@ -1,15 +1,14 @@
 """실제 플레이 상태의 변화에만 효과음을 연결한다."""
 
-from math import hypot
-
 from tower import DEFENSE_X
 
 
 MENUS = {'TITLE','PAUSED','CITY_MAP','MANAGEMENT','STAGE_CLEAR'}
 ATTACKS = {
     'air':'blade_air', 'upper':'blade_upper', 'dash':'blade_dash', 'heavy':'blade_heavy',
-    'flash':'flash','ring':'ring_throw','carbine':'carbine','bomb':'bomb_throw',
+    'flash':'flash','carbine':'carbine','bomb':'bomb_throw',
 }
+HIT_CUES = {'ring':'ring_hit', 'carbine':'carbine_hit', 'flash':'flash_hit', 'bomb':None}
 ENEMY_ACTIONS = {
     'WINDUP':'shade_warn','LUNGE_WINDUP':'shade_warn','RANGED_WINDUP':'shade_warn',
     'DIVE_WINDUP':'wraith_warn','DIVE':'wraith_dive','LUNGE':'shade_attack',
@@ -166,10 +165,16 @@ class AudioEvents:
         self.rise('halo_aim',player.halo_aim is not None,'ring_ready')
         self.rise('bomb_aim',player.bomb_aim is not None,'bomb_ready')
         self.rise('lantern',player.light is not None,'lantern')
-        ring_phase = player.halo.phase if player.halo is not None else None
-        if ring_phase=='RETURN' and self.prior('ring_phase',ring_phase)!='RETURN':
-            self.cue('ring_return')
-        self.current['ring_phase'] = ring_phase
+        ring = player.halo
+        flight = (id(ring),ring.phase,ring.caught) if ring is not None else (None,None,False)
+        old_ring,old_phase,was_caught = self.prior('ring',flight)
+        if ring is not None:
+            if old_ring != id(ring):
+                self.cue('ring_throw')
+            elif ring.active and ring.phase=='RETURN' and old_phase!='RETURN':
+                self.cue('ring_return',ring.x,ring.y)
+            if ring.caught and not was_caught:
+                self.cue('ring_catch')
         for bomb in player.bombs:
             self.rise(('bomb',id(bomb)),bomb.exploded,'bomb_blast',bomb.x,bomb.y)
 
@@ -217,8 +222,12 @@ class AudioEvents:
                     self.cue(cue,x,y)
                 elif enemy.state=='DYING' and (enemy.death_by_hit or not just_powered):
                     self.cue('enemy_down' if enemy.death_by_hit else 'enemy_fade',x,y)
-            if enemy.health<health and enemy.alive:
-                self.cue('wraith_hit' if enemy.kind=='wraith' else 'hit',x,y)
+            if enemy.health<health and (enemy.alive or enemy.death_by_hit):
+                cue = HIT_CUES.get(enemy.damage_source,'wraith_hit' if enemy.kind=='wraith' else 'hit')
+                if enemy.damage_source=='breaker' and enemy.kind in ('brute','guardian'):
+                    cue='armor_break'
+                if cue is not None:
+                    self.cue(cue,x,y+40)
             if guard_flash>block:
                 self.cue('guard',x,y)
             for bolt in enemy.bolts:

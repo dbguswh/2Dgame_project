@@ -50,6 +50,7 @@ class Shade:
         self.face_dir = -1
         self.max_health=self.MAX_HEALTH
         self.health = self.max_health
+        self.damage_source = None
         self.health_before_hit=self.health
         self.spawn_position = (x, feet_y)
         self.combat_bounds = combat_bounds
@@ -193,12 +194,14 @@ class Shade:
             self.bolts.append(ShadowBolt.aimed(*self.shot_event))
         self.shot_event = None
 
-    def take_damage(self, direction=None, heavy=False, point=None, sword_style=None,amount=WEAPON_DAMAGE):
+    def take_damage(self, direction=None, heavy=False, point=None, sword_style=None,amount=WEAPON_DAMAGE,
+                    *, source=None):
         if not self.alive:
             return False
         pose = self.animation_frame
         self.health_before_hit=self.health
         self.health = max(0,self.health-amount)
+        self.damage_source = source
         self.hurt_duration = 0.26 if heavy else 0.22
         self.hurt_time = self.hurt_duration
         self.hit_direction = direction if direction is not None else -self.face_dir
@@ -221,10 +224,11 @@ class Shade:
         from carbine import DAMAGE as CARBINE_DAMAGE
         amount = ceil((DAMAGE if kind == 'breaker' else CARBINE_DAMAGE if kind=='carbine' else WEAPON_DAMAGE) * damage_multiplier)
         return self.take_damage(direction=direction,heavy=heavy or kind=='breaker',point=point,
-                                sword_style=None if kind in ('ring','carbine') else kind,amount=amount)
+                                sword_style=None if kind in ('ring','carbine') else kind,
+                                amount=amount,source=kind)
 
     def receive_flash(self, direction, point=None):
-        if not self.take_damage(direction=direction, heavy=True, point=point,amount=FLASH_DAMAGE):
+        if not self.take_damage(direction=direction, heavy=True, point=point,amount=FLASH_DAMAGE,source='flash'):
             return False
         self.attack_event = None
         self.shot_event = None
@@ -238,7 +242,7 @@ class Shade:
         return True
 
     def receive_bomb(self, direction, point=None):
-        if not self.take_damage(direction=direction, heavy=True, point=point,amount=BOMB_DAMAGE):
+        if not self.take_damage(direction=direction, heavy=True, point=point,amount=BOMB_DAMAGE,source='bomb'):
             return False
         self.attack_event = None
         self.shot_event = None
