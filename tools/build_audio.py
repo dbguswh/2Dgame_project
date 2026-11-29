@@ -11,8 +11,8 @@ import numpy as np
 
 # Support both `python tools/build_audio.py` and running as a module.
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from audio_catalog import BANK_SIZES, MOVEMENT_CUES, SURFACES, recording
-from tools.audio_foley import SINGLE_CUES, render_sound
+from audio_catalog import BANK_SIZES, MOVEMENT_CUES, MUSIC_FILES, SURFACES, recording
+from tools.audio_foley import Foley, SINGLE_CUES, render_sound
 
 
 RATE = 22050
@@ -56,44 +56,44 @@ class Mix:
         signal = sum(weight*np.sin(phase*(i+1)) for i,weight in enumerate(partials))
         self.add(signal*envelope(t,duration,attack,min(.12,duration*.45),decay),start,gain,pan)
 
-    def noise(self, start, duration, low, high, gain, *, pan=0, attack=.012, decay=6):
-        n = round(duration*RATE)
-        t = np.arange(n)/RATE
-        spectrum = np.fft.rfft(RNG.normal(0,1,n))
-        hz = np.fft.rfftfreq(n,1/RATE)
-        roll = (hz / (hz+max(1,low)))**3/(1+(hz/high)**5)
-        sound = np.fft.irfft(spectrum*roll,n)
-        sound /= max(.01,np.max(np.abs(sound)))
-        self.add(sound*envelope(t,duration,attack,min(.14,duration*.44),decay),start,gain,pan)
-
-    def piano(self, midi, start, duration, gain, pan=0):
+    def piano(self, midi, start, duration, gain, pan=0, felt=.65):
         hz = frequency(midi)
         t = np.arange(round(duration*RATE))/RATE
-        partials = ((1,1,.97),(2.004,.33,1.9),(3.018,.16,3.4),(4.048,.09,5.4),(5.105,.055,8))
-        signal = sum(weight*np.exp(-t*damping)*np.sin(2*np.pi*hz*ratio*t)
-                     for ratio,weight,damping in partials)
-        signal *= envelope(t,duration,.009,min(duration*.28,.48))
+        partials = ((1,1,1.13),(2.003,.48,2.7),(3.011,.22,5.5),(4.024,.15,8.7),(5.05,.09,12))
+        signal = sum(weight * felt**i * np.exp(-t*damping)
+                     * (np.sin(2*np.pi*hz*ratio*t) + .27*np.sin(2*np.pi*hz*ratio*1.0026*t))
+                     for i,(ratio,weight,damping) in enumerate(partials))
+        signal *= envelope(t,duration,.013,min(duration*.51,.72))
         self.add(signal,start,gain,pan)
-        self.add(signal,start+.109,gain*.19,-pan*.9)
-        self.add(signal,start+.233,gain*.12,pan+.08)
+        for delay, reflection, reflection_pan in ((.047,.10,-.41),(.13,.07,.44),(.237,.035,-.38)):
+            self.add(signal,start+delay,gain*reflection,reflection_pan)
 
-    def pad(self, midi, start, duration, gain, pan=0):
+    def strings(self, midi, start, duration, gain, pan=0, *, attack=.63):
         hz = frequency(midi)
         t = np.arange(round(duration*RATE))/RATE
-        carrier = 2*np.pi*hz*t
-        signal = np.sin(carrier+.28*np.sin(t*3.8)) + .52*np.sin(carrier*1.003)
-        signal += .17*np.sin(2*carrier+.19*np.sin(t*2))
-        self.add(signal*envelope(t,duration,min(.9,duration*.4),min(.95,duration*.4)),
-                 start,gain,pan)
+        carrier = 2*np.pi*hz*t + .29*np.sin(2*np.pi*4.1*t)
+        signal = sum(weight * np.sin(i * carrier) for i,weight in enumerate((1,.43,.22,.095,.04),1))
+        signal += .42*np.sin(2*np.pi*hz*1.0035*t)
+        shape = envelope(t,duration,min(attack,duration*.31),min(.97,duration*.49))
+        self.add(signal*shape*(.92+.08*np.sin(t*2.1)),start,gain,pan)
+
+    def pluck(self, midi, start, duration, gain, pan=0):
+        hz = frequency(midi)
+        t = np.arange(round(duration*RATE))/RATE
+        signal = sum(np.sin(2*np.pi*hz*t*i) * np.exp(-t * (2.8+i*2.5)) / i**1.7
+                     for i in range(1,7))
+        self.add(signal*envelope(t,duration,.012,min(.18,duration*.35)),start,gain,pan)
 
     def ambience(self, low, high, gain):
         # FFT 위상으로 생성해 루프 경계에서 같은 바람이 계속 이어진다.
         n = len(self.samples)
         hz = np.fft.rfftfreq(n,1/RATE)
         shape = (hz/(hz+low))**2/(1+(hz/high)**4)
+        t = np.arange(n) / n
         for channel in range(2):
             noise = np.fft.irfft(np.fft.rfft(RNG.normal(size=n))*shape,n)
-            self.samples[:,channel] += noise * (gain / max(.01,np.std(noise)))
+            self.samples[:,channel] += noise*(.71+.29*np.sin(4*np.pi*t+channel*.4)**2) * (
+                gain / max(.01,np.std(noise)))
 
     def save(self, relative, peak, *, rmsgain=None, mono=False):
         y = self.samples.mean(axis=1) if mono else self.samples
@@ -108,65 +108,121 @@ class Mix:
             f.writeframes((np.clip(y,-1,1)*32767).astype('<i2').tobytes())
 
 
-# Bass and upper harmony for each bar. The short falling motif in the menu
-# reappears with different spacing and orchestration throughout the city.
-MINOR = ((38,(53,57,62)),(34,(53,57,60)),(41,(53,57,60)),(36,(52,55,60)),
-         (38,(53,57,62)),(34,(53,58,62)),(36,(55,60,64)),(33,(52,57,61)))
-CLINICAL = ((42,(57,61,64)),(38,(54,57,64)),(40,(56,59,64)),(37,(56,61,64)),
-            (42,(57,61,66)),(45,(57,61,64)),(38,(54,57,61)),(37,(56,59,64)))
-MACHINE = ((40,(55,59,64)),(36,(55,60,64)),(38,(54,57,62)),(40,(55,59,64)),
-          (40,(55,62,64)),(36,(55,60,64)),(35,(54,57,63)),(35,(54,59,63)))
-LIGHT = ((38,(54,57,62)),(35,(54,59,62)),(43,(55,59,62)),(45,(57,61,64)),
-         (38,(54,57,62)),(47,(54,59,62)),(43,(55,57,62)),(45,(57,61,66)))
+# One descending phrase returns in the prologue and the restored city.
+# Pairs are beat offsets and notes for alternate bars of each scene.
+LEADS = {
+    'title': ((.2, 69), (1.23, 65), (2.66, 64)),
+    'residential': ((0, 62), (1.42, 69), (2.64, 65)),
+    'hospital': ((.66, 64), (3.25, 69)),
+    'substation': ((1.5, 57), (2.3, 60), (3.64, 62)),
+    'tower': ((.4, 69), (2.45, 74)),
+    'workshop': ((0, 65), (.95, 69), (2.16, 74)),
+    'control': ((.3, 64), (1.69, 66), (3.22, 57)),
+    'ending': ((.2, 69), (1.23, 66), (2.66, 64)),
+}
+
+MINOR = ((38,(53,57,64)),(34,(53,57,62)),(41,(53,60,64)),(36,(55,60,62)),
+         (43,(53,58,62)),(34,(53,60,65)),(40,(55,62,65)),(45,(55,61,65)))
+CLINICAL = ((38,(52,57,64)),(39,(55,57,64)),(35,(50,54,64)),(43,(55,58,64)),
+            (38,(53,57,62)),(45,(52,58,64)),(39,(53,58,66)),(40,(55,59,65)))
+MACHINE = ((38,(53,57,60)),(38,(53,57,64)),(36,(52,55,62)),(34,(53,57,62)),
+           (38,(53,57,60)),(41,(53,60,64)),(43,(55,58,62)),(45,(55,61,64)))
+TOWER = ((38,(52,57,62)),(38,(53,57,64)),(35,(54,57,62)),(35,(54,57,64)),
+         (34,(53,57,62)),(34,(53,60,64)),(40,(55,59,65)),(45,(52,55,61)))
+LIGHT = ((38,(54,57,64)),(35,(54,57,62)),(43,(55,59,62)),(45,(52,57,64)),
+         (38,(54,57,61)),(42,(54,57,62)),(43,(55,59,64)),(45,(55,61,64)))
+WORKSHOP = ((41,(53,57,60)),(36,(52,55,62)),(38,(53,57,64)),(34,(53,58,60)),
+            (41,(53,57,64)),(43,(55,58,62)),(34,(53,57,62)),(36,(52,55,60)))
+BOSS = ((38,(50,53,57)),(38,(50,53,56)),(39,(51,55,58)),(38,(50,53,57)),
+        (35,(50,54,59)),(38,(53,57,62)),(34,(53,58,61)),(45,(52,55,61)),
+        (38,(50,53,57)),(41,(53,56,60)),(40,(52,55,58)),(38,(50,53,57)),
+        (34,(53,57,62)),(43,(55,58,61)),(40,(52,55,62)),(45,(52,55,61)))
 
 SCORES = {
-    'title':(58,MINOR), 'residential':(76,MINOR), 'hospital':(67,CLINICAL),
-    'substation':(92,MACHINE), 'tower':(62,MACHINE), 'boss':(112,MINOR + CLINICAL),
-    'workshop':(65,LIGHT), 'control':(69,CLINICAL), 'ending':(72,LIGHT),
+    'title':(57, MINOR), 'residential':(81, MINOR), 'hospital':(64, CLINICAL),
+    'substation':(95, MACHINE), 'tower':(59, TOWER), 'boss':(116, BOSS),
+    'workshop':(68, WORKSHOP), 'control':(74, TOWER), 'ending':(70, LIGHT),
 }
 
 
-def score(name, bpm, chords):
-    beat = 60/bpm
-    mix = Mix(4*len(chords)*beat,loop=True)
-    mix.ambience(100,1300 if name in ('title','hospital','tower') else 950,.009)
-    for bar,(bass,chord) in enumerate(chords):
-        start = bar*4*beat
-        weight = .068 if name in ('title','workshop','ending') else .095
-        mix.pad(bass,start,4.64*beat,weight)
-        for i,note in enumerate(chord):
-            mix.pad(note,start+i*.12,4.45*beat,weight*.32,(-.6,0,.55)[i])
-
-        if name in ('title','workshop','ending'):
-            phrase = (0,.85,1.72,2.8) if bar%2==0 else (0,1.5,3.1)
-            notes = (chord[2]+12,chord[1]+12,chord[0]+12,chord[2])
-            for i,offset in enumerate(phrase):
-                mix.piano(notes[i],start+offset*beat,2.45*beat,.12 if i==0 else .083,(-.28,.31,-.37,.37)[i])
-            if bar in (0,2,4,6):
-                mix.piano(bass+12,start+.04,3.7*beat,.092,-.21)
-        elif name in ('residential','control'):
-            for i,offset in enumerate((0,1.48,2.72)):
-                mix.piano(chord[(i+bar)%3]+(12 if i==1 else 0),start+offset*beat,1.8*beat,.09,(-.4,.34,.11)[i])
-            for offset in ((0,2.5) if bar%2 else (0,2)):
-                mix.tone(start+offset*beat,.46,79,45,.089,decay=9)
-        elif name in ('hospital','tower'):
-            mix.piano(chord[2]+12,start+(.6 if bar%2 else 0)*beat,3.3*beat,.065,-.37)
-            if bar%2:
-                mix.tone(start+2.25*beat,.34,523,506,.035,pan=.56,decay=6,partials=(1,.09))
-            mix.noise(start+1.7*beat,1.1*beat,390,1300,.067,pan=(-1)**bar*.55,attack=.22,decay=.32)
-            if name=='tower':mix.tone(start,.65,89,46,.114,attack=.04,decay=4)
+def lead_line(mix, name, bar, start, beat, harmony):
+    if name not in LEADS or (name in ('hospital', 'tower') and bar in (1, 3, 6)):
+        return
+    theme = LEADS[name]
+    if bar % 4 in (1, 3):
+        theme = tuple((at + .12, harmony[-1-i] + 12) for i,(at,_) in enumerate(theme))
+    for i, (at,note) in enumerate(theme):
+        pan = (-.27,.21,-.13)[i]
+        if name in ('residential', 'control'):
+            mix.pluck(note,start+at*beat,beat*1.68,.19 if i==0 else .13,pan)
         else:
-            offsets = (0,.75,1.5,2,2.75,3.5) if name=='boss' else (0,1.5,2.5,3.5)
-            for i,offset in enumerate(offsets):
-                kick = .155 if i in (0,3) else .081
-                mix.tone(start+offset*beat,.27,96,42,kick,decay=13)
-                mix.noise(start+offset*beat+.04,.17,500,2200,kick*.46,pan=(-1)**i*.4,decay=14)
-                midi = bass if i%3!=2 else bass+7
-                mix.tone(start+offset*beat,.38,frequency(midi),gain=.092,pan=(-1)**i*.12,decay=4)
-            if bar%2==0:
-                offset = 2.45 if bar>=8 else 1.25
-                mix.piano(chord[2]+12,start+offset*beat,1.7*beat,.074,.35)
-    mix.save(f'music/{name}.wav',.78,rmsgain=.115)
+            mix.piano(note,start+at*beat,beat*2.35,.198 if i==0 else .135,pan,
+                      felt=.54 if name in ('title','hospital','tower') else .83)
+
+
+def rhythm(mix, f, name, bar, start, beat, bass, chord):
+    if name == 'residential':
+        for at,note in ((0,bass+12),(1.53,bass+19),(2.55,bass+12)):
+            mix.pluck(note,start+at*beat,.78,.135,pan=-.14)
+        for at in ((.63,2.06,3.53) if bar%2==0 else (.54,2.24)):
+            f.texture(start+at*beat,.15,410,2350,.052,rise=.024,decay=3.1)
+    elif name == 'substation':
+        for i,at in enumerate((0,.80,1.53,2.31,3.50)):
+            mix.pluck(bass if i!=3 else bass+7,start+at*beat,.55,.24 if i==0 else .14)
+            if i in (0,2,4):
+                f.modes(start+at*beat,73 if i==0 else 109,.23,.23)
+        for at in (.5,1.9,2.6,3.74):
+            f.modes(start+at*beat,414 if bar%2==0 else 366,.16,.070,metal=True)
+            f.texture(start+at*beat,.071,960,4900,.062,rise=.002,decay=3.7)
+    elif name == 'boss':
+        offsets = (0,.71,1.49,2.0,2.68,3.49) if bar>=8 else (0,1.51,2.3,3.38)
+        for i,at in enumerate(offsets):
+            impact = .48 if i==0 else .22
+            f.modes(start+at*beat,64 if i%2==0 else 100,.23,impact)
+            f.texture(start+at*beat,.14,330 if i%2==0 else 1190,5400,impact*.35,rise=.004,decay=3.5)
+            if i%2==0:
+                mix.strings(bass,start+at*beat,.62,.16,attack=.05)
+        for at in ((.36,1.18,2.21,3.12) if bar>=8 else (.45,2.24)):
+            for i,note in enumerate(chord):
+                mix.strings(note+12,start+at*beat,.43,.095 if i==1 else .063,
+                            pan=(-.65,.08,.59)[i],attack=.069)
+        if bar in (3,7,11,15):
+            f.texture(start+2.92*beat,.63,540,7500,.15,rise=.33,decay=1.28)
+    elif name == 'control':
+        mix.pluck(bass+12,start,.82,.14)
+        for at,root in ((.48,270),(1.8,320),(3.53,192)):
+            f.modes(start+at*beat,root,.11,.061,metal=True)
+    elif name == 'workshop':
+        for at,note in ((0,bass+12),(1.25,chord[0]),(2.52,chord[1])):
+            mix.pluck(note,start+at*beat,.95,.132,pan=.20)
+    elif name in ('title', 'ending'):
+        mix.piano(bass+12,start+.016,beat*3.45,.16,pan=-.25,felt=.5)
+        if name=='ending' or bar in (2,5):
+            mix.piano(chord[0],start+1.80*beat,beat*2.44,.13,pan=.26)
+    else:
+        duration = .52 if name=='hospital' else 1.21
+        f.texture(start+1.45*beat,duration,165 if name=='tower' else 385,1500,.07,
+                  rise=duration*.46,decay=.9,pulse=6)
+        if name=='tower' and bar%2==0:
+            f.modes(start+3.04*beat,192,.35,.121,metal=True)
+
+
+def score(name, bpm, chords):
+    beat = 60 / bpm
+    mix = Mix(4 * len(chords) * beat, loop=True)
+    f = Foley(mix, np.random.default_rng(bpm*39), RATE)
+    ambient_ceiling = {'hospital':1280,'tower':850,'control':1550,'substation':2130,'boss':850}
+    mix.ambience(150,ambient_ceiling.get(name,1050),.007)
+    for bar,(bass,chord) in enumerate(chords):
+        start = bar * 4 * beat
+        quiet = name in ('title','workshop')
+        base = .052 if quiet else .082
+        mix.strings(bass,start,4.55*beat,base)
+        for i,note in enumerate(chord):
+            mix.strings(note,start+i*.17,(4.32-i*.09)*beat,base*(.37+i*.065),(-.65,.06,.62)[i])
+        lead_line(mix,name,bar,start,beat,chord)
+        rhythm(mix,f,name,bar,start,beat,bass,chord)
+    mix.save(f'music/{MUSIC_FILES[name]}', .69, rmsgain=.092)
 
 
 def render_effects():

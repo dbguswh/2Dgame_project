@@ -6,7 +6,7 @@ import pico2d
 from pico2d import pico2d as canvas
 from sdl2 import sdlmixer as mixer
 
-from audio_catalog import BANK_SIZES, MOVEMENT_CUES, recording
+from audio_catalog import BANK_SIZES, MOVEMENT_CUES, MUSIC_FILES, recording
 from audio_events import AudioEvents
 
 
@@ -132,7 +132,7 @@ class GameAudio:
             target = 0
         elif self.track!=track:
             if track not in self.tracks:
-                self.tracks[track] = pico2d.load_music(str(ROOT/'music'/(track+'.wav')))
+                self.tracks[track] = pico2d.load_music(str(ROOT/'music'/MUSIC_FILES[track]))
             self.music = self.tracks[track]
             self.music.set_volume(0)
             self.music.repeat_play()
