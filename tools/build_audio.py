@@ -178,7 +178,14 @@ def chord(mix, notes, *, delay=.075, gain=.30, start=0):
 
 def cue(name):
     mix = Mix(2.2)
-    if name in ('ui_move','ui_ok','deny','page','foot','foot_run','jump','land'):
+    if name == 'title_move':
+        mix.tone(0, .057, 710, 660, .27, attack=.004, decay=37, partials=(1,))
+        mix.tone(0, .025, 1370, 1140, .11, attack=.002, decay=63, partials=(1,))
+    elif name == 'guide_depart':
+        mix.tone(0, .36, frequency(69), gain=.31, attack=.042, decay=5.4, partials=(1,.13))
+        mix.tone(.16, .43, frequency(74), gain=.29, attack=.035, decay=5.7, partials=(1,.10))
+        mix.tone(.17, .31, frequency(86), gain=.030, attack=.046, decay=7, partials=(1,))
+    elif name in ('ui_move','ui_ok','deny','page','foot','foot_run','jump','land'):
         if name=='page':
             mix.noise(0,.24,620,3600,.61,attack=.054,decay=6)
             mix.noise(.09,.11,1300,5200,.22,attack=.035,decay=9)
@@ -287,11 +294,12 @@ def cue(name):
     # 정적 무음 뒤 꼬리를 잘라 Git과 믹서에서 불필요한 공간을 줄인다.
     audible = np.flatnonzero(np.max(np.abs(mix.samples),axis=1)>.001)
     mix.samples = mix.samples[:min(len(mix.samples),audible[-1]+round(.055*RATE))]
-    mix.save(f'sfx/{name}.wav',.82,mono=True)
+    peak = {'title_move': .42, 'guide_depart': .56}.get(name, .82)
+    mix.save(f'sfx/{name}.wav',peak,mono=True)
 
 
 CUES = """
-ui_move ui_ok deny page foot foot_run jump land
+title_move guide_depart ui_move ui_ok deny page foot foot_run jump land
 blade blade_second blade_spin blade_air blade_dash dash_return blade_heavy
 charge ring_throw ring_return carbine flash lantern bomb_throw bomb_blast
 hit guard player_hit shield_break defeat enemy_down enemy_fade

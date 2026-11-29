@@ -25,6 +25,7 @@ class AudioEvents:
         self.player = None
         self.room = None
         self.state = None
+        self.from_guide = False
         self.previous = {}
         self.current = {}
         self.stride = 0.
@@ -74,8 +75,12 @@ class AudioEvents:
         state = game.state
         if old_state is not None and state!=old_state:
             if state=='TRANSITION':
-                target = game.stage.stage_id if game.transition_swapped else game.stage.next_stage_id
-                self.cue('lift_start' if target=='tower' else 'portal')
+                self.from_guide = old_state == 'FIELD_GUIDE'
+                if self.from_guide:
+                    self.cue('guide_depart')
+                else:
+                    target = game.stage.stage_id if game.transition_swapped else game.stage.next_stage_id
+                    self.cue('lift_start' if target=='tower' else 'portal')
             elif state in ('SIDE_ROOM_ENTER','STAGE_EXIT'):
                 self.cue('door')
             elif state=='FIELD_GUIDE':
@@ -86,10 +91,13 @@ class AudioEvents:
                 self.cue('ending_power')
             elif state in MENUS:
                 self.cue('ui_ok')
-            elif state=='PLAY' and (old_state=='TRANSITION' or old_stage is not game.stage):
+            elif state=='PLAY' and (
+                (old_state=='TRANSITION' and not self.from_guide)
+                or (old_state!='TRANSITION' and old_stage is not game.stage)
+            ):
                 self.cue('arrival')
         if self.prior('selection',game.selection)!=game.selection and state==old_state and state in MENUS:
-            self.cue('ui_move')
+            self.cue('title_move' if state=='TITLE' else 'ui_move')
         if self.prior('guide',game.guide_page)!=game.guide_page and state==old_state=='FIELD_GUIDE':
             self.cue('page')
         self.rise('weapon_tip',game.weapon_tip_open,'equip')

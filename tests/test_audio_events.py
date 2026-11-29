@@ -77,4 +77,12 @@ class AudioEventTests(unittest.TestCase):
         self.tick(.03)
         self.tick(1)
         self.tick(1)
-        self.assertEqual(self.names, ['page', 'page', 'portal', 'arrival'])
+        self.assertEqual(self.names, ['page', 'page', 'guide_depart'])
+
+    def test_title_navigation_plays_dedicated_selection_sound(self):
+        self.audio.sync(self.game)
+        tap(self.game, pico2d.SDLK_DOWN)
+        self.tick(0)
+        tap(self.game, pico2d.SDLK_UP)
+        self.tick(0)
+        self.assertEqual(self.names, ['title_move', 'title_move'])

@@ -14,6 +14,7 @@ MUSIC_LEVELS = {
     'title':.43, 'residential':.34, 'hospital':.31, 'substation':.36,
     'tower':.34, 'boss':.40, 'workshop':.33, 'control':.30, 'ending':.42,
 }
+CUE_LEVELS = {'title_move': .11, 'guide_depart': .21}
 QUIET_CUES = {'foot', 'foot_run', 'jump', 'land', 'currency', 'ui_move', 'page'}
 PRIORITY_CUES = {
     'defeat', 'slam_warn', 'wave_warn', 'power', 'boss_awake', 'boss_phase',
@@ -56,7 +57,7 @@ class GameAudio:
             return
         pan = max(-.62,min(.62,distance/560))
         mixer.Mix_SetPanning(channel,round(255*(1-max(0,pan))),round(255*(1+min(0,pan))))
-        base = .24 if name in QUIET_CUES else .58 if name in PRIORITY_CUES else .43
+        base = CUE_LEVELS.get(name, .24 if name in QUIET_CUES else .58 if name in PRIORITY_CUES else .43)
         headroom = max(.54,1-.045*mixer.Mix_Playing(-1))
         distance_gain = max(.075,1-abs(distance)/620)**1.45
         height_gain = .53 if abs(height)>85 else 1.
