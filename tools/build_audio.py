@@ -84,14 +84,14 @@ class Mix:
                      for i in range(1,7))
         self.add(signal*envelope(t,duration,.012,min(.18,duration*.35)),start,gain,pan)
 
-    def ambience(self, low, high, gain):
+    def ambience(self, low, high, gain, rng=RNG):
         # FFT 위상으로 생성해 루프 경계에서 같은 바람이 계속 이어진다.
         n = len(self.samples)
         hz = np.fft.rfftfreq(n,1/RATE)
         shape = (hz/(hz+low))**2/(1+(hz/high)**4)
         t = np.arange(n) / n
         for channel in range(2):
-            noise = np.fft.irfft(np.fft.rfft(RNG.normal(size=n))*shape,n)
+            noise = np.fft.irfft(np.fft.rfft(rng.normal(size=n))*shape,n)
             self.samples[:,channel] += noise*(.71+.29*np.sin(4*np.pi*t+channel*.4)**2) * (
                 gain / max(.01,np.std(noise)))
 
@@ -139,10 +139,20 @@ BOSS = ((38,(50,53,57)),(38,(50,53,56)),(39,(51,55,58)),(38,(50,53,57)),
         (34,(53,57,62)),(43,(55,58,61)),(40,(52,55,62)),(45,(52,55,61)))
 
 SCORES = {
-    'title':(57, MINOR), 'residential':(81, MINOR), 'hospital':(64, CLINICAL),
-    'substation':(95, MACHINE), 'tower':(59, TOWER), 'boss':(116, BOSS),
+    'title':(57, MINOR), 'residential':(104, MINOR), 'hospital':(96, CLINICAL),
+    'substation':(113, MACHINE), 'tower':(100, TOWER), 'boss':(128, BOSS),
     'workshop':(68, WORKSHOP), 'control':(74, TOWER), 'ending':(70, LIGHT),
 }
+
+# Bass, low drum and rim accents use different patterns in each combat space.
+ACTION_BEATS = {
+    'residential': ((0,.75,1.50,2.25,3.25), (0,1.50,2.75), (1,3)),
+    'hospital': ((0,1.25,1.75,2.75,3.50), (0,2.50), (.75,1.75,3)),
+    'substation': ((0,.50,1.25,1.75,2.50,2.75,3.50), (0,1.25,2,3.5), (1,2.75,3.25)),
+    'tower': ((0,.75,1.75,2.50,3.50), (0,2,3.25), (1.25,2.75)),
+    'boss': ((0,.50,1.25,1.75,2.25,3,3.50), (0,.75,1.50,2.25,3), (1,2.75,3.50)),
+}
+RIM_ROOT = {'residential': 220, 'hospital': 407, 'substation': 291, 'tower': 183, 'boss': 160}
 
 
 def lead_line(mix, name, bar, start, beat, harmony):
@@ -153,41 +163,67 @@ def lead_line(mix, name, bar, start, beat, harmony):
         theme = tuple((at + .12, harmony[-1-i] + 12) for i,(at,_) in enumerate(theme))
     for i, (at,note) in enumerate(theme):
         pan = (-.27,.21,-.13)[i]
-        if name in ('residential', 'control'):
+        if name in ('hospital','tower'):
+            mix.pluck(note-12,start+at*beat,beat*.87,.12,pan)
+        elif name in ('residential','substation'):
+            mix.pluck(note,start+at*beat,beat*1.06,.16 if i==0 else .10,pan)
+        elif name=='control':
             mix.pluck(note,start+at*beat,beat*1.68,.19 if i==0 else .13,pan)
         else:
             mix.piano(note,start+at*beat,beat*2.35,.198 if i==0 else .135,pan,
                       felt=.54 if name in ('title','hospital','tower') else .83)
 
 
+def action_rhythm(mix, f, name, bar, start, beat, bass, chord):
+    notes, drums, rims = ACTION_BEATS[name]
+    if bar%4==3:
+        notes = notes[:-1] + (3.75,)
+        rims = rims[:-1] + (3.25,3.75)
+    if name=='boss' and bar>=8:
+        drums = (*drums,3.6)
+    if name=='hospital' and bar%4 in (1,3):
+        drums = drums[:1]
+    bass_color = .25 if name in ('substation','boss') else .20
+    for i, at in enumerate(notes):
+        step = (0,12,0,7,0,0,12)[i]
+        note = bass + step
+        moment = start+at*beat
+        mix.pluck(note,moment,beat*.66,bass_color*(1 if i==0 else .73),pan=-.08)
+        if i%2==0:
+            mix.strings(note+12,moment,beat*.42,bass_color*.49,pan=.22,attack=.026)
+
+    drum_gain = {'residential': .29, 'hospital': .22, 'substation': .37, 'tower': .31, 'boss': .45}[name]
+    for i, at in enumerate(drums):
+        moment = start+at*beat
+        level = drum_gain*(1 if i==0 else .68)
+        f.modes(moment,68+15*(i%2),.205,level)
+        f.texture(moment,.074,110,1570,level*.44,rise=.002,decay=4.5)
+    for i, at in enumerate(rims):
+        moment = start+at*beat
+        ring = name in ('hospital','substation')
+        root = RIM_ROOT[name] + 23*(i%2)
+        f.modes(moment,root,.13,.14 if ring else .18,metal=ring)
+        f.texture(moment+.007,.086,760 if ring else 470,4580,.13,rise=.002,decay=4.4)
+
+    if name in ('residential','hospital'):
+        # Cloth and distant ticks leave space between heavier beats.
+        ghost_notes = (.48,1.93,2.43,3.83) if name=='residential' else (.34,1.03,2.11,3.29)
+        for at in ghost_notes:
+            f.texture(start+at*beat,.086,1190,3860,.076,rise=.008,decay=4.1)
+    else:
+        stabs = (.58,1.62,3.04) if name=='tower' else (.38,1.54,2.58,3.62)
+        for i, at in enumerate(stabs):
+            note = chord[(i+bar)%3]
+            mix.strings(note,start+at*beat,beat*.54,.14,pan=(-1)**i*.43,attack=.031)
+            if name=='boss':
+                mix.strings(note+12,start+at*beat,beat*.39,.091,pan=(-1)**i*-.36,attack=.036)
+        if bar%4==3:
+            f.texture(start+2.92*beat,.63,450,5200,.15,rise=.31,decay=1.35)
+
+
 def rhythm(mix, f, name, bar, start, beat, bass, chord):
-    if name == 'residential':
-        for at,note in ((0,bass+12),(1.53,bass+19),(2.55,bass+12)):
-            mix.pluck(note,start+at*beat,.78,.135,pan=-.14)
-        for at in ((.63,2.06,3.53) if bar%2==0 else (.54,2.24)):
-            f.texture(start+at*beat,.15,410,2350,.052,rise=.024,decay=3.1)
-    elif name == 'substation':
-        for i,at in enumerate((0,.80,1.53,2.31,3.50)):
-            mix.pluck(bass if i!=3 else bass+7,start+at*beat,.55,.24 if i==0 else .14)
-            if i in (0,2,4):
-                f.modes(start+at*beat,73 if i==0 else 109,.23,.23)
-        for at in (.5,1.9,2.6,3.74):
-            f.modes(start+at*beat,414 if bar%2==0 else 366,.16,.070,metal=True)
-            f.texture(start+at*beat,.071,960,4900,.062,rise=.002,decay=3.7)
-    elif name == 'boss':
-        offsets = (0,.71,1.49,2.0,2.68,3.49) if bar>=8 else (0,1.51,2.3,3.38)
-        for i,at in enumerate(offsets):
-            impact = .48 if i==0 else .22
-            f.modes(start+at*beat,64 if i%2==0 else 100,.23,impact)
-            f.texture(start+at*beat,.14,330 if i%2==0 else 1190,5400,impact*.35,rise=.004,decay=3.5)
-            if i%2==0:
-                mix.strings(bass,start+at*beat,.62,.16,attack=.05)
-        for at in ((.36,1.18,2.21,3.12) if bar>=8 else (.45,2.24)):
-            for i,note in enumerate(chord):
-                mix.strings(note+12,start+at*beat,.43,.095 if i==1 else .063,
-                            pan=(-.65,.08,.59)[i],attack=.069)
-        if bar in (3,7,11,15):
-            f.texture(start+2.92*beat,.63,540,7500,.15,rise=.33,decay=1.28)
+    if name in ACTION_BEATS:
+        action_rhythm(mix,f,name,bar,start,beat,bass,chord)
     elif name == 'control':
         mix.pluck(bass+12,start,.82,.14)
         for at,root in ((.48,270),(1.8,320),(3.53,192)):
@@ -199,12 +235,6 @@ def rhythm(mix, f, name, bar, start, beat, bass, chord):
         mix.piano(bass+12,start+.016,beat*3.45,.16,pan=-.25,felt=.5)
         if name=='ending' or bar in (2,5):
             mix.piano(chord[0],start+1.80*beat,beat*2.44,.13,pan=.26)
-    else:
-        duration = .52 if name=='hospital' else 1.21
-        f.texture(start+1.45*beat,duration,165 if name=='tower' else 385,1500,.07,
-                  rise=duration*.46,decay=.9,pulse=6)
-        if name=='tower' and bar%2==0:
-            f.modes(start+3.04*beat,192,.35,.121,metal=True)
 
 
 def score(name, bpm, chords):
@@ -212,17 +242,21 @@ def score(name, bpm, chords):
     mix = Mix(4 * len(chords) * beat, loop=True)
     f = Foley(mix, np.random.default_rng(bpm*39), RATE)
     ambient_ceiling = {'hospital':1280,'tower':850,'control':1550,'substation':2130,'boss':850}
-    mix.ambience(150,ambient_ceiling.get(name,1050),.007)
+    action = name in ACTION_BEATS
+    mix.ambience(150,ambient_ceiling.get(name,1050),.007,f.rng if action else RNG)
     for bar,(bass,chord) in enumerate(chords):
         start = bar * 4 * beat
-        quiet = name in ('title','workshop')
-        base = .052 if quiet else .082
+        base = .052 if name in ('title','workshop') else .036 if action else .082
         mix.strings(bass,start,4.55*beat,base)
         for i,note in enumerate(chord):
             mix.strings(note,start+i*.17,(4.32-i*.09)*beat,base*(.37+i*.065),(-.65,.06,.62)[i])
         lead_line(mix,name,bar,start,beat,chord)
         rhythm(mix,f,name,bar,start,beat,bass,chord)
-    mix.save(f'music/{MUSIC_FILES[name]}', .69, rmsgain=.092)
+    if action:
+        # Keep drum accents without letting their peaks turn down the rest of the loop.
+        knee = 4.4*np.sqrt(np.mean(mix.samples**2))
+        mix.samples = knee*np.tanh(mix.samples/knee)
+    mix.save(f'music/{MUSIC_FILES[name]}', .69, rmsgain=.108 if action else .092)
 
 
 def render_effects():
