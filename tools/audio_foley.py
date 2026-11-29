@@ -1,0 +1,306 @@
+"""Layer short contacts, resonance and moving air into Blackout's sound effects."""
+
+import numpy as np
+
+from audio_catalog import MOVEMENT_CUES
+
+
+SINGLE_CUES = """
+title_move guide_depart ui_move ui_ok deny page
+blade blade_second blade_spin blade_air blade_dash dash_return blade_heavy
+charge ring_throw ring_return carbine flash lantern bomb_throw bomb_blast
+hit guard player_hit shield_break defeat enemy_down enemy_fade
+spawn_warning spawn shade_warn shade_attack shade_shot wraith_warn wraith_dive brute_warn
+boss_awake boss_phase slam_warn slam wave_warn wave pickup battery currency chest heal boost shield equip mission
+door portal arrival lift_start lift_stop switch power bridge fault defense defense_hit coil overload cut_core seal ending_power clear
+""".split()
+
+SURFACE_DETAIL = {
+    'stone': (105, 430, 1800, .048, .29),
+    'tile': (180, 1100, 4500, .074, .17),
+    'metal': (235, 820, 3800, .17, .41),
+}
+
+SWINGS = {
+    'blade': ((0, .14, .82, 1.0),),
+    'blade_second': ((0, .18, .93, .84),),
+    'blade_spin': ((0, .19, 1.04, .72), (.115, .17, .83, 1.22)),
+    'blade_air': ((0, .18, .92, 1.31),),
+    'blade_dash': ((0, .12, 1.1, .65), (.052, .10, .7, 1.39)),
+    'dash_return': ((0, .105, .57, .80),),
+    'blade_heavy': ((0, .26, 1.18, .61), (.156, .12, .54, 1.29)),
+}
+
+
+class Foley:
+    def __init__(self, mix, rng, rate):
+        self.mix, self.rng, self.rate = mix, rng, rate
+
+    def time(self, duration):
+        return np.arange(round(duration * self.rate)) / self.rate
+
+    def texture(self, at, duration, low, high, gain, *, rise=.006, decay=3, pulse=0):
+        t = self.time(duration)
+        freqs = np.fft.rfftfreq(len(t), 1 / self.rate)
+        spectrum = np.fft.rfft(self.rng.standard_normal(len(t)))
+        band = (freqs / (freqs + low))**4 / (1 + (freqs / high)**6)
+        noise = np.fft.irfft(spectrum * band, len(t))
+        shape = np.minimum(1, t / rise) * np.exp(-t / duration * decay)
+        shape *= np.minimum(1, (duration - t) / min(duration * .35, .08))
+        if pulse:
+            shape *= .69 + .31 * np.sin(2 * np.pi * pulse * t + .8)**2
+        self.mix.add(noise / max(.0001, np.std(noise)) * shape, at, gain)
+
+    def modes(self, at, root, duration, gain, *, metal=False):
+        t = self.time(duration)
+        ratios = (1, 2.21, 3.73, 6.48) if metal else (1, 1.49, 2.37)
+        pitch = root * self.rng.uniform(.95, 1.05)
+        signal = sum(np.sin(2 * np.pi * pitch * ratio * t)
+                     * np.exp(-t / duration * (4 + i * 2.6)) / (1 + i * 1.5)
+                     for i, ratio in enumerate(ratios))
+        edges = np.minimum(1, t / .002) * np.minimum(1, (duration - t) / .015)
+        self.mix.add(signal * edges, at, gain)
+
+    def strike(self, at, root, gain, *, metal=False, length=.14):
+        self.modes(at, root, length, gain * .75, metal=metal)
+        self.texture(at, length * .56, root * 2.8, 3400 if metal else 1700,
+                     gain * .33, rise=.0015, decay=5)
+
+    def air(self, at, duration, gain, color=1.0):
+        # Lower air pressure leads the cut, then the edge passes the listener.
+        skew = self.rng.uniform(.93, 1.08)
+        self.texture(at, duration, 200 * color, 1050 * color, gain * .22,
+                     rise=duration * .31, decay=1.7)
+        self.texture(at + duration * .17, duration * .72, 780 * color, 4300 * color,
+                     gain * .19, rise=duration * .18 * skew, decay=2.3)
+        self.texture(at + duration * .46, duration * .47, 2600 * color, 7600 * color,
+                     gain * .052, rise=duration * .035, decay=3.4)
+
+    def spark(self, at, duration, gain, *, count=11):
+        for offset in np.sort(self.rng.uniform(0, duration, count)):
+            self.texture(at + offset, .023, 1150, 7200,
+                         gain * self.rng.uniform(.22, .74), rise=.001, decay=4.2)
+
+    def notes(self, at, notes, gain, *, step=.09, decay=9):
+        for i, midi in enumerate(notes):
+            hz = 440 * 2 ** ((midi - 69) / 12)
+            self.mix.tone(at + i * step, .48, hz, gain=gain / (1 + i * .18),
+                          attack=.018, decay=decay, partials=(1, .12, .027))
+
+    def movement(self, action, surface):
+        root, grit, ceiling, ring, detail = SURFACE_DETAIL[surface]
+        rng = self.rng
+        strength = {'foot': .54, 'foot_run': .76, 'jump': .43,
+                    'land': .74, 'land_heavy': 1.0}[action]
+        heavy = action == 'land_heavy'
+        tilt = rng.uniform(.88, 1.15)
+        heel = 0.0 if action != 'jump' else .026
+        toe = heel + rng.uniform(.031, .056) * (.73 if action == 'foot_run' else 1)
+        self.modes(heel, root * tilt * (.76 if heavy else 1), .12, strength * .29)
+        self.texture(heel, .092, grit * .57, ceiling, strength * .22,
+                     rise=.0028, decay=4.2)
+        self.texture(toe, .086, grit, ceiling * 1.12, strength * .16,
+                     rise=.006, decay=3.7)
+        self.modes(toe, root * 2.16, .15, ring * strength, metal=surface != 'stone')
+        if action == 'jump' or heavy:
+            # Cloth and sole flex; jump and falling carry no sustained pitch.
+            self.texture(0, .15, 430, 2250, strength * .20, rise=.014, decay=2.2, pulse=16)
+        if heavy:
+            self.modes(.009, 63 * tilt, .21, .32)
+            self.texture(.043, .16, grit, ceiling, detail * .28, rise=.015, decay=3)
+        elif surface == 'stone':
+            for offset in rng.uniform(.03, .097, 4):
+                self.texture(offset, .017, 850, 4300, detail * .15, rise=.0013, decay=3)
+
+
+def render_sound(mix, name, rng, rate):
+    f = Foley(mix, rng, rate)
+    action, _, surface = name.rpartition('_')
+    if action in MOVEMENT_CUES:
+        f.movement(action, surface)
+    elif name in SWINGS:
+        for at, duration, gain, color in SWINGS[name]:
+            f.air(at, duration * rng.uniform(.93, 1.07), gain, color)
+        f.texture(.012, .081, 640, 2800, .055, rise=.006, decay=4)
+    elif name in ('title_move', 'ui_move', 'ui_ok', 'deny', 'page', 'guide_depart'):
+        if name == 'page':
+            f.texture(0, .21, 1550, 5100, .23, rise=.038, decay=1.9, pulse=17)
+            f.texture(.07, .13, 2400, 6700, .11, rise=.014, decay=3.6)
+        elif name == 'guide_depart':
+            f.texture(0, .39, 590, 3100, .096, rise=.11, decay=1.2)
+            f.notes(.055, (57, 62), .18, step=.15, decay=6)
+        else:
+            root = {'title_move': 490, 'ui_move': 345, 'ui_ok': 575, 'deny': 237}[name]
+            f.strike(0, root, .34, length=.075)
+            if name in ('ui_ok', 'deny'):
+                f.strike(.064, root * (.76 if name == 'deny' else 1.5), .20, length=.073)
+    elif name in ('charge', 'ring_throw', 'ring_return', 'carbine', 'flash', 'lantern',
+                  'bomb_throw', 'bomb_blast'):
+        if name in ('ring_throw', 'ring_return'):
+            caught = name == 'ring_return'
+            f.air(0, .18 if caught else .27, .65, 1.23)
+            for at, gain in ((.025, .24), (.092, .14), (.145, .08)):
+                f.modes(at, 710 if caught else 925, .11, gain, metal=True)
+            if caught:
+                f.strike(.076, 320, .35, length=.088)
+        elif name == 'charge':
+            f.texture(0, .39, 470, 3000, .19, rise=.18, decay=.6, pulse=21)
+            f.modes(.16, 760, .29, .12, metal=True)
+        elif name == 'carbine':
+            f.texture(0, .10, 400, 5800, .56, rise=.001, decay=5)
+            f.modes(.006, 105, .17, .73)
+            f.strike(.076, 525, .24, metal=True)
+            f.spark(.047, .12, .09)
+        elif name == 'flash':
+            f.texture(0, .16, 1830, 7300, .53, rise=.0018, decay=3.4)
+            f.spark(.035, .14, .16, count=7)
+            f.modes(.008, 254, .10, .35)
+        elif name == 'lantern':
+            f.strike(0, 260, .49, metal=True)
+            f.strike(.062, 547, .24, metal=True)
+            f.notes(.09, (57, 64, 69), .18, decay=6)
+        elif name == 'bomb_throw':
+            f.strike(0, 580, .33, metal=True, length=.08)
+            f.air(.029, .15, .47, .90)
+        else:
+            f.texture(0, .36, 330, 4600, .52, rise=.002, decay=4.2)
+            f.modes(0, 68, .36, .94)
+            f.spark(.06, .31, .20, count=18)
+    elif name in ('hit', 'guard', 'player_hit', 'shield_break', 'defeat', 'enemy_down', 'enemy_fade'):
+        if name == 'guard':
+            f.strike(0, 610, .73, metal=True, length=.28)
+            f.spark(.015, .10, .17)
+        elif name == 'shield_break':
+            f.texture(0, .16, 1950, 8000, .49, rise=.0015, decay=4)
+            f.spark(.013, .27, .31, count=19)
+            f.modes(.02, 741, .37, .38, metal=True)
+        elif name in ('hit', 'player_hit'):
+            low, body = (159, .52) if name == 'hit' else (94, .78)
+            f.strike(0, low, body, length=.21)
+            f.texture(.008, .12, 760, 3360 if name == 'hit' else 1950,
+                      .35, rise=.003, decay=5)
+        elif name == 'defeat':
+            f.strike(0, 72, .49, length=.37)
+            f.notes(.095, (52, 48, 45), .27, step=.15, decay=5.2)
+        else:
+            falling = name == 'enemy_down'
+            f.texture(0, .52, 370, 2800, .39, rise=.023 if falling else .19, decay=1.7, pulse=14)
+            f.spark(.08, .29, .12)
+            if falling:
+                f.modes(.018, 78, .28, .52)
+    elif name in ENEMY_SOUNDS:
+        enemy_sound(f, name)
+    elif name in ('pickup', 'battery', 'currency', 'chest', 'heal', 'boost', 'shield', 'equip', 'mission'):
+        item_sound(f, name)
+    else:
+        device_sound(f, name)
+
+
+ENEMY_SOUNDS = """
+spawn_warning spawn shade_warn shade_attack shade_shot wraith_warn wraith_dive brute_warn
+boss_awake boss_phase slam_warn slam wave_warn wave
+""".split()
+
+
+def enemy_sound(f, name):
+    if name in ('spawn_warning', 'spawn'):
+        f.texture(0, .53, 370, 3300, .36, rise=.24, decay=.68, pulse=13)
+        f.spark(.12, .36, .18 if name == 'spawn' else .095, count=14)
+        if name == 'spawn':
+            f.strike(.26, 97, .50, length=.25)
+    elif name in ('shade_warn', 'shade_attack', 'shade_shot'):
+        if name == 'shade_warn':
+            f.texture(0, .27, 310, 1450, .44, rise=.048, decay=1.9, pulse=30)
+            f.texture(.027, .34, 1070, 3390, .25, rise=.068, decay=2.4, pulse=10)
+        elif name == 'shade_attack':
+            f.air(0, .22, 1.0, .74)
+            f.texture(.049, .14, 560, 3900, .32, rise=.007, decay=3.8)
+        else:
+            f.strike(0, 222, .43, length=.13)
+            f.texture(.006, .20, 410, 2560, .31, rise=.012, decay=2.4, pulse=40)
+    elif name in ('wraith_warn', 'wraith_dive'):
+        if name == 'wraith_warn':
+            f.texture(0, .36, 1090, 5340, .40, rise=.065, decay=1.6, pulse=8)
+            f.modes(.065, 461, .32, .23, metal=True)
+        else:
+            f.air(0, .32, 1.35, 1.22)
+            f.air(.10, .22, .81, .59)
+    elif name == 'brute_warn':
+        f.strike(0, 159, .61, metal=True, length=.28)
+        f.strike(.19, 119, .48, metal=True)
+        f.texture(.041, .39, 200, 2000, .32, rise=.022, decay=2.3, pulse=23)
+    elif name in ('slam_warn', 'wave_warn'):
+        slam = name == 'slam_warn'
+        for i, at in enumerate((0, .205, .335) if slam else (0, .275)):
+            f.strike(at, (110 if slam else 265) * (1 + i * .26), .59, metal=True, length=.22)
+        f.texture(.05, .44, 460 if slam else 770, 3200, .26, rise=.19, decay=.8, pulse=21)
+    elif name == 'wave':
+        for at, gain in ((0, .65), (.10, .47), (.23, .25)):
+            f.modes(at, 96, .30, gain)
+            f.texture(at, .28, 410, 3500, gain * .62, rise=.024, decay=2.7)
+    elif name == 'slam':
+        f.modes(0, 63, .49, 1.2)
+        f.texture(0, .47, 240, 4600, .64, rise=.003, decay=3.1)
+        f.spark(.12, .42, .26, count=18)
+    else:
+        f.strike(0, 79, .81, metal=True, length=.62)
+        f.texture(.047, .79, 240, 3380, .46, rise=.18, decay=1.9, pulse=18)
+        f.notes(.07, (48, 53, 58) if name == 'boss_awake' else (53, 48, 45), .38, step=.16, decay=4)
+
+
+def item_sound(f, name):
+    if name == 'chest':
+        f.strike(0, 526, .52, metal=True, length=.12)
+        f.texture(.055, .16, 430, 2640, .34, rise=.013, decay=2.4, pulse=23)
+        f.strike(.155, 185, .56, length=.21)
+    elif name == 'currency':
+        for at, hz in ((0, 1281), (.04, 1564), (.074, 1198)):
+            f.modes(at, hz, .19, .29, metal=True)
+    elif name == 'equip':
+        f.strike(0, 319, .39, length=.13)
+        f.strike(.091, 698, .38, metal=True)
+    else:
+        sequence = {'pickup': (72, 76), 'battery': (57, 64, 71), 'heal': (60, 64, 67),
+                    'boost': (59, 62, 69), 'shield': (50, 57, 62), 'mission': (62, 69, 74)}
+        f.notes(.027, sequence[name], .40 if name == 'mission' else .30,
+                step=.061 if name in ('pickup', 'boost') else .12)
+        if name in ('battery', 'shield', 'boost'):
+            f.texture(0, .25, 660, 3200, .17, rise=.068, decay=2, pulse=24)
+
+
+def device_sound(f, name):
+    if name in ('door', 'switch', 'lift_start', 'lift_stop', 'bridge', 'coil'):
+        # Latches, drive gears and the final frame contact read in that order.
+        times, root, size = {
+            'switch': ((0, .065), 404, .15), 'door': ((0, .16, .34), 238, .46),
+            'lift_start': ((0, .16, .35), 136, .64), 'lift_stop': ((0, .109), 159, .35),
+            'bridge': ((0, .185, .34, .56), 123, .86), 'coil': ((0, .115, .21), 83, .59),
+        }[name]
+        for index, at in enumerate(times):
+            f.strike(at, root * (.69 + index * .29), .63 / (1 + index * .15),
+                     metal=True, length=.16 + size * .33)
+        if name != 'switch':
+            f.texture(.03, size, 320, 3060, .32, rise=.024, decay=2.3, pulse=28)
+        if name in ('bridge', 'coil'):
+            f.modes(.035, root * .59, .43, .58)
+    elif name in ('portal', 'arrival'):
+        outgoing = name == 'portal'
+        f.texture(0, .45 if outgoing else .32, 630, 3600, .22, rise=.13, decay=1.65)
+        f.notes(.05, (57, 62, 69) if outgoing else (69, 62), .28, step=.115, decay=6.2)
+        if not outgoing:
+            f.strike(.027, 307, .30, length=.11)
+    elif name in ('fault', 'defense_hit', 'overload', 'cut_core'):
+        colors = {'fault': (428, .31), 'defense_hit': (290, .34),
+                  'overload': (96, .58), 'cut_core': (462, .53)}
+        root, size = colors[name]
+        f.strike(0, root, .66, metal=True, length=size)
+        f.spark(.015, size * .72, .28, count=18)
+        f.texture(.028, size, 730, 5500, .27, rise=.041, decay=2.2, pulse=31)
+    else:
+        notes = {'power': (50, 57, 62, 66), 'defense': (57, 62, 67),
+                 'seal': (50, 57, 62, 69), 'ending_power': (50, 57, 66, 74),
+                 'clear': (62, 66, 69, 74)}[name]
+        f.notes(.045, notes, .39, step=.16, decay=4.1)
+        if name != 'clear':
+            f.strike(0, 197, .39, metal=True, length=.31)
+            f.texture(.034, .46, 420, 2880, .21, rise=.13, decay=1.7, pulse=17)

@@ -29,6 +29,7 @@ class AudioEvents:
         self.previous = {}
         self.current = {}
         self.stride = 0.
+        self.next_step = 12
         self.audible = True
 
     def prior(self, key, value):
@@ -64,6 +65,7 @@ class AudioEvents:
         if not self.audible:
             self.previous = self.current.copy()
             self.stride=0.
+            self.next_step=12
         if self.state in ('PLAY','ROOM','STAGE_EXIT'):
             self.player_actions(self.player)
         if self.state in ('PLAY','STAGE_EXIT'):
@@ -110,22 +112,42 @@ class AudioEvents:
             if before<6.6<=elapsed:
                 self.cue('clear')
 
+    def surface(self, player):
+        if self.room is not None:
+            return 'metal' if self.room.kind == 'control' else 'stone'
+        if self.stage.stage_id == 'hospital':
+            lift = self.stage.lift.solid
+            on_lift = lift.left < player.x < lift.right and abs(player.feet_y - lift.top) < 1
+            return 'metal' if on_lift or player.feet_y > 145 else 'tile'
+        if self.stage.stage_id in ('substation', 'tower') or player.feet_y > 145:
+            return 'metal'
+        return 'stone'
+
     def player_actions(self, player):
         x,y = player.x,player.feet_y
-        old_x,old_y,was_grounded = self.prior('position',(x,y,player.motion.on_ground))
+        grounded, velocity = player.motion.on_ground, player.motion.velocity_y
+        old_x,old_y,was_grounded,last_velocity = self.prior('position',(x,y,grounded,velocity))
+        surface = self.surface(player)
         distance = abs(x-old_x)
-        if player.is_moving and player.motion.on_ground and abs(y-old_y)<5 and distance<35:
+        if (player.is_moving and grounded and was_grounded and abs(y-old_y)<5
+                and distance<35 and player.finisher_motion is None):
             self.stride += distance
-            threshold = 43 if player.is_running else 33
-            if self.stride>=threshold:
-                self.cue('foot_run' if player.is_running else 'foot')
-                self.stride %= threshold
+            if self.stride>=self.next_step:
+                cue = 'foot_run' if player.is_running else 'foot'
+                self.cue(f'{cue}_{surface}')
+                self.stride -= self.next_step
+                self.next_step = 48 if player.is_running else 32
         else:
             self.stride=0.
-        if was_grounded and not player.motion.on_ground and player.motion.velocity_y>0:
-            self.cue('jump')
-        if not was_grounded and player.motion.on_ground and abs(y-old_y)<26:
-            self.cue('land')
+            self.next_step=12
+        old_peak = self.prior('air_peak', y)
+        self.current['air_peak'] = y if grounded or was_grounded else max(old_peak, y)
+        if self.audible and player.context_motion is None:
+            if was_grounded and not grounded and velocity>0:
+                self.cue(f'jump_{surface}')
+            if not was_grounded and grounded and 0 <= old_y-y < 30:
+                cue = 'land_heavy' if old_peak-y>86 or last_velocity<-425 else 'land'
+                self.cue(f'{cue}_{surface}')
 
         attack = (player.attack_kind,player.attack_stage,player.attack_elapsed,player.attack_id)
         old_kind,old_stage,old_time,old_id = self.prior('attack',attack)

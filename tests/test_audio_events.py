@@ -67,6 +67,40 @@ class AudioEventTests(unittest.TestCase):
         self.assertEqual(self.names.count('shade_warn'), 1)
         self.assertEqual(self.names.count('shade_shot'), 1)
 
+    def test_footstrike_and_normal_jump_follow_stone_contacts(self):
+        self.game.start_game()
+        self.game.enemies.clear()
+        self.audio.sync(self.game)
+        key(self.game, pico2d.SDLK_RIGHT)
+        for _ in range(22):
+            self.tick(.025)
+        key(self.game, pico2d.SDLK_RIGHT, False)
+        tap(self.game, pico2d.SDLK_SPACE)
+        for _ in range(38):
+            self.tick(.025)
+
+        self.assertGreaterEqual(self.names.count('foot_stone'), 2)
+        self.assertEqual(self.names.count('jump_stone'), 1)
+        self.assertEqual(self.names.count('land_stone'), 1)
+        self.assertNotIn('land_heavy_stone', self.names)
+
+    def test_long_hospital_drop_uses_heavy_tile_contact(self):
+        self.game.stage_factory = HospitalStage
+        self.game.start_game()
+        self.game.enemies.clear()
+        motion = self.game.player.motion
+        # Clear part of the main floor, below the roof and away from the lift.
+        motion.x = 240
+        motion.feet_y = 230
+        motion.on_ground = False
+        self.audio.sync(self.game)
+        for _ in range(28):
+            self.tick(.025)
+
+        self.assertEqual(self.names.count('land_heavy_tile'), 1)
+        self.assertNotIn('land_tile', self.names)
+        self.assertNotIn('jump_metal', self.names)
+
     def test_field_guide_turn_and_departure_do_not_repeat_transition_cue(self):
         self.audio.sync(self.game)
         tap(self.game, pico2d.SDLK_e)

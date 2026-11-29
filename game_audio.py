@@ -6,6 +6,7 @@ import pico2d
 from pico2d import pico2d as canvas
 from sdl2 import sdlmixer as mixer
 
+from audio_catalog import BANK_SIZES, MOVEMENT_CUES, recording
 from audio_events import AudioEvents
 
 
@@ -14,11 +15,21 @@ MUSIC_LEVELS = {
     'title':.43, 'residential':.34, 'hospital':.31, 'substation':.36,
     'tower':.34, 'boss':.40, 'workshop':.33, 'control':.30, 'ending':.42,
 }
-CUE_LEVELS = {'title_move': .11, 'guide_depart': .21}
-QUIET_CUES = {'foot', 'foot_run', 'jump', 'land', 'currency', 'ui_move', 'page'}
+CUE_LEVELS = {
+    'title_move': .13, 'guide_depart': .24, 'ui_move': .16, 'ui_ok': .23,
+    'deny': .21, 'page': .19, 'currency': .23, 'equip': .27,
+    'blade': .37, 'blade_second': .39, 'blade_spin': .42, 'blade_air': .38,
+    'blade_dash': .43, 'dash_return': .31, 'blade_heavy': .50,
+    'hit': .51, 'guard': .52, 'player_hit': .58, 'shield_break': .50,
+    'shade_warn': .41, 'shade_attack': .43, 'shade_shot': .47, 'brute_warn': .47,
+    'ring_throw': .42, 'ring_return': .34, 'carbine': .55, 'flash': .51,
+    'chest': .37, 'portal': .34, 'arrival': .28, 'switch': .33,
+    'door': .40, 'lift_start': .43, 'lift_stop': .39, 'bridge': .55,
+}
+MOVEMENT_LEVELS = dict(zip(MOVEMENT_CUES, (.18, .24, .23, .27, .42)))
 PRIORITY_CUES = {
     'defeat', 'slam_warn', 'wave_warn', 'power', 'boss_awake', 'boss_phase',
-    'ending_power', 'seal', 'clear', 'portal', 'defense_hit', 'wraith_warn',
+    'ending_power', 'seal', 'clear', 'defense_hit', 'wraith_warn',
     'spawn_warning', 'bridge', 'fault',
 }
 MENU_STATES = {'CITY_MAP', 'MANAGEMENT', 'STAGE_CLEAR', 'PAUSED'}
@@ -38,6 +49,7 @@ class GameAudio:
         self.chunks = {}
         self.tracks = {}
         self.last_cue = {}
+        self.next_take = {}
         if self.available:
             mixer.Mix_AllocateChannels(24)
 
@@ -49,21 +61,25 @@ class GameAudio:
             minimum_gap = .21
         if self.clock-self.last_cue.get(name,-1)<minimum_gap:
             return
-        if name not in self.chunks:
-            self.chunks[name] = pico2d.load_wav(str(ROOT/'sfx'/(name+'.wav')))
-        chunk = self.chunks[name]
         channel = mixer.Mix_GroupAvailable(-1)
         if channel<0:
             return
+        take = self.next_take.get(name, 0)
+        sample = recording(name, take)
+        if sample not in self.chunks:
+            self.chunks[sample] = pico2d.load_wav(str(ROOT/'sfx'/(sample+'.wav')))
+        chunk = self.chunks[sample]
         pan = max(-.62,min(.62,distance/560))
         mixer.Mix_SetPanning(channel,round(255*(1-max(0,pan))),round(255*(1+min(0,pan))))
-        base = CUE_LEVELS.get(name, .24 if name in QUIET_CUES else .58 if name in PRIORITY_CUES else .43)
+        base = CUE_LEVELS.get(name, MOVEMENT_LEVELS.get(name.rpartition('_')[0],
+                              .57 if name in PRIORITY_CUES else .40))
         headroom = max(.54,1-.045*mixer.Mix_Playing(-1))
         distance_gain = max(.075,1-abs(distance)/620)**1.45
         height_gain = .53 if abs(height)>85 else 1.
         mixer.Mix_Volume(channel,round(128*base*headroom*distance_gain*height_gain))
         if mixer.Mix_PlayChannel(channel,chunk.wav,0)<0:
             return
+        self.next_take[name] = (take+1) % BANK_SIZES.get(name, 1)
         self.last_cue[name] = self.clock
         if name in PRIORITY_CUES and distance_gain>.22:
             self.duck = max(self.duck,.58)
@@ -109,7 +125,7 @@ class GameAudio:
         if game.side_room is not None and game.side_room.service_open:
             target *= .63
         if self.duck>0:
-            target *= .64
+            target *= .76
 
         if self.track!=track and self.music is not None and self.volume>.005:
             target = 0
