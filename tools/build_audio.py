@@ -13,6 +13,7 @@ import numpy as np
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from audio_catalog import BANK_SIZES, MOVEMENT_CUES, MUSIC_FILES, SURFACES, recording
 from tools.audio_foley import SINGLE_CUES, render_sound
+from tools.stage_score import STAGE_SCORES, render_stage
 
 
 RATE = 22050
@@ -126,34 +127,16 @@ LEADS = {
 
 MINOR = ((38,(53,57,64)),(34,(53,57,62)),(41,(53,60,64)),(36,(55,60,62)),
          (43,(53,58,62)),(34,(53,60,65)),(40,(55,62,65)),(45,(55,61,65)))
-CLINICAL = ((38,(52,57,64)),(39,(55,57,64)),(35,(50,54,64)),(43,(55,58,64)),
-            (38,(53,57,62)),(45,(52,58,64)),(39,(53,58,66)),(40,(55,59,65)))
-MACHINE = ((38,(53,57,60)),(38,(53,57,64)),(36,(52,55,62)),(34,(53,57,62)),
-           (38,(53,57,60)),(41,(53,60,64)),(43,(55,58,62)),(45,(55,61,64)))
 TOWER = ((38,(52,57,62)),(38,(53,57,64)),(35,(54,57,62)),(35,(54,57,64)),
          (34,(53,57,62)),(34,(53,60,64)),(40,(55,59,65)),(45,(52,55,61)))
 LIGHT = ((38,(54,57,64)),(35,(54,57,62)),(43,(55,59,62)),(45,(52,57,64)),
          (38,(54,57,61)),(42,(54,57,62)),(43,(55,59,64)),(45,(55,61,64)))
 WORKSHOP = ((41,(53,57,60)),(36,(52,55,62)),(38,(53,57,64)),(34,(53,58,60)),
             (41,(53,57,64)),(43,(55,58,62)),(34,(53,57,62)),(36,(52,55,60)))
-BOSS = ((38,(50,53,57)),(38,(50,53,56)),(39,(51,55,58)),(38,(50,53,57)),
-        (35,(50,54,59)),(38,(53,57,62)),(34,(53,58,61)),(45,(52,55,61)),
-        (38,(50,53,57)),(41,(53,56,60)),(40,(52,55,58)),(38,(50,53,57)),
-        (34,(53,57,62)),(43,(55,58,61)),(40,(52,55,62)),(45,(52,55,61)))
 
 SCORES = {
-    'title':(57, MINOR), 'residential':(104, MINOR), 'hospital':(96, CLINICAL),
-    'substation':(113, MACHINE), 'tower':(100, TOWER), 'boss':(128, BOSS),
+    'title':(57, MINOR),
     'workshop':(68, WORKSHOP), 'control':(74, TOWER), 'ending':(70, LIGHT),
-}
-
-# Bass entries and a compact motif built from the current chord.
-ACTION_LINES = {
-    'residential': ((0,.75,1.50,2.50,3.25), ((.42,0), (1.52,2), (2.46,1))),
-    'hospital': ((0,1.50,2.75,3.50), ((.58,2), (1.76,1), (2.90,0))),
-    'substation': ((0,.50,1.50,2,2.75,3.50), ((.84,0), (2.31,0), (3.15,1))),
-    'tower': ((0,.75,1.75,2.50,3.50), ((.38,0), (1.57,1), (2.75,2))),
-    'boss': ((0,.50,1.50,2,2.50,3.25), ((.24,0), (1.15,2), (2.12,1), (3.07,2))),
 }
 
 
@@ -168,29 +151,6 @@ def lead_line(mix, name, bar, start, beat, harmony):
         else:
             mix.piano(note,start+at*beat,beat*2.35,.198 if i==0 else .135,pan,
                       felt=.54 if name=='title' else .83)
-
-
-def action_phrase(mix, name, bar, start, beat, bass, chord):
-    notes, phrase = ACTION_LINES[name]
-    if bar%4==3:
-        notes = notes[:-1] + (3.63,)
-    if name=='boss' and bar>=8:
-        notes = (*notes,3.76)
-    for i, at in enumerate(notes):
-        end = notes[i+1] if i+1<len(notes) else 4
-        duration = min(.91,(end-at)*.81)*beat
-        octave = 12 if i%3==2 else 0
-        mix.pulse_note(bass+octave,start+at*beat,duration,.29 if i==0 else .22,color=.34)
-
-    # The melody has softer onsets and occupies a lower register than the sole contact.
-    if bar%4==3 and name!='boss':
-        phrase = phrase[:2]
-    for i, (at,index) in enumerate(phrase):
-        end = phrase[i+1][0] if i+1<len(phrase) else 4
-        note = chord[index] + (12 if name=='boss' and bar>=8 and i==len(phrase)-1 else 0)
-        width = min(.91,(end-at)*.85)*beat
-        pan = -.19 if bar%2==0 else .19
-        mix.pulse_note(note,start+at*beat,width,.16 if name=='boss' else .135,pan,color=.12)
 
 
 def rhythm(mix, name, bar, start, beat, bass, chord):
@@ -209,27 +169,25 @@ def rhythm(mix, name, bar, start, beat, bass, chord):
 def score(name, bpm, chords):
     beat = 60 / bpm
     mix = Mix(4 * len(chords) * beat, loop=True)
-    action = name in ACTION_LINES
-    if action:
-        mix.ambience(180,670,.002,np.random.default_rng(bpm*39))
-    else:
-        mix.ambience(150,1550 if name=='control' else 1050,.007)
+    mix.ambience(150,1550 if name=='control' else 1050,.007)
     for bar,(bass,chord) in enumerate(chords):
         start = bar * 4 * beat
-        if action:
-            action_phrase(mix,name,bar,start,beat,bass,chord)
-            continue
         base = .052 if name in ('title','workshop') else .082
         mix.strings(bass,start,4.55*beat,base)
         for i,note in enumerate(chord):
             mix.strings(note,start+i*.17,(4.32-i*.09)*beat,base*(.37+i*.065),(-.65,.06,.62)[i])
         lead_line(mix,name,bar,start,beat,chord)
         rhythm(mix,name,bar,start,beat,bass,chord)
-    if action:
-        # Leave peaks for player actions in the game mixer.
-        knee = 4.4*np.sqrt(np.mean(mix.samples**2))
-        mix.samples = knee*np.tanh(mix.samples/knee)
-    mix.save(f'music/{MUSIC_FILES[name]}', .69, rmsgain=.101 if action else .092)
+    mix.save(f'music/{MUSIC_FILES[name]}', .69, rmsgain=.092)
+
+
+def render_music(tracks):
+    for name in tracks:
+        if name in STAGE_SCORES:
+            render_stage(name, MUSIC_FILES[name], Mix, RATE)
+        else:
+            score(name, *SCORES[name])
+    print(f'{len(tracks)} music loops rendered')
 
 
 def render_effects():
@@ -251,10 +209,12 @@ def render_effects():
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('group', nargs='?', default='all', choices=('all', 'sfx', 'music'))
-    group = parser.parse_args().group
+    parser.add_argument('--track', action='append', choices=MUSIC_FILES)
+    options = parser.parse_args()
+    group = options.group
+    if options.track and group != 'music':
+        parser.error('--track requires the music group')
     if group in ('all', 'music'):
-        for track, (bpm, harmony) in SCORES.items():
-            score(track, bpm, harmony)
-        print(f'{len(SCORES)} music loops rendered')
+        render_music(options.track or tuple(MUSIC_FILES))
     if group in ('all', 'sfx'):
         render_effects()
