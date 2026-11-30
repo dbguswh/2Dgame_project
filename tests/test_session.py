@@ -43,7 +43,7 @@ class SessionTests(unittest.TestCase):
         key(self.game, pico2d.SDLK_DOWN)
         self.assertEqual(self.game.selection, 1)
         key(self.game, pico2d.SDLK_e)
-        self.assertFalse(self.game.running)
+        self.assertEqual(self.game.state, 'SETTINGS')
 
     def test_title_and_unfocused_world_do_not_accumulate_time(self):
         self.game.update(1)

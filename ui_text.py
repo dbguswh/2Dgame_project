@@ -1,7 +1,7 @@
 """화면 표시 배율에 맞춰 한글을 렌더링하고 문자열 텍스처를 재사용한다."""
 
 from collections import OrderedDict
-from ctypes import byref, c_float
+from ctypes import byref, c_float, c_int
 import os
 from pathlib import Path
 
@@ -75,6 +75,13 @@ class UIFont:
             _, (old_texture, _, _) = self._cache.popitem(last=False)
             sdl2.SDL_DestroyTexture(old_texture)
         return self._cache[key]
+
+    def measure(self, text):
+        sx, sy = self.display_scale()
+        self._prepare(min(sx,sy))
+        width, height = c_int(), c_int()
+        sdlttf.TTF_SizeUTF8(self._font,text.encode('utf-8'),byref(width),byref(height))
+        return width.value/sx, height.value/sy
 
     def draw(self, x, y, text, color=(0, 0, 0)):
         if not text:

@@ -49,10 +49,10 @@ def footer(entries,y=48):
     for x,key,label in entries:keycap(key,label,x,y,small,key_font)
 
 
-def selection_row(font,text,x,y,width,selected=False):
+def selection_row(font,text,x,y,width,selected=False,*,row_height=23):
     if selected:
-        pico2d.draw_rectangle(x-15,y-23,x+width,y+23,32,43,53,filled=True)
-        pico2d.draw_rectangle(x-15,y-23,x-12,y+23,*GOLD,filled=True)
+        pico2d.draw_rectangle(x-15,y-row_height,x+width,y+row_height,32,43,53,filled=True)
+        pico2d.draw_rectangle(x-15,y-row_height,x-12,y+row_height,*GOLD,filled=True)
     font.draw(x,y,text,GOLD if selected else TEXT)
 
 
@@ -63,7 +63,8 @@ def choice_overlay(heading,title,items,selection,subtitle='',warning='',escape_l
     heading.draw(274,413,title,GOLD)
     body_font().draw(274,373,subtitle,MUTED)
     pico2d.draw_line(274,350,686,350,*EDGE)
+    top, spacing = (328,172/(len(items)-1)) if len(items)>4 else (313,52)
     for i,label in enumerate(items):
-        selection_row(body_font(),label,289,313-i*52,375,i==selection)
+        selection_row(body_font(),label,289,top-i*spacing,375,i==selection, row_height=min(23,spacing/2-2))
     if warning:body_font().draw(274,114,warning,RED)
     footer(((236,'↑ ↓','선택'),(430,'E','확인'),(606,'ESC',escape_label)))

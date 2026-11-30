@@ -4,6 +4,7 @@ import pico2d
 
 from enemy import Shade
 from enemy_factory import create_enemy
+from game_settings import GameSettings, OPTION_ROWS, VOLUME_KEYS
 from bridge_reveal import BridgeReveal
 from restoration_ending import RestorationEnding
 from player import Player
@@ -22,15 +23,24 @@ class GameSession:
     STAGE_EXIT_TIME = 1.32
     RESIDENTIAL_DOOR_TIME = .43
     NEXT_STAGES = {'hospital': HospitalStage, 'substation': SubstationStage, 'tower': TowerStage}
-    PAUSE_ITEMS = ('계속하기', '스테이지 재시작', '타이틀로', '나가기')
+    TITLE_ITEMS = ('게임 시작', '환경설정', '게임 종료')
+    PAUSE_ITEMS = ('계속하기', '환경설정', '도움말', '스테이지 재시작', '타이틀로', '나가기')
     CLEAR_ITEMS = ('도시 지도', '주택가 다시하기', '타이틀로')
 
-    def __init__(self, stage_factory=ResidentialStage, *, show_field_guide=True):
+    def __init__(self, stage_factory=ResidentialStage, *, show_field_guide=True,
+                 settings=None, settings_path=None, fullscreen_action=None):
         self.stage_factory = stage_factory
         self.show_field_guide = show_field_guide
         self.guide_page = 0
         self.state = 'TITLE'
         self.selection = 0
+        self.settings = settings if settings is not None else GameSettings()
+        self.settings_path = settings_path
+        self.fullscreen_action = fullscreen_action
+        self.settings_return = ('TITLE', 0)
+        self.help_return = ('TITLE', 0)
+        self.help_page = 0
+        self.settings_notice = ''
         self.pressed_keys = set()
         self.player = None
         self.stage = None
@@ -179,6 +189,46 @@ class GameSession:
         if self.player is not None:
             self.player.clear_input()
 
+    def open_settings(self):
+        self.settings_return = (self.state, self.selection)
+        self.state, self.selection = 'SETTINGS', 0
+        self.settings_notice = ''
+
+    def open_help(self, page=0):
+        self.help_return = (self.state, self.selection)
+        self.state, self.help_page = 'HELP', page
+
+    def settings_input(self, key):
+        if key==pico2d.SDLK_ESCAPE:
+            self.state, self.selection = self.settings_return
+            return
+        count = len(OPTION_ROWS)+2
+        if key in (pico2d.SDLK_UP,pico2d.SDLK_DOWN):
+            self.selection = (self.selection+(-1 if key==pico2d.SDLK_UP else 1))%count
+            return
+        if self.selection>=len(OPTION_ROWS):
+            if key in (pico2d.SDLK_e,pico2d.SDLK_RETURN):
+                if self.selection==len(OPTION_ROWS):
+                    self.open_help()
+                else:
+                    self.state, self.selection = self.settings_return
+            return
+        setting = OPTION_ROWS[self.selection][0]
+        if key not in (pico2d.SDLK_LEFT,pico2d.SDLK_RIGHT) and not (
+                setting not in VOLUME_KEYS and key in (pico2d.SDLK_e,pico2d.SDLK_RETURN)):
+            return
+        value = self.settings.adjusted_value(setting,-1 if key==pico2d.SDLK_LEFT else 1)
+        if setting=='fullscreen' and self.fullscreen_action is not None and not self.fullscreen_action(value):
+            self.settings_notice = '전체화면을 변경할 수 없습니다.'
+            return
+        setattr(self.settings,setting,value)
+        self.settings_notice = ''
+        if self.settings_path is not None:
+            try:
+                self.settings.save(self.settings_path)
+            except OSError:
+                self.settings_notice = '설정을 저장할 수 없습니다. 이번 실행에는 적용됩니다.'
+
     def handle_event(self, event):
         if event.type == pico2d.SDL_QUIT:
             self.state = 'QUIT'
@@ -200,13 +250,14 @@ class GameSession:
                 self.bridge_reveal.skip(self.stage)
                 self._finish_bridge_reveal()
             elif new_press and event.key==pico2d.SDLK_ESCAPE:
-                self.state='PAUSED';self.selection=0;self.player.clear_input()
+                self.state='PAUSED';self.pause_return_state='PLAY';self.selection=0;self.player.clear_input()
             return
         if self.state == 'TITLE':
             if not new_press:
                 return
             if event.key in (pico2d.SDLK_UP, pico2d.SDLK_DOWN):
-                self.selection = 1 - self.selection
+                step = -1 if event.key==pico2d.SDLK_UP else 1
+                self.selection = (self.selection+step)%len(self.TITLE_ITEMS)
             elif event.key == pico2d.SDLK_ESCAPE:
                 self.state = 'QUIT'
             elif event.key == pico2d.SDLK_e:
@@ -216,9 +267,18 @@ class GameSession:
                         self.state = 'FIELD_GUIDE'
                     else:
                         self.start_game()
+                elif self.selection == 1:
+                    self.open_settings()
                 else:
                     self.state = 'QUIT'
 
+        elif self.state == 'SETTINGS' and new_press:
+            self.settings_input(event.key)
+        elif self.state == 'HELP' and new_press:
+            if event.key in (pico2d.SDLK_ESCAPE,pico2d.SDLK_e):
+                self.state, self.selection = self.help_return
+            elif self.stage is not None and event.key in (pico2d.SDLK_LEFT,pico2d.SDLK_RIGHT):
+                self.help_page = 1-self.help_page
         elif self.state == 'FIELD_GUIDE' and new_press:
             from field_guide import CHAPTERS
             last_page = len(CHAPTERS) - 1
@@ -312,15 +372,18 @@ class GameSession:
                 step = -1 if event.key == pico2d.SDLK_UP else 1
                 self.selection = (self.selection + step) % len(self.PAUSE_ITEMS)
             elif event.key == pico2d.SDLK_e:
-                if self.selection == 0:
+                choice = self.PAUSE_ITEMS[self.selection]
+                if choice == '계속하기':
                     self.state = self.pause_return_state
                     self.player.clear_input()
-                elif self.selection == 1:
+                elif choice == '환경설정':
+                    self.open_settings()
+                elif choice == '도움말':
+                    self.open_help(page=1)
+                elif choice == '스테이지 재시작':
                     self.restart_stage()
-                elif self.selection == 2:
-                    self.close_world()
-                    self.state = 'TITLE'
-                    self.selection = 0
+                elif choice == '타이틀로':
+                    self.return_to_title()
                 else:
                     self.state = 'QUIT'
 

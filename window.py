@@ -57,5 +57,10 @@ def clear_frame():
     sdl2.SDL_RenderClear(canvas.renderer)
 
 
+def set_fullscreen(enabled):
+    mode = sdl2.SDL_WINDOW_FULLSCREEN_DESKTOP if enabled else 0
+    return sdl2.SDL_SetWindowFullscreen(canvas.window, mode) == 0
+
+
 def has_input_focus():
     return bool(sdl2.SDL_GetWindowFlags(canvas.window) & sdl2.SDL_WINDOW_INPUT_FOCUS)

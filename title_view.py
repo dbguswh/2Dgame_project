@@ -71,7 +71,7 @@ def draw_title(game, font, menu_font, title_font, width, height):
     title_font.draw(76,366,'BLACKOUT',(244,237,217))
     pico2d.draw_line(80,312,446,312,85,82,73)
     pico2d.draw_line(80,312,150,312,*gold)
-    for index,label in enumerate(('게임 시작','게임 종료')):
+    for index,label in enumerate(game.TITLE_ITEMS):
         y=241-index*57
         selected=game.selection==index
         if selected:

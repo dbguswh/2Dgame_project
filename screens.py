@@ -37,8 +37,10 @@ def draw_game(game, font, show_hud=True):
     view_center = dash.origin_x if dash is not None else player.x
     camera_x = camera_offset(view_center, stage.width, SCREEN_WIDTH)
     if hasattr(stage,'camera_position'):camera_x=stage.camera_position(player,camera_x)
-    shake = sum(enemy.impact.shake_x for enemy in game.enemies if enemy.impact is not None)
-    if stage.stage_id in ('substation','tower'):
+    shake = 0
+    if game.settings.screen_shake:
+        shake = sum(enemy.impact.shake_x for enemy in game.enemies if enemy.impact is not None)
+    if game.settings.screen_shake and stage.stage_id in ('substation','tower'):
         from boss_devices_view import camera_shake
         shake+=camera_shake(stage)
         from guardian_attacks_view import camera_shake as boss_attack_shake
@@ -62,7 +64,7 @@ def draw_game(game, font, show_hud=True):
     player.draw(camera_x)
     if hasattr(stage,'draw_foreground'):stage.draw_foreground(player,camera_x)
     draw_darkness(stage, player, camera_x, SCREEN_WIDTH, SCREEN_HEIGHT)
-    if game.state != 'TRANSITION':
+    if game.state != 'TRANSITION' and game.settings.direction_hint:
         draw_navigation(stage, player, camera_x, SCREEN_WIDTH)
     draw_doors(stage,camera_x,cues_only=True)
     for box in stage.supply_boxes:box.draw_pickup(camera_x,SCREEN_WIDTH)
@@ -167,7 +169,10 @@ def draw_game(game, font, show_hud=True):
         elif stage.stage_id != 'residential' or (x,y) != stage.exit_position:
             prompt_x = max(20, min(SCREEN_WIDTH - 220, x - camera_x - 55))
             font.draw(prompt_x, min(y + 132, 430), label, (255, 223, 137))
-    draw_controls(player,font)
+    if game.settings.key_hints:
+        draw_controls(player,font)
+    else:
+        font.draw(20,82,{'sword':'광검','ring':'광륜','carbine':'축전총'}[player.weapon],(239,219,176))
     if stage.stage_id in ('substation','tower'):
         from guardian_view import draw_boss_hud
         draw_boss_hud(stage,font)
@@ -177,11 +182,12 @@ def draw_game(game, font, show_hud=True):
         selected = player.inventory.selected == slot
         pico2d.draw_rectangle(x, 6, x + 78, 60, 27, 33, 39, filled=True)
         pico2d.draw_rectangle(x, 6, x + 78, 60, *( (244, 206, 119) if selected else (68, 77, 88)))
-        small.draw(x + 5, 47, f'{slot + 1} {label}', (235, 223, 192))
+        small.draw(x + 5, 47, f'{slot + 1} {label}' if game.settings.key_hints else label, (235, 223, 192))
         draw_item(slot, x + 23, 22, 28)
         small.draw(x + 43, 22, f'{player.inventory.counts[slot]}/2', (220, 228, 228))
     selected_name = ITEM_NAMES[player.inventory.selected]
-    small.draw(616, 81, f'1~4 선택   F {"유지·놓아 투척" if player.inventory.selected==LIGHT_BOMB else "사용"}  ·  {selected_name}', (213, 199, 165))
+    item_hint = f'1~4 선택   F {"유지·놓아 투척" if player.inventory.selected==LIGHT_BOMB else "사용"}  ·  {selected_name}'
+    small.draw(616,81,item_hint if game.settings.key_hints else selected_name,(213,199,165))
     with blended():
         draw_buff_timers(font, player.item_effects)
     if player.notice_time > 0:
@@ -200,6 +206,9 @@ def draw_session(game, font, menu_font, title_font):
     clear_frame()
     if game.state == 'TITLE':
         draw_title(game,font,menu_font,title_font,SCREEN_WIDTH,SCREEN_HEIGHT)
+    elif game.state in ('SETTINGS','HELP'):
+        from settings_view import draw_settings, draw_help
+        (draw_settings if game.state=='SETTINGS' else draw_help)(game,menu_font)
     elif game.state == 'FIELD_GUIDE':
         from field_guide_view import draw_field_guide
         draw_field_guide(game.guide_page,font,menu_font)
@@ -228,7 +237,7 @@ def draw_session(game, font, menu_font, title_font):
     elif game.state in ('PLAY', 'PAUSED', 'STAGE_CLEAR'):
         draw_game(game, font, show_hud=game.state=='PLAY')
         if game.state == 'PAUSED':
-            warning='구간 진행과 자원을 초기화합니다.' if game.selection==1 else ''
+            warning='구간 진행과 자원을 초기화합니다.' if game.PAUSE_ITEMS[game.selection]=='스테이지 재시작' else ''
             choice_overlay(menu_font,'일시정지',game.PAUSE_ITEMS,game.selection,
                            '플레이 시간과 모든 효과가 멈춰 있습니다.',warning)
         elif game.state == 'STAGE_CLEAR':

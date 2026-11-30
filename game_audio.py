@@ -8,6 +8,7 @@ from sdl2 import sdlmixer as mixer
 
 from audio_catalog import BANK_SIZES, MOVEMENT_CUES, MUSIC_FILES, recording
 from audio_events import AudioEvents
+from game_settings import GameSettings
 
 
 ROOT = Path(__file__).resolve().parent / 'assets/audio'
@@ -41,12 +42,13 @@ PRIORITY_CUES = {
     'ending_power', 'core_collapse', 'clear', 'defense_hit', 'wraith_warn',
     'spawn_warning', 'shade_shot_warn', 'residential_relay', 'bridge', 'hospital_mains', 'breaker_grid',
 }
-MENU_STATES = {'CITY_MAP', 'MANAGEMENT', 'STAGE_CLEAR', 'PAUSED'}
+MENU_STATES = {'CITY_MAP', 'MANAGEMENT', 'STAGE_CLEAR', 'PAUSED', 'SETTINGS', 'HELP'}
 
 
 class GameAudio:
-    def __init__(self):
+    def __init__(self, *, settings=None):
         self.available = canvas.audio_on
+        self.settings = settings if settings is not None else GameSettings()
         self.events = AudioEvents(self.play)
         self.music = None
         self.track = None
@@ -59,11 +61,13 @@ class GameAudio:
         self.tracks = {}
         self.last_cue = {}
         self.next_take = {}
+        self.channel_levels = {}
+        self.effects_percent = self.settings.effects
         if self.available:
             mixer.Mix_AllocateChannels(24)
 
     def play(self, name, distance=0.0, height=0.0):
-        if not self.available or not self.focused or abs(distance)>580:
+        if not self.available or not self.focused or self.settings.effects==0 or abs(distance)>580:
             return
         minimum_gap = .075
         if name in ('spawn_warning','wraith_warn','shade_warn','shade_lunge_warn','shade_shot_warn','brute_warn'):
@@ -85,10 +89,12 @@ class GameAudio:
         headroom = max(.54,1-.045*mixer.Mix_Playing(-1))
         distance_gain = max(.075,1-abs(distance)/620)**1.45
         height_gain = .53 if abs(height)>85 else 1.
-        mixer.Mix_Volume(channel,round(128*base*headroom*distance_gain*height_gain))
+        level = 128*base*headroom*distance_gain*height_gain
+        mixer.Mix_Volume(channel,round(level*self.settings.effects/100))
         if mixer.Mix_PlayChannel(channel,chunk.wav,0)<0:
             return
         self.next_take[name] = (take+1) % BANK_SIZES.get(name, 1)
+        self.channel_levels[channel] = level
         self.last_cue[name] = self.clock
         if name in PRIORITY_CUES and distance_gain>.22:
             self.duck = max(self.duck,.58)
@@ -121,6 +127,11 @@ class GameAudio:
                 mixer.Mix_Pause(-1)
         if not focused:
             return
+        if self.effects_percent!=self.settings.effects:
+            self.effects_percent=self.settings.effects
+            for channel,level in self.channel_levels.items():
+                if mixer.Mix_Playing(channel):
+                    mixer.Mix_Volume(channel,round(level*self.effects_percent/100))
         dt = max(0,dt)
         self.clock += dt
         self.duck = max(0.,self.duck-dt)
@@ -152,7 +163,7 @@ class GameAudio:
             self.volume = 0
         step = dt*(1.5 if target<self.volume else .73)
         self.volume += max(-step,min(step,target-self.volume))
-        value = round(128*self.volume)
+        value = round(128*self.volume*self.settings.music/100)
         if value!=self.sent_volume:
             self.music.set_volume(value)
             self.sent_volume = value

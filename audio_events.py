@@ -4,7 +4,7 @@ from tower import DEFENSE_X
 from inventory import ATTACK_BOOST, LIGHT_BOMB, MEDKIT, SHIELD
 
 
-MENUS = {'TITLE','PAUSED','CITY_MAP','MANAGEMENT','STAGE_CLEAR'}
+MENUS = {'TITLE','PAUSED','CITY_MAP','MANAGEMENT','STAGE_CLEAR','SETTINGS','HELP'}
 ATTACKS = {
     'air':'blade_air', 'upper':'blade_upper', 'dash':'blade_dash', 'heavy':'blade_heavy',
     'flash':'flash','carbine':'carbine','bomb':'bomb_throw',
@@ -18,7 +18,7 @@ ENEMY_ACTIONS = {
     'WINDUP':'shade_warn','LUNGE_WINDUP':'shade_lunge_warn','RANGED_WINDUP':'shade_shot_warn',
     'DIVE_WINDUP':'wraith_warn','DIVE':'wraith_dive','LUNGE':'shade_attack',
     'STRIKE':'shade_attack','PHASE_SHIFT':'boss_phase','SLAM_WINDUP':'slam_warn',
-    'BOSS_SLAM':'slam','WAVE_WINDUP':'wave_warn',
+    'BACKFLOW':'boss_phase','BOSS_SLAM':'slam','WAVE_WINDUP':'wave_warn',
 }
 
 
@@ -104,6 +104,10 @@ class AudioEvents:
                 self.cue('arrival')
         if self.prior('selection',game.selection)!=game.selection and state==old_state and state in MENUS:
             self.cue('title_move' if state=='TITLE' else 'ui_move')
+        if state=='SETTINGS':
+            volume = game.settings.effects
+            if self.prior('settings_effects',volume)!=volume:
+                self.cue('ui_move')
         if self.prior('guide',game.guide_page)!=game.guide_page and state==old_state=='FIELD_GUIDE':
             self.cue('page')
         self.rise('weapon_tip',game.weapon_tip_open,'equip')
@@ -304,6 +308,14 @@ class AudioEvents:
             self.rise('core_gate',stage.core_gate.is_open,'door',stage.core_gate.x,stage.core_gate.feet_y)
         elif stage_id=='tower':
             self.rise('boss',stage.boss_started,'boss_awake')
+            backflow = stage.backflow
+            state = None if backflow is None else (backflow.step,backflow.warning)
+            before = self.prior('backflow',state)
+            if before!=state and state is not None:
+                if not backflow.warning:
+                    self.cue('overload')
+                elif backflow.step>0:
+                    self.cue('wave_warn')
             self.rise('core_cut',stage.core_cut,'cut_core',*stage.core_position)
             self.rise('core_seal',stage.sealed,'seal',*stage.core_position)
             if stage.sealed:

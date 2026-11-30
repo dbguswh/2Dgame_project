@@ -69,13 +69,6 @@ def note(x, bottom, top):
     fill(x, bottom, x + 2, top, BRASS)
 
 
-def ink_key(mark, x, y, width=36):
-    fill(x, y - 12, x + width, y + 12, FOREST)
-    rule(x, x + width, y - 12, BRASS)
-    small, _ = control_fonts()
-    small.draw(x + 8, y, mark, PAPER)
-
-
 def draw_story(font):
     page_title(LEFT, '불이 꺼진 운하 도시')
     bold(20).draw(LEFT, 364, '정전과 침입자', FOREST)
@@ -119,72 +112,51 @@ def draw_mission(font):
         ('퓨즈 확보', '옥상을 지나 동쪽 보관실로 간다.'),
         ('다리 개방', '제어함에 퓨즈를 설치하고 다리를 건넌다.'),
     ))
-    ink_key('E', RIGHT + 37, 96, 25)
-    body_font().draw(RIGHT + 74, 96, '퓨즈 설치 · 출구 조작', SEPIA)
 
 
 def draw_combat(font):
-    page_title(LEFT, '움직임과 광검')
-    controls = (
-        ('←  →', '좌우 이동'),
-        ('Shift', '누른 채 이동하면 달리기'),
-        ('Space', '점프'),
-        ('W / ↑W', '연격·공중 베기 / 올려 베기'),
-        ('S', '적을 지나쳐 베고 복귀'),
-        ('D', '길게 눌렀다 떼는 강공격'),
-        ('E / Esc', '상호작용 / 일시정지'),
-    )
-    for index, (mark, label) in enumerate(controls):
-        y = 365 - index*39
-        ink_key(mark, LEFT, y, 80)
-        write(font, LEFT + 97, y, label)
-        if index < len(controls) - 1:
-            rule(LEFT + 97, LEFT + PAGE_WIDTH, y - 19)
+    page_title(LEFT, '어둠 속에서 살아남기')
+    bold(20).draw(LEFT, 365, '어둠에 모이는 침입자', FOREST)
+    write(font,LEFT,333,'침입자는 어두운 곳을 따라 움직인다.',
+          '처치해도 어둠이 남아 있으면 다시 나타난다.')
+    bold(20).draw(LEFT, 255, '빛을 되찾으면 달라지는 길', FOREST)
+    write(font,LEFT,223,'구역을 복구하면 다시 나타나던 적이 사라지고,',
+          '멈췄던 다리와 승강기, 출입문이 움직인다.')
+    note(LEFT,93,157)
+    write(font,LEFT+14,132,'체력을 모두 잃으면 안전 지점으로 돌아간다.')
 
     page_title(RIGHT, '빛으로 전투하기')
-    for y, mark, action, cost, detail in (
-        (362, 'Q', '섬광', '20', '가까운 적의 공격을 끊는다.'),
-        (285, 'R', '투광기', '50', '주변을 밝혀 적을 밀어낸다.'),
-    ):
-        ink_key(mark, RIGHT, y)
-        bold(20).draw(RIGHT + 48, y, action, FOREST)
-        body_font().draw(RIGHT + 243, y, '배터리 ' + cost, SEPIA)
-        write(font, RIGHT + 48, y - 28, detail)
-
-    note(RIGHT, 93, 218)
-    bold(20).draw(RIGHT + 14, 194, '전력을 복구하면 출현이 멈춘다', FOREST)
-    write(font, RIGHT + 14, 165, '어둠이 남으면 처치한 적도 다시 나타난다.',
-          '시작할 때 체력 3칸 · 배터리 100',
-          '체력이 바닥나면 안전 지점으로 복귀', gap=25)
+    bold(20).draw(RIGHT,362,'광검과 빛 장비',FOREST)
+    write(font,RIGHT,330,'광검으로 적을 베고, 섬광으로 공격을 끊는다.',
+          '투광기를 설치해 밝은 공간을 확보한다.')
+    bold(20).draw(RIGHT,249,'배터리를 남겨 둘 순간',FOREST)
+    write(font,RIGHT,217,'빛 장비는 잔광 코어의 배터리를 쓴다.',
+          '전투가 이어질 때는 장비와 보급품을 나눠 쓴다.')
+    note(RIGHT,93,157)
+    write(font,RIGHT+14,132,'조작과 구역별 공략은 도움말에서 확인한다.')
 
 
 def draw_equipment(font):
-    page_title(LEFT, '보급품과 조작')
+    page_title(LEFT, '보급품')
     details = ('체력 1칸 회복', '잠시 무기 피해 증가',
                '폭발로 적 공격 끊기', '한동안 공격 1회 방어')
     for slot, (name, detail) in enumerate(zip(ITEM_NAMES, details)):
         y = 367 - slot*58
-        ink_key(str(slot + 1), LEFT, y - 6, 28)
-        draw_item(slot, LEFT + 57, y - 6, 36)
-        bold(20).draw(LEFT + 86, y, name, FOREST)
-        write(font, LEFT + 86, y - 25, detail)
-    rule(LEFT, LEFT + PAGE_WIDTH, 147)
-    body_font().draw(LEFT, 127, '1~4 선택 · F 사용', SEPIA)
-    body_font().draw(LEFT, 102, '광탄은 F 유지 → 방향키 조준 → 놓기', INK)
+        draw_item(slot, LEFT + 24, y - 6, 36)
+        bold(20).draw(LEFT + 56, y, name, FOREST)
+        write(font, LEFT + 56, y - 25, detail)
 
     page_title(RIGHT, '출발 전 장비 점검')
     bold(20).draw(RIGHT, 367, '보급함', FOREST)
-    write(font, RIGHT, 337, 'E로 열기 · 잠금 조건은 가까이서 확인')
+    write(font, RIGHT, 337, '보급함에서 치료제나 전투용 소모품을 얻는다.')
     bold(20).draw(RIGHT, 285, '관리소', FOREST)
     write(font, RIGHT, 254, '전력 조각으로 장비 강화',
           '처치로 얻은 돈으로 보급품 구매', gap=25)
     rule(RIGHT, RIGHT + PAGE_WIDTH, 207)
     bold(20).draw(RIGHT, 183, '첫 관리소에서 광륜 획득', FOREST)
     draw_halo(RIGHT + 322, 157, size=50)
-    ink_key('A', RIGHT, 146, 31)
-    write(font, RIGHT + 44, 146, '무기 전환')
-    ink_key('W', RIGHT, 109, 31)
-    body_font().draw(RIGHT + 44, 109, '유지 → 방향키 조준 → 놓아 투척', INK)
+    write(font, RIGHT, 146, '광륜은 던진 뒤 다시 돌아온다.',
+          '돌아오는 궤적으로 적의 뒤쪽을 노릴 수 있다.')
 
 
 def draw_discovery(font):
