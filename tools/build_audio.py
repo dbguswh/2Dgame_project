@@ -13,6 +13,7 @@ import numpy as np
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from audio_catalog import BANK_SIZES, MOVEMENT_CUES, MUSIC_FILES, SURFACES, recording
 from tools.audio_foley import SINGLE_CUES, render_sound
+from tools.finale_score import FINALE_SCORES, render_finale
 from tools.stage_score import STAGE_SCORES, render_stage
 
 
@@ -183,7 +184,9 @@ def score(name, bpm, chords):
 
 def render_music(tracks):
     for name in tracks:
-        if name in STAGE_SCORES:
+        if name in FINALE_SCORES:
+            render_finale(name, MUSIC_FILES[name], Mix, RATE)
+        elif name in STAGE_SCORES:
             render_stage(name, MUSIC_FILES[name], Mix, RATE)
         else:
             score(name, *SCORES[name])
