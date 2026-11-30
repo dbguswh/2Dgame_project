@@ -1,6 +1,7 @@
 """실제 플레이 상태의 변화에만 효과음을 연결한다."""
 
 from tower import DEFENSE_X
+from guardian_finish import KNEEL_AT
 from inventory import ATTACK_BOOST, LIGHT_BOMB, MEDKIT, SHIELD
 
 
@@ -308,6 +309,9 @@ class AudioEvents:
             self.rise('core_gate',stage.core_gate.is_open,'door',stage.core_gate.x,stage.core_gate.feet_y)
         elif stage_id=='tower':
             self.rise('boss',stage.boss_started,'boss_awake')
+            finish = getattr(game,'guardian_finish',None)
+            if finish is not None:
+                self.rise('guardian_kneel',finish.elapsed>=KNEEL_AT,'slam',finish.guardian.x,finish.guardian.feet_y)
             backflow = stage.backflow
             state = None if backflow is None else (backflow.step,backflow.warning)
             before = self.prior('backflow',state)

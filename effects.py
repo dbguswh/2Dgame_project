@@ -53,6 +53,8 @@ def clear_resources():
     clear_tower_ascent()
     from power_objectives import clear_resources as clear_power_objectives
     clear_power_objectives()
+    from guardian_finish_view import clear_resources as clear_guardian_finish
+    clear_guardian_finish()
     if _glow_texture is not None and _glow_renderer is canvas.renderer:
         sdl2.SDL_DestroyTexture(_glow_texture)
     _glow_texture = None

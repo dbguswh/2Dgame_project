@@ -1,6 +1,7 @@
 """신규 침입자와 광륜의 원본 투명 PNG를 공유해 그린다."""
 
 import json
+from math import cos, sin
 from pathlib import Path
 import pico2d
 
@@ -26,14 +27,20 @@ def draw_halo(x,y,angle=0,size=36):
     image.clip_composite_draw(l,data['source_size'][1]-b,w,h,angle,'',x,y,w*s,h*s)
 
 
-def draw_enemy(enemy,kind,frame,camera_x=0,opacity_scale=1,rotation=0,recoil=0):
+def draw_enemy(enemy,kind,frame,camera_x=0,opacity_scale=1,rotation=0,recoil=0,*,
+               opacity=None,feet_pivot=False):
     image,data=load(kind);f=data['frames'][frame]
     l,t,r,b=f['bounds'];ax,ay=f['anchor'];s=(112 if kind=='wraith' else 156 if kind=='core_guardian' else 116)/data['reference_height']
-    opacity=max(0,1-enemy.state_time/.8) if not enemy.alive else 1
+    if opacity is None:
+        opacity=max(0,1-enemy.state_time/.8) if not enemy.alive else 1
     image.opacify(opacity*opacity_scale)
     x=enemy.x-camera_x+recoil; y=enemy.feet_y+(24 if kind=='wraith' else 0)
-    offset=(l+(r-l)/2-ax)*s
-    image.clip_composite_draw(l,data['source_size'][1]-b,r-l,b-t,rotation,
-                              'h' if enemy.face_dir>0 else '',x-offset if enemy.face_dir>0 else x+offset,
-                              y+(ay-t-(b-t)/2)*s,(r-l)*s,(b-t)*s)
-    image.opacify(1)
+    dx=(l+(r-l)/2-ax)*s*(-1 if enemy.face_dir>0 else 1)
+    dy=(ay-t-(b-t)/2)*s
+    if feet_pivot:
+        dx,dy=dx*cos(rotation)-dy*sin(rotation),dx*sin(rotation)+dy*cos(rotation)
+    try:
+        image.clip_composite_draw(l,data['source_size'][1]-b,r-l,b-t,rotation,
+                                  'h' if enemy.face_dir>0 else '',x+dx,y+dy,(r-l)*s,(b-t)*s)
+    finally:
+        image.opacify(1)

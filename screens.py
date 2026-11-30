@@ -31,7 +31,7 @@ def draw_choices(font, items, selection, start_y=270):
         font.draw(410, start_y - index * 44, text, color)
 
 
-def draw_game(game, font, show_hud=True):
+def draw_game(game, font, show_hud=True, *, finish_camera=None):
     player, stage = game.player, game.stage
     dash = player.finisher_motion
     view_center = dash.origin_x if dash is not None else player.x
@@ -48,6 +48,9 @@ def draw_game(game, font, show_hud=True):
     camera_x = max(0, min(stage.width - SCREEN_WIDTH, camera_x + max(-3, min(3, shake))))
     reveal=game.bridge_reveal
     if reveal is not None and reveal.active:camera_x=reveal.camera_x
+    finish = game.guardian_finish if finish_camera is not None else None
+    if finish is not None:
+        camera_x = finish_camera
     stage.draw(camera_x, SCREEN_WIDTH, SCREEN_HEIGHT)
     if stage.stage_id == 'residential':
         from residential_exit_view import draw_gate
@@ -60,10 +63,25 @@ def draw_game(game, font, show_hud=True):
     if player.light is not None:
         player.light.draw(camera_x)
     for enemy in game.enemies:
-        enemy.draw(camera_x, signals=False)
+        if finish is None or enemy is not finish.guardian:
+            enemy.draw(camera_x, signals=False)
+    if finish is not None:
+        from guardian_finish_view import draw_fall
+        fall_x = draw_fall(finish,camera_x,stage.width)
     player.draw(camera_x)
     if hasattr(stage,'draw_foreground'):stage.draw_foreground(player,camera_x)
     draw_darkness(stage, player, camera_x, SCREEN_WIDTH, SCREEN_HEIGHT)
+    if finish is not None:
+        from core_ritual_view import draw_core_ritual
+        from guardian_finish_view import draw_fall_effects
+        from carbine_view import draw_shots
+        draw_core_ritual(stage,player,camera_x)
+        draw_shots(player,camera_x)
+        player.draw_flash(camera_x)
+        draw_sword_stroke(player,camera_x)
+        if player.halo is not None and player.halo.active:player.halo.draw(camera_x)
+        draw_fall_effects(finish,fall_x,camera_x)
+        return
     if game.state != 'TRANSITION' and game.settings.direction_hint:
         draw_navigation(stage, player, camera_x, SCREEN_WIDTH)
     draw_doors(stage,camera_x,cues_only=True)
@@ -235,7 +253,11 @@ def draw_session(game, font, menu_font, title_font):
         from ending_view import draw_ending
         draw_ending(game,font,menu_font)
     elif game.state in ('PLAY', 'PAUSED', 'STAGE_CLEAR'):
-        draw_game(game, font, show_hud=game.state=='PLAY')
+        if game.guardian_finish is not None:
+            from guardian_finish_view import draw_cinematic
+            draw_cinematic(game,lambda camera_x: draw_game(game,font,False,finish_camera=camera_x))
+        else:
+            draw_game(game, font, show_hud=game.state=='PLAY')
         if game.state == 'PAUSED':
             warning='구간 진행과 자원을 초기화합니다.' if game.PAUSE_ITEMS[game.selection]=='스테이지 재시작' else ''
             choice_overlay(menu_font,'일시정지',game.PAUSE_ITEMS,game.selection,

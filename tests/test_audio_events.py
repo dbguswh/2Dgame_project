@@ -6,6 +6,7 @@ import pico2d
 from audio_events import AudioEvents
 from enemy import Shade
 from game_audio import GameAudio
+from guardian_finish import KNEEL_AT
 from hospital import HospitalStage
 from restoration_ending import RestorationEnding
 from session import GameSession
@@ -26,7 +27,7 @@ class AudioEventTests(unittest.TestCase):
         self.game.update(dt)
         self.audio.sync(self.game)
 
-    def test_tower_music_changes_at_guardian_activation_and_defeat(self):
+    def test_tower_music_changes_at_guardian_activation_and_collapse(self):
         self.game.stage_factory = TowerStage
         self.game.start_game()
         with patch('game_audio.canvas.audio_on', False):
@@ -44,6 +45,8 @@ class AudioEventTests(unittest.TestCase):
         self.game.update(.05)
         self.assertTrue(self.game.stage.guard_complete('core'))
         self.assertEqual(self.game.state, 'PLAY')
+        self.assertEqual(audio.desired_music(self.game), 'boss')
+        self.game.update(KNEEL_AT)
         self.assertEqual(audio.desired_music(self.game), 'tower_clear')
 
         self.game.state = 'ENDING'

@@ -23,6 +23,7 @@ class TowerStage(PowerFacilityStage):
     def __init__(self):
         self.support_elapsed = None
         self.support_announced = False
+        self.guardian_finishing = False
         super().__init__()
         self.width = 4208
         self.backflow_bounds = (3168,self.width)
@@ -53,7 +54,10 @@ class TowerStage(PowerFacilityStage):
 
     @property
     def visual_reveals(self):
+        boss = self.boss_actor
+        finisher_light = ((boss.x,boss.feet_y+65,164,139,.92),) if self.guardian_finishing and boss is not None else ()
         return (*super().visual_reveals,
+                *finisher_light,
                 (self.support_position[0], DEFENSE_FLOOR+39, 62, 70, .53),
                 (self.emergency_position[0], DEFENSE_FLOOR+23, 57, 43, .57),
                 (self.seal_position[0], DEFENSE_FLOOR+56, 67, 95, .59))
@@ -66,6 +70,14 @@ class TowerStage(PowerFacilityStage):
     @property
     def backflow(self):
         return self.boss_actor.backflow if self.boss_actor is not None else None
+
+    @property
+    def controls_locked(self):
+        return self.guardian_finishing or super().controls_locked
+
+    @property
+    def core_state(self):
+        return 'PROTECTED' if self.guardian_finishing else super().core_state
 
     def before_update(self, player):
         self.support_enabled = player.tower_support_link
@@ -164,6 +176,7 @@ class TowerStage(PowerFacilityStage):
     def capture_state(self):return (super().capture_state(),self.support_used)
 
     def restore_state(self,state):
+        self.guardian_finishing=False
         if state:
             base,self.support_used=state
             self.support_elapsed=None
@@ -171,6 +184,7 @@ class TowerStage(PowerFacilityStage):
             super().restore_state(base)
 
     def restore_after_death(self):
+        self.guardian_finishing=False
         self.support_used=False
         self.support_elapsed=None
         self.support_announced=False

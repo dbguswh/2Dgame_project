@@ -5,6 +5,7 @@ import pico2d
 from enemy import Shade
 from enemy_factory import create_enemy
 from game_settings import GameSettings, OPTION_ROWS, VOLUME_KEYS
+from guardian_finish import GuardianFinish
 from bridge_reveal import BridgeReveal
 from restoration_ending import RestorationEnding
 from player import Player
@@ -56,6 +57,7 @@ class GameSession:
         self.transition_swapped = False
         self.exit_origin_x = 0.0
         self.bridge_reveal = None
+        self.guardian_finish = None
         self.weapon_tip_open = False
         self.ending = None
         self.side_room = None
@@ -91,6 +93,7 @@ class GameSession:
         self.ending = None
         self.weapon_tip_open=False
         self.bridge_reveal = None
+        self.guardian_finish = None
         self.completed_stage_ids.discard(self.stage.stage_id)
         self.records.restore_entry(self.player, self.stage)
         restore_enemies(self.enemies, self.stage)
@@ -430,6 +433,9 @@ class GameSession:
                 self.player.clear_input()
             return
         if self.state == 'PLAY':
+            if self.guardian_finish is not None:
+                self.update_guardian_finish(delta_time)
+                return
             from discovery_doors import nearby_room
             room_kind=nearby_room(self.stage,self.player) if self.player.interaction_requested else None
             if room_kind is not None:
@@ -444,9 +450,17 @@ class GameSession:
                 return
             was_powered=self.stage.fixture_powered
             was_completed = self.stage.completed
+            tower_fight = self.stage.stage_id=='tower' and not self.stage.guard_complete('core')
             lift=getattr(self.stage,'lift',None)
             was_riding=lift is not None and lift.moving and lift.rider is self.player
             update_world(delta_time, self.player, self.enemies, self.stage, self.records)
+            if tower_fight and self.stage.guard_complete('core'):
+                guardian = self.stage.boss_actor
+                if guardian is not None and guardian.death_by_hit:
+                    self.guardian_finish = GuardianFinish.begin(guardian,self.stage,self.player)
+                    self.stage.guardian_finishing = True
+                    self.clear_input()
+                    self.player.combo_queued = False
             if was_riding and not lift.moving and not self.stage.controls_locked:
                 # 탑승 중 누른 이동만 도착 뒤 이어 받는다. 공격/점프/E는 재생하지 않는다.
                 movement={pico2d.SDLK_LEFT,pico2d.SDLK_RIGHT,pico2d.SDLK_LSHIFT,pico2d.SDLK_RSHIFT}
@@ -477,6 +491,20 @@ class GameSession:
                 self.selection = 0
                 self.player.clear_input()
 
+    def update_guardian_finish(self, delta_time):
+        finish = self.guardian_finish
+        slowed = finish.advance(delta_time)
+        if slowed > 0:
+            update_world(slowed,self.player,self.enemies,self.stage,self.records)
+        if not finish.active:
+            finish.guardian.state = 'DEAD'
+            finish.guardian.impact = None
+            self.stage.guardian_finishing = False
+            self.guardian_finish = None
+            self.clear_input()
+            self.player.notice = '핵 수호자 격파'
+            self.player.notice_time = 2.5
+
     def _finish_bridge_reveal(self):
         self.stage.apply_rewards(self.player)
         self.player.clear_input()
@@ -495,6 +523,7 @@ class GameSession:
         self.pause_return_state='PLAY'
         self.weapon_tip_open=False
         self.bridge_reveal=None
+        self.guardian_finish=None
         self.title_time = 0.0
         self.player = None
         self.enemies.clear()
