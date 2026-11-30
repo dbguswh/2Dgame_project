@@ -17,6 +17,7 @@ from halo import Halo,HaloAim,HALO_COST,HALO_COOLDOWN
 import carbine
 from light_sword import sword_box,spin_box,dash_slash_box
 from sword_motion import DashSlash,TAKEOFF,TURN,RETURN,ARRIVE,DURATION,STANDING_STRIKE,COOLDOWN as DASH_COOLDOWN
+from weapon_swap import WeaponSwap
 import power_strike
 from flash import FLASH_COST, FLASH_RANGE, FLASH_COOLDOWN, FLASH_FRAME_ENDS, FlashPulse
 from lighting import (LIGHT_COST, LIGHT_RADIUS, LIGHT_CAST_TIME, DEPLOY_DATA, LightRegion,
@@ -164,6 +165,7 @@ class Player:
         self.halo = None
         self.halo_cooldown = 0.0
         self.weapon_change_requested = False
+        self.weapon_swap = None
         self.halo_aim = None
         self.halo_release_requested = False
         self.halo_air_direction = 0
@@ -254,6 +256,7 @@ class Player:
         self.attack_elapsed=None;self.finisher_motion=None
         self.combo_window=0;self.combo_queued=False;self.light_cast=0
         self.hit_pause.reset();self.is_moving=False
+        if self.weapon_swap is not None:self.weapon_swap.finish_pose()
         self.face_dir=self.face_dir if direction is None else direction
         self.context_motion=ContextMotion(kind,duration,self.face_dir,elapsed)
 
@@ -677,6 +680,8 @@ class Player:
         return min(candidates, key=lambda target: abs((target[1][0] + target[1][2]) / 2 - self.x))[0]
 
     def update(self, delta_time, area_width, solids=None, light_regions=None, *, dash_targets=()):
+        if self.weapon_swap is not None and not self.weapon_swap.advance(delta_time):
+            self.weapon_swap = None
         if self.context_motion is not None:
             m=self.context_motion
             acting=(pico2d.SDLK_LEFT in self.pressed_keys or pico2d.SDLK_RIGHT in self.pressed_keys
@@ -728,10 +733,11 @@ class Player:
                 self.notice,self.notice_time='현재 동작을 마친 뒤 무기를 전환하세요',.8
             else:
                 weapons=['sword']+(['ring'] if self.ring_unlocked else [])+(['carbine'] if self.carbine_unlocked else [])
-                self.weapon=weapons[(weapons.index(self.weapon)+1)%len(weapons)]
+                previous = self.weapon
+                self.weapon=weapons[(weapons.index(previous)+1)%len(weapons)]
+                self.weapon_swap=WeaponSwap(previous,self.weapon)
                 self.combo_window=0
                 self.combo_queued=False
-                self.notice,self.notice_time=f'{dict(sword="광검",ring="광륜",carbine="축전총")[self.weapon]} 장착',.9
             self.weapon_change_requested=False
         higher_priority_action = self.light_requested or self.flash_requested
         if (self.halo_aim is not None and (higher_priority_action or self.jump_requested
@@ -770,6 +776,9 @@ class Player:
             self.requested_item = None
         if not self._request_dash():self._request_attack(combo_open)
         self._update_halo_aim(delta_time)
+        if self.weapon_swap is not None and (self.is_attacking or self.light_cast>0 or
+                self.halo_aim is not None or self.bomb_aim is not None or self.heavy_charge is not None):
+            self.weapon_swap.finish_pose()
         self.attack_requested = False
         if self.jump_requested and not self.is_attacking and self.light_cast <= 0:
             self.motion.jump()
@@ -849,6 +858,11 @@ class Player:
         from context_motion_view import draw_context
         if draw_context(self,camera_x):return
         state = self.animation_state
+        if self.weapon_swap is not None and self.weapon_swap.posing and state in (
+                'idle','walk','run','jump_rise','jump_apex','jump_fall'):
+            from weapon_swap_view import draw_swap
+            draw_swap(self,camera_x,state)
+            return
         from sword_carry import carried_frame
         if state=='idle':
             from context_motion_view import weapon_frame
@@ -1038,6 +1052,7 @@ class Player:
         self.health -= 1
         self.hit_pause.reset()
         self.context_motion=None
+        if self.weapon_swap is not None:self.weapon_swap.finish_pose()
         self.cancel_bomb_aim()
         self.cancel_halo_aim()
         self.cancel_heavy_charge()
@@ -1071,6 +1086,7 @@ class Player:
 
     def reset_actions_after_return(self, invulnerability=1.0, clear_consumable_effects=True):
         self.context_motion=None
+        self.weapon_swap=None
         self.reward_popups.clear()
         heavy_cooling=self.heavy_charge is not None or self.attack_kind=='heavy' or self.heavy_cooldown>0
         self.heavy_cooldown=power_strike.COOLDOWN if invulnerability>0 and heavy_cooling else 0

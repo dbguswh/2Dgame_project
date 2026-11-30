@@ -21,10 +21,13 @@ def load(name):
     return _assets[name]
 
 
-def draw_halo(x,y,angle=0,size=36):
+def draw_halo(x,y,angle=0,size=36,opacity=1):
     image,data=load('halo')
     l,t,r,b=data['bounds'];w,h=r-l,b-t;s=size/max(w,h)
-    image.clip_composite_draw(l,data['source_size'][1]-b,w,h,angle,'',x,y,w*s,h*s)
+    if opacity != 1:image.opacify(opacity)
+    try:image.clip_composite_draw(l,data['source_size'][1]-b,w,h,angle,'',x,y,w*s,h*s)
+    finally:
+        if opacity != 1:image.opacify(1)
 
 
 def draw_enemy(enemy,kind,frame,camera_x=0,opacity_scale=1,rotation=0,recoil=0,*,

@@ -1,5 +1,6 @@
 """축전총의 원화·손잡이 정렬·단발 반동과 짧은 에너지 궤적."""
 import json
+from math import cos, sin
 from pathlib import Path
 import pico2d
 from effects import blended,glow,segment
@@ -36,11 +37,20 @@ def draw_carried(player,camera_x,draw_body):
     elif state=='walk':dx,dy=((-23,42),(-15,41),(-10,41),(-4,43),(0,42),(-2,42))[player.walk_frame]
     else:dx,dy=((-26,51),(-29,39),(-28,50))[('jump_rise','jump_apex','jump_fall').index(state)]
     hx=player.x-camera_x+dx*player.face_dir;hy=player.feet_y+dy
-    data,image=art();l,b,w,h=data['rect'];scale=data['draw_width']/w
-    gx,gy=data['grip'];gx-=l;gy=data['source_size'][1]-gy-b
-    image.clip_composite_draw(l,b,w,h,0,'h' if player.face_dir<0 else '',
-        hx+(w/2-gx)*scale*player.face_dir,hy+(h/2-gy)*scale,w*scale,h*scale)
+    draw_at_grip(hx,hy,player.face_dir)
     with blended((hx-4,hy-5,hx+4,hy+5)):draw_body()
+
+
+def draw_at_grip(hx,hy,direction,angle=0,size=1,opacity=1):
+    data,image=art();l,b,w,h=data['rect'];scale=data['draw_width']/w*size
+    gx,gy=data['grip'];gx-=l;gy=data['source_size'][1]-gy-b
+    dx,dy=(w/2-gx)*scale*direction,(h/2-gy)*scale
+    if opacity != 1:image.opacify(opacity)
+    try:
+        image.clip_composite_draw(l,b,w,h,angle,'h' if direction<0 else '',
+            hx+dx*cos(angle)-dy*sin(angle),hy+dx*sin(angle)+dy*cos(angle),w*scale,h*scale)
+    finally:
+        if opacity != 1:image.opacify(1)
 
 
 def draw_shots(player,camera_x):

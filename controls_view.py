@@ -50,13 +50,14 @@ def keycap(key,label,x,y,small,key_font,width=50):
     small.draw(x+width+10,y,label,(191,205,216))
 
 
-def draw_controls(player,font):
+def draw_controls(player):
     small,key_font=fonts()
     pico2d.draw_line(20,67,586,67,43,57,69)
     pico2d.draw_line(605,12,605,84,43,57,69)
-    font.draw(20,82,dict(sword='광검',ring='광륜',carbine='축전총')[player.weapon],(239,219,176))
+    from weapon_swap_view import draw_weapon_badge
+    draw_weapon_badge(player,small)
     status,color=weapon_status(player)
-    small.draw(88,82,status,color)
+    small.draw(120,82,status,color)
     if player.weapon=='sword':
         dash_label=f'{ceil(player.dash_cooldown*10)/10:.1f}초' if player.dash_cooldown>0 else '왕복 베기'
         keycap('S',dash_label,207,82,small,key_font,width=32)

@@ -14,9 +14,13 @@ def clear_resources():
 def weapon_frame(player,index=0,riding=False):
     if player.weapon=='carbine' and not riding and player.context_motion is not None and player.context_motion.kind=='seal':
         index={1:1,3:2,4:2,5:0}.get(index,index)
-    kind=player.weapon;key=('lift' if riding else 'interact',kind)
+    return stance_frame(player.weapon,index,riding)
+
+
+def stance_frame(weapon,index,riding=False):
+    key=('lift' if riding else 'interact',weapon)
     if key not in _assets:
-        data=json.loads((ROOT/f'player_{key[0]}_{kind}.json').read_text(encoding='utf8'))
+        data=json.loads((ROOT/f'player_{key[0]}_{weapon}.json').read_text(encoding='utf8'))
         _assets[key]=(data,pico2d.load_image(str(ROOT/data['image'])))
     data,image=_assets[key]
     return data,image,data['frames'][index]

@@ -188,9 +188,10 @@ def draw_game(game, font, show_hud=True, *, finish_camera=None):
             prompt_x = max(20, min(SCREEN_WIDTH - 220, x - camera_x - 55))
             font.draw(prompt_x, min(y + 132, 430), label, (255, 223, 137))
     if game.settings.key_hints:
-        draw_controls(player,font)
+        draw_controls(player)
     else:
-        font.draw(20,82,{'sword':'광검','ring':'광륜','carbine':'축전총'}[player.weapon],(239,219,176))
+        from weapon_swap_view import draw_weapon_badge
+        draw_weapon_badge(player,small)
     if stage.stage_id in ('substation','tower'):
         from guardian_view import draw_boss_hud
         draw_boss_hud(stage,font)

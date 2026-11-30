@@ -75,16 +75,34 @@ class HaloControlsTests(unittest.TestCase):
     def test_switch_and_one_throw_pays_once_without_auto_repeat(self):
         self.p.unlock_ring();tap(self.p,pico2d.SDLK_a);self.g.update(0)
         self.assertEqual(self.p.weapon,'ring')
+        self.assertEqual(self.p.weapon_swap.previous,'sword')
+        self.assertTrue(self.p.weapon_swap.posing)
         self.p.battery=10
         tap(self.p,pico2d.SDLK_w);self.g.update(0)
         h=self.p.halo
         self.assertIsNotNone(h)
+        self.assertFalse(self.p.weapon_swap.posing)
         self.g.update(.4);tap(self.p,pico2d.SDLK_w);self.g.update(0)
         self.assertIs(self.p.halo,h)
         self.assertEqual(self.p.battery,0)
         self.g.update(2)
         self.g.update(0)
         self.assertIsNone(self.p.halo)
+
+    def test_swap_cycles_three_weapons_and_pauses_visual_timer(self):
+        self.p.unlock_ring()
+        self.p.carbine_unlocked=True
+        for old,new in (('sword','ring'),('ring','carbine'),('carbine','sword')):
+            tap(self.g,pico2d.SDLK_a)
+            self.g.update(0)
+            self.assertEqual((self.p.weapon_swap.previous,self.p.weapon_swap.selected),(old,new))
+            self.assertEqual(self.p.weapon,new)
+        tap(self.g,pico2d.SDLK_ESCAPE)
+        self.g.update(1)
+        self.assertEqual(self.p.weapon_swap.elapsed,0)
+        tap(self.g,pico2d.SDLK_ESCAPE)
+        self.g.update(1.1)
+        self.assertIsNone(self.p.weapon_swap)
 
     def test_upper_sword_reaches_overhead_and_ceiling_blocks_it(self):
         tap(self.p,pico2d.SDLK_UP);e=pico2d.Event(pico2d.SDL_KEYDOWN);e.key=pico2d.SDLK_UP;self.p.handle_event(e)
