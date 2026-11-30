@@ -2,11 +2,14 @@
 from math import sin,cos,pi
 import pico2d
 from effects import blended,glow,polygon,segment
+from guardian_movement import LAND_TIME
 
 GOLD=(255,185,70)
 HOT=(255,245,195)
 VIOLET=(197,109,255)
 CYAN=(132,238,223)
+RUSH=(255,153,81)
+LEAP=(234,138,251)
 
 
 def ellipse(x,y,rx,ry,color,alpha=200,width=1):
@@ -15,9 +18,85 @@ def ellipse(x,y,rx,ry,color,alpha=200,width=1):
         segment((x+cos(a)*rx,y+sin(a)*ry),(x+cos(b)*rx,y+sin(b)*ry),color,width)
 
 
+def draw_maneuver_body(boss,camera_x):
+    move=boss.maneuver
+    if boss.state=='BOSS_RUSH':
+        from enemy_art import draw_enemy
+        direction=1 if move.target>move.origin else -1
+        angle=-direction*.17
+        for delay,opacity in ((.086,.15),(.041,.32)):
+            old_x,_=move.position(boss.state_time-delay)
+            if abs(old_x-boss.x)>6:
+                draw_enemy(boss,'core_guardian',3,camera_x,rotation=angle,
+                           recoil=old_x-boss.x,opacity=opacity,feet_pivot=True)
+        return 3,angle
+    if boss.state=='BOSS_LEAP':
+        t=boss.state_time/move.travel
+        with blended():glow(boss.x-camera_x,move.floor+3,26,LEAP,alpha=90,squash=.22)
+        return (1 if t<.48 else 2),boss.face_dir*(.12-t*.25)
+    return (5 if boss.state=='LEAP_IMPACT' else 1 if boss.state=='LEAP_WINDUP' else 3),0
+
+
+def draw_rush(boss,camera_x):
+    move=boss.maneuver
+    left,floor,right,top=move.danger_box
+    left,right=left-camera_x,right-camera_x
+    x=boss.x-camera_x
+    direction=1 if move.target>move.origin else -1
+    if boss.state=='RUSH_WINDUP':
+        t=min(1,boss.state_time/move.windup)
+        pico2d.draw_rectangle(left,floor+2,right,floor+14,*RUSH,a=48+int(t*63),filled=True)
+        for edge in (left,right):
+            segment((edge,floor+3),(edge,floor+19),RUSH,2)
+        for n in range(1,8):
+            px=left+(right-left)*n/8
+            segment((px-5*direction,floor+4),(px,floor+9),HOT,2)
+            segment((px,floor+9),(px-5*direction,floor+14),HOT,2)
+        start,end=(left,right) if direction>0 else (right,left)
+        segment((start,floor+2),(start+(end-start)*t,floor+2),HOT,2)
+        glow(x+direction*28,floor+60,29,RUSH,alpha=95+int(t*70))
+    else:
+        power=sin(pi*min(1,boss.state_time/move.travel))
+        glow(x+direction*18,floor+23,46,RUSH,alpha=152*power,squash=.58)
+        for i in range(7):
+            y=floor+5+i*7
+            start=(x-direction*(20+i*6),y)
+            pico2d.draw_line(*start,x+direction*23,y,*RUSH,a=int(190*power))
+
+
+def draw_leap(boss,camera_x):
+    move=boss.maneuver
+    x=move.target-camera_x
+    floor=move.floor
+    if boss.state in ('LEAP_WINDUP','BOSS_LEAP'):
+        t=min(1,boss.state_time/move.windup) if boss.state=='LEAP_WINDUP' else 1
+        pico2d.draw_rectangle(x-move.radius,floor+1,x+move.radius,floor+12,*LEAP,a=53+int(62*t),filled=True)
+        ellipse(x,floor+11,move.radius,14,LEAP,width=2)
+        ellipse(x,floor+11,move.radius*(1-.72*t),8,HOT)
+        for side in (-1,1):
+            edge=x+side*move.radius
+            segment((edge,floor+3),(edge,floor+30),LEAP,2)
+        glow(x,floor+11,42,LEAP,alpha=108,squash=.3)
+        if boss.state=='BOSS_LEAP':
+            glow(boss.x-camera_x,boss.feet_y+55,42,LEAP,alpha=100)
+    else:
+        t=min(1,boss.state_time/LAND_TIME)
+        radius=18+move.radius*t
+        glow(x,floor+23,57+radius,LEAP,alpha=195*(1-t),squash=.42)
+        if t<.72:ellipse(x,floor+9,radius,14,HOT,width=2)
+        for i in range(19):
+            side=-1 if i%2 else 1
+            px=x+side*(8+t*(22+i*3))
+            py=floor+8+(24+i%6*9)*sin(pi*t)
+            polygon(((px,py+4),(px+side*9,py),(px,py-2)),LEAP if i%3 else HOT,230*(1-t))
+
+
 def draw_attacks(boss,camera_x):
     x,y=boss.x-camera_x,boss.feet_y
     with blended():
+        if boss.maneuver is not None:
+            if boss.maneuver.kind=='rush':draw_rush(boss,camera_x)
+            else:draw_leap(boss,camera_x)
         if boss.state in ('SLAM_WINDUP','BOSS_SLAM'):
             box=boss.slam_box()
             if box is None:return
@@ -94,6 +173,8 @@ def camera_shake(stage):
     if boss is None or not boss.alive:return 0
     if boss.state=='BOSS_SLAM' and boss.state_time<.24:
         return sin(boss.state_time*95)*3*(1-boss.state_time/.24)
+    if boss.state=='LEAP_IMPACT':
+        return sin(boss.state_time*86)*3*(1-min(1,boss.state_time/LAND_TIME))
     if boss.state=='PHASE_SHIFT':
         return sin(boss.state_time*65)*1.5*sin(pi*min(1,boss.state_time/.75))
     return 0

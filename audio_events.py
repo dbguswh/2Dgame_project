@@ -1,7 +1,7 @@
 """실제 플레이 상태의 변화에만 효과음을 연결한다."""
 
 from tower import DEFENSE_X
-from guardian_finish import KNEEL_AT
+from guardian_finish import BREAK_AT, KNEEL_AT
 from restoration_ending import CORE_POWER_LINK_AT
 from inventory import ATTACK_BOOST, LIGHT_BOMB, MEDKIT, SHIELD
 
@@ -21,6 +21,8 @@ ENEMY_ACTIONS = {
     'DIVE_WINDUP':'wraith_warn','DIVE':'wraith_dive','LUNGE':'shade_attack',
     'STRIKE':'shade_attack','PHASE_SHIFT':'boss_phase','SLAM_WINDUP':'slam_warn',
     'BACKFLOW':'boss_phase','BOSS_SLAM':'slam','WAVE_WINDUP':'wave_warn',
+    'RUSH_WINDUP':'shade_lunge_warn','BOSS_RUSH':'brute_attack',
+    'LEAP_WINDUP':'brute_warn','BOSS_LEAP':'wraith_dive','LEAP_IMPACT':'slam',
 }
 
 
@@ -313,6 +315,7 @@ class AudioEvents:
             finish = getattr(game,'guardian_finish',None)
             if finish is not None:
                 self.rise('guardian_kneel',finish.elapsed>=KNEEL_AT,'slam',finish.guardian.x,finish.guardian.feet_y)
+                self.rise('guardian_break',finish.elapsed>=BREAK_AT,'armor_break',finish.guardian.x,finish.guardian.feet_y+52)
             backflow = stage.backflow
             state = None if backflow is None else (backflow.step,backflow.warning)
             before = self.prior('backflow',state)

@@ -82,6 +82,12 @@ def draw_boss_hud(stage,font):
         status,color='전력 역류',(248,167,146)
     elif boss.environment_open_remaining>0:
         status,color=f'갑각 노출 {boss.environment_open_remaining:.1f}초',OPEN
+    elif boss.state=='RECOVER':
+        status,color='갑각 노출 · 반격',OPEN
+    elif boss.state in ('RUSH_WINDUP','BOSS_RUSH'):
+        status,color='돌진 · 점프 회피',(255,181,108)
+    elif boss.state in ('LEAP_WINDUP','BOSS_LEAP','LEAP_IMPACT'):
+        status,color='착지 범위 회피',(237,173,245)
     elif boss.phase==2:
         status='갑각 균열'
     small.draw(right-142,415,status,color)

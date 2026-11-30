@@ -1,6 +1,7 @@
 """탑 진입·준비 공간·최종 수호자·핵 봉쇄를 위한 독립 구역."""
 
 from substation import PowerFacilityStage
+from core_guardian import CoreGuardian
 from stage import EnemyPlacement
 from physics import Solid
 from lighting import LightRegion
@@ -35,7 +36,7 @@ class TowerStage(PowerFacilityStage):
         self.breakers = [True,True]
         self.defeated_guards.update(self.guard_groups['lower']+self.guard_groups['upper'])
         self.enemy_placements = (EnemyPlacement('tower-guardian',3504,96,(3200,self.width-32),
-                                                kind='guardian',max_health=420),)
+                                                kind='guardian',max_health=CoreGuardian.TOWER_HEALTH),)
         self.guard_groups = {'lower':(), 'upper':(), 'core':('tower-guardian',)}
         self.light_retreat_bounds = {'tower-guardian':(3168,self.width-32)}
         self.respawns = RespawnDirector(self.enemy_placements)

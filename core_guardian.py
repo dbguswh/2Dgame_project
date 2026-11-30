@@ -1,6 +1,7 @@
 """핵실 전용 수호자. 예고·갑각 노출·두 단계 패턴을 가진 최종 교전."""
 from brute import Brute
 from combat import front_box
+from guardian_movement import GuardianManeuver, LAND_TIME
 from guardian_wave import GroundWave
 from power_backflow import EXPOSURE_TIME, PowerBackflow
 
@@ -8,6 +9,8 @@ from power_backflow import EXPOSURE_TIME, PowerBackflow
 class CoreGuardian(Brute):
     kind='guardian'
     MAX_HEALTH=280
+    TOWER_HEALTH=560
+    TOWER_PATTERN=('RUSH_WINDUP','LEAP_WINDUP','WAVE_WINDUP','SLAM_WINDUP')
 
     def __init__(self,*args,**kwargs):
         super().__init__(*args,**kwargs)
@@ -17,6 +20,7 @@ class CoreGuardian(Brute):
         self.recovery_duration=1.4;self.state='DORMANT'
         self.environment_open_remaining=0;self.environment_stun_remaining=0;self.device_lockout_remaining=0
         self.backflow = None
+        self.maneuver = None
 
     @property
     def phase(self):return 2 if self.health<=self.max_health/2 else 1
@@ -33,6 +37,7 @@ class CoreGuardian(Brute):
         self.recovery_duration=1.4;self.state='DORMANT'
         self.environment_open_remaining=0;self.environment_stun_remaining=0;self.device_lockout_remaining=0
         self.backflow = None
+        self.maneuver = None
 
     @property
     def can_receive_device(self):
@@ -51,6 +56,44 @@ class CoreGuardian(Brute):
     def cancel_preparation(self):
         self.extra_wave=0;self.attack_event=self.shot_event=None;self.shot_target=None
         self.strike_hit=True
+        if self.maneuver is not None:
+            self.motion.feet_y=self.maneuver.floor
+            self.motion.on_ground=True
+            self.maneuver=None
+
+    def start_maneuver(self, kind, player):
+        self.maneuver=GuardianManeuver.aim(kind,self.x,self.feet_y,player.x,self.combat_bounds,self.phase)
+        if kind=='rush' and abs(self.maneuver.target-self.x)<50:
+            self.start_maneuver('leap',player)
+            return
+        self._enter('RUSH_WINDUP' if kind=='rush' else 'LEAP_WINDUP')
+
+    def advance_maneuver(self):
+        move=self.maneuver
+        if self.state in ('RUSH_WINDUP','LEAP_WINDUP'):
+            if self.state_time>=move.windup-1e-8:
+                self._enter('BOSS_RUSH' if move.kind=='rush' else 'BOSS_LEAP')
+                self.strike_hit=False
+            return
+        if self.state=='BOSS_RUSH':
+            before=self.x
+            if before==move.target and self.state_time>=move.travel:
+                self.recover(1.2)
+                return
+            self.motion.x,_=move.position(self.state_time)
+            if not self.strike_hit and before!=self.x:
+                self.attack_event=move.rush_box(before,self.x)
+        elif self.state=='BOSS_LEAP':
+            self.motion.x,self.motion.feet_y=move.position(self.state_time)
+            self.motion.on_ground=self.state_time>=move.travel
+            if self.motion.on_ground:
+                self._enter('LEAP_IMPACT')
+                self.attack_event=move.danger_box
+        elif self.state=='LEAP_IMPACT':
+            if self.state_time>=LAND_TIME:
+                self.recover(1.35)
+            elif not self.strike_hit:
+                self.attack_event=move.danger_box
 
     def take_damage(self,*args,**kwargs):
         if not self.awake or self.backflow is not None:return False
@@ -128,6 +171,7 @@ class CoreGuardian(Brute):
             self.environment_open_remaining=0
             self.environment_stun_remaining=0
             self.device_lockout_remaining=0
+            self.pattern_index=0
             self.backflow=PowerBackflow(*lanes,self.feet_y,player.x,self.x)
             self._enter('BACKFLOW')
             return
@@ -144,9 +188,18 @@ class CoreGuardian(Brute):
         self.device_lockout_remaining=max(0,self.device_lockout_remaining-dt)
         device_stunned=self.environment_stun_remaining>0
         self.environment_stun_remaining=max(0,self.environment_stun_remaining-dt)
-        self._update_knockback(dt)
-        if light is not None and light.active and light.illuminates(self.get_bb()):self.cancel_preparation()
-        if self._update_light_response(dt,player,stage,light):return
+        if self.maneuver is None:
+            self._update_knockback(dt)
+        else:
+            self.knockback_remaining=0
+        if light is not None and light.active and light.illuminates(self.get_bb()):
+            if self.maneuver is not None:
+                self.recover(.8)
+            else:
+                self.cancel_preparation()
+        if self._update_light_response(dt,player,stage,light):
+            if self.maneuver is not None:self.cancel_preparation()
+            return
         if was_stunned:
             self.cancel_preparation();self.is_moving=False
             if self.stun_remaining<=0:self.recover(1.4)
@@ -167,13 +220,20 @@ class CoreGuardian(Brute):
             self.is_moving=False
             if self.state_time>=self.recovery_duration-1e-8:self._enter('BOSS_CHASE')
             return
+        if self.maneuver is not None:
+            self.advance_maneuver()
+            return
         if self.state=='BOSS_CHASE':
             self.face_dir=1 if player.x>self.x else -1
-            if self.pattern_index%2==0:
+            pattern=self.TOWER_PATTERN if lanes is not None else ('SLAM_WINDUP','WAVE_WINDUP')
+            next_attack=pattern[self.pattern_index%len(pattern)]
+            if next_attack=='SLAM_WINDUP':
                 if abs(player.x-self.x)>118:
                     self._move(dt,self.face_dir,85 if self.phase==2 else 72,stage);return
-                self._enter('SLAM_WINDUP')
-            else:self._enter('WAVE_WINDUP')
+            if next_attack in ('RUSH_WINDUP','LEAP_WINDUP'):
+                self.start_maneuver('rush' if next_attack=='RUSH_WINDUP' else 'leap',player)
+            else:
+                self._enter(next_attack)
             self.pattern_index+=1;self.is_moving=False;return
         if self.state=='SLAM_WINDUP':
             if self.state_time>=(.65 if self.phase==2 else .85)-1e-8:
@@ -197,8 +257,14 @@ class CoreGuardian(Brute):
     def draw(self,camera_x=0,signals=True):
         if self.state=='DEAD':return
         from enemy_art import draw_enemy
-        frame=5 if not self.alive else 4 if self.hurt_time>0 or self.state in ('PHASE_SHIFT','RECOVER','DEVICE_STUN') else 1 if self.state=='SLAM_WINDUP' else 2 if self.state=='BOSS_SLAM' else 3 if self.state in ('WAVE_WINDUP','WAVE_RELEASE','BACKFLOW') else 0
-        draw_enemy(self,'core_guardian',frame,camera_x,opacity_scale=.65 if not self.awake else 1)
+        rotation=0
+        if self.maneuver is not None:
+            from guardian_attacks_view import draw_maneuver_body
+            frame,rotation=draw_maneuver_body(self,camera_x)
+        else:
+            frame=5 if not self.alive else 4 if self.hurt_time>0 or self.state in ('PHASE_SHIFT','RECOVER','DEVICE_STUN') else 1 if self.state=='SLAM_WINDUP' else 2 if self.state=='BOSS_SLAM' else 3 if self.state in ('WAVE_WINDUP','WAVE_RELEASE','BACKFLOW') else 0
+        draw_enemy(self,'core_guardian',frame,camera_x,opacity_scale=.65 if not self.awake else 1,
+                   rotation=rotation,feet_pivot=True)
         if signals:self.draw_signals(camera_x)
 
     def draw_signals(self,camera_x=0,show_health=True):

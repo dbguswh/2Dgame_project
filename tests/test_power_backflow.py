@@ -20,7 +20,7 @@ class PowerBackflowTests(unittest.TestCase):
         self.st, self.p, self.b = self.game.stage,self.game.player,self.game.enemies[0]
         self.p.x = 3240
         self.advance(1.2)
-        self.assertEqual(self.b.max_health,420)
+        self.assertEqual(self.b.max_health,560)
         self.assertTrue(self.b.take_damage(amount=self.b.max_health//2))
         self.advance(.05)
         self.pattern = self.st.backflow

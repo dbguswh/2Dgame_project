@@ -27,7 +27,7 @@ class EnemyVariantTests(unittest.TestCase):
             for placement in stage.enemy_placements:
                 actor=create_enemy(placement)
                 actor.health=0;actor.reset()
-                self.assertEqual(actor.health,420 if placement.kind=='guardian' else 140 if placement.kind=='brute' else 100)
+                self.assertEqual(actor.health,560 if placement.kind=='guardian' else 140 if placement.kind=='brute' else 100)
 
     def test_brute_front_blocks_but_rear_and_recovery_are_vulnerable(self):
         b=Brute(500,96,combat_bounds=(0,1000));b.face_dir=-1
