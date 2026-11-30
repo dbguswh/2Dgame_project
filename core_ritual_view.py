@@ -3,6 +3,7 @@ from math import sin,cos,pi
 import pico2d
 from effects import blended,glow,segment
 from controls_view import fonts
+from restoration_ending import CORE_POWER_LINK_AT
 
 GOLD=(255,214,130)
 CYAN=(156,241,234)
@@ -13,7 +14,7 @@ def draw_core_ritual(stage,player,camera_x):
     x=stage.core_position[0]-camera_x;y=184
     if not -140<x<1100:return
     state=stage.core_state;seal=stage.seal_elapsed
-    collapse=max(0,min(1,(seal-1.35)/.5)) if stage.sealed else 0
+    collapse=max(0,min(1,(seal-CORE_POWER_LINK_AT)/.5)) if stage.sealed else 0
     size=84*(1-collapse)
     with blended():
         glow(x,y,62,PURPLE if not stage.sealed else CYAN,alpha=90*(1-collapse))

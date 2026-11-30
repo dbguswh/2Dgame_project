@@ -2,6 +2,9 @@
 from dataclasses import dataclass
 
 
+CORE_POWER_LINK_AT = 1.35
+
+
 def clamp(value):return max(0.,min(1.,value))
 
 

@@ -9,7 +9,7 @@ from sdl2 import sdlmixer as mixer
 from audio_catalog import BANK_SIZES, MOVEMENT_CUES, MUSIC_FILES, recording
 from audio_events import AudioEvents
 from game_settings import GameSettings
-from guardian_finish import KNEEL_AT
+from restoration_ending import CORE_POWER_LINK_AT
 
 
 ROOT = Path(__file__).resolve().parent / 'assets/audio'
@@ -109,11 +109,8 @@ class GameAudio:
         if game.side_room is not None:
             return game.side_room.kind
         if game.stage.stage_id=='tower':
-            finish = getattr(game,'guardian_finish',None)
-            if finish is not None and finish.elapsed < KNEEL_AT:
-                return 'boss'
-            if game.stage.guard_complete('core'):
-                return 'tower_clear'
+            if game.stage.sealed and game.stage.seal_elapsed >= CORE_POWER_LINK_AT:
+                return 'ending'
             if game.stage.boss_started:
                 return 'boss'
         return game.stage.stage_id if game.stage.stage_id in MUSIC_LEVELS else 'title'

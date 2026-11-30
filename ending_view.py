@@ -7,7 +7,7 @@ from effects import blended,glow,segment
 from ui_text import UIFont
 from title_view import title_font_path
 from controls_view import fonts
-from restoration_ending import clamp
+from restoration_ending import CORE_POWER_LINK_AT, clamp
 
 ROOT=Path(__file__).resolve().parent/'assets/images'
 _city=_shadows=_shadow_data=_clear_font=None
@@ -118,6 +118,6 @@ def draw_seal(stage,camera_x,font):
         pico2d.draw_rectangle(0,0,959,539,220,245,239,a=int(42*sin(t*pi)),filled=True)
         pico2d.draw_rectangle(0,444,959,539,6,14,23,a=235,filled=True)
         pico2d.draw_rectangle(0,0,959,95,6,14,23,a=240,filled=True)
-    text='랜턴 연결 · 빛 주입' if stage.seal_elapsed<1.35 else '그림자 핵 붕괴 · 주 전력망 연결'
+    text='랜턴 연결 · 빛 주입' if stage.seal_elapsed<CORE_POWER_LINK_AT else '그림자 핵 붕괴 · 주 전력망 연결'
     font.draw(42,499,text,GOLD)
     font.draw(42,465,'도시 전체로 전력을 공급합니다',CYAN)

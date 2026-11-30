@@ -2,6 +2,7 @@
 
 from tower import DEFENSE_X
 from guardian_finish import KNEEL_AT
+from restoration_ending import CORE_POWER_LINK_AT
 from inventory import ATTACK_BOOST, LIGHT_BOMB, MEDKIT, SHIELD
 
 
@@ -324,7 +325,7 @@ class AudioEvents:
             self.rise('core_seal',stage.sealed,'seal',*stage.core_position)
             if stage.sealed:
                 elapsed=stage.seal_elapsed
-                if self.prior('seal_time',elapsed)<1.35<=elapsed:
+                if self.prior('seal_time',elapsed)<CORE_POWER_LINK_AT<=elapsed:
                     self.cue('core_collapse',*stage.core_position)
             self.rise('defense',stage.support_used,'defense',*stage.support_position)
             self.rise('overload',stage.boss_devices.overload_used,'overload',*stage.boss_devices.overload_position)

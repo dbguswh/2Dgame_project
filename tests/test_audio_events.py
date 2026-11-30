@@ -8,7 +8,7 @@ from enemy import Shade
 from game_audio import GameAudio
 from guardian_finish import KNEEL_AT
 from hospital import HospitalStage
-from restoration_ending import RestorationEnding
+from restoration_ending import CORE_POWER_LINK_AT, RestorationEnding
 from session import GameSession
 from tests.test_management import key, tap
 from tower import TowerStage
@@ -27,7 +27,7 @@ class AudioEventTests(unittest.TestCase):
         self.game.update(dt)
         self.audio.sync(self.game)
 
-    def test_tower_music_changes_at_guardian_activation_and_collapse(self):
+    def test_tower_music_keeps_boss_track_until_power_is_linked(self):
         self.game.stage_factory = TowerStage
         self.game.start_game()
         with patch('game_audio.canvas.audio_on', False):
@@ -47,7 +47,17 @@ class AudioEventTests(unittest.TestCase):
         self.assertEqual(self.game.state, 'PLAY')
         self.assertEqual(audio.desired_music(self.game), 'boss')
         self.game.update(KNEEL_AT)
-        self.assertEqual(audio.desired_music(self.game), 'tower_clear')
+        self.assertEqual(audio.desired_music(self.game), 'boss')
+        self.game.update(2)
+        self.assertIsNone(self.game.guardian_finish)
+        self.assertEqual(audio.desired_music(self.game), 'boss')
+
+        stage = self.game.stage
+        stage.sealed = True
+        stage.seal_elapsed = CORE_POWER_LINK_AT-.01
+        self.assertEqual(audio.desired_music(self.game), 'boss')
+        stage.seal_elapsed = CORE_POWER_LINK_AT
+        self.assertEqual(audio.desired_music(self.game), 'ending')
 
         self.game.state = 'ENDING'
         self.assertEqual(audio.desired_music(self.game), 'ending')
