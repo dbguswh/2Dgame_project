@@ -1,159 +1,117 @@
-"""Original music for the four playable areas and the tower battle."""
+"""Music beds built from voiced harmonies and a shared pulse per stage."""
+
+from itertools import groupby
 
 import numpy as np
 
 
-# (bass MIDI note, melody MIDI notes). Rests and note lengths belong to each arrangement.
+# Each bar is a complete voicing, from bass to inner/upper voices.
 CANAL = (
-    (40,(64,67,71,67)), (36,(64,67,69,64)), (35,(62,67,71,74)), (38,(69,67,66,62)),
-    (40,(64,67,71,76)), (33,(72,71,69,64)), (36,(67,64,62,60)), (35,(63,66,71,69)),
-    (40,(64,71,74,71)), (36,(72,67,64,67)), (43,(67,71,74,76)), (42,(74,69,66,62)),
-    (33,(64,69,72,71)), (36,(67,64,62,60)), (35,(63,66,69,71)), (40,(67,66,64)),
+    (40,47,55,59), (40,47,54,59), (36,43,55,59), (38,45,54,57),
+    (40,47,55,59), (40,47,55,62), (33,45,52,60), (35,47,54,57),
+    (40,47,55,59), (43,50,55,59), (36,43,52,60), (38,45,54,57),
+    (33,45,55,60), (36,43,55,59), (35,47,54,57), (40,47,55,59),
 )
 WARD = (
-    (37,(61,64,63)), (37,(68,64,61)), (38,(62,66,64)), (37,(61,59,56)),
-    (33,(57,61,64)), (42,(66,64,61)), (40,(59,64,68)), (44,(63,59,56)),
-    (37,(61,64,68)), (38,(69,66,62)), (44,(63,59,60)), (37,(61,64)),
+    (37,44,52,56), (37,44,51,56), (38,45,54,57), (37,44,52,56),
+    (33,45,52,59), (42,49,52,57), (40,47,54,56), (44,47,51,56),
+    (37,44,52,56), (38,45,54,57), (44,47,51,56), (37,44,52,56),
 )
 GRID = (
-    (41,(53,60,63)), (41,(53,56,60)), (42,(54,61,65)), (39,(55,58,63)),
-    (41,(60,63,65)), (44,(56,60,63)), (37,(56,61,65)), (36,(55,60,64)),
-    (41,(53,56,60)), (39,(55,58,62)), (42,(54,61,66)), (41,(60,56,53)),
-    (37,(53,56,61)), (34,(53,58,61)), (36,(55,60,64)), (41,(56,53)),
+    (41,48,53,56), (41,48,53,58), (42,49,54,57), (39,46,55,58),
+    (41,48,53,56), (44,51,56,60), (37,49,53,56), (36,48,52,55),
+    (41,48,53,56), (39,46,55,58), (42,49,54,57), (41,48,53,56),
+    (37,49,53,56), (34,46,53,58), (36,48,52,55), (41,48,53,56),
 )
 ASCENT = (
-    (38,(62,65,69)), (38,(69,72,74)), (34,(65,69,70)), (36,(67,69,72)),
-    (38,(62,65,69)), (41,(72,69,65)), (43,(67,70,74)), (45,(69,64,61)),
-    (38,(74,72,69)), (34,(70,69,65)), (43,(67,70,74)), (45,(73,69,64)),
-    (38,(62,65,69)), (34,(70,74,77)), (45,(76,73,69)), (38,(65,62)),
+    (38,45,53,57), (38,45,55,60), (34,46,53,57), (36,48,55,60),
+    (38,45,53,57), (41,48,57,60), (43,50,55,62), (45,52,57,61),
+    (38,45,53,57), (34,46,53,62), (43,50,58,62), (45,52,57,61),
+    (38,45,53,57), (34,46,53,58), (45,52,57,61), (38,45,53,57),
 )
 BATTLE = (
-    (38,(62,65,69,72)), (38,(74,72,69,65)), (39,(63,67,70,67)), (38,(69,65,62,65)),
-    (34,(70,69,65,62)), (43,(67,70,74,77)), (45,(76,73,69,67)), (38,(65,64,62,69)),
-    (38,(74,77,81,84)), (41,(81,77,72,69)), (39,(75,70,67,63)), (38,(65,69,74,77)),
-    (34,(77,74,70,65)), (43,(67,70,74,77)), (45,(76,73,69,67)), (38,(65,62)),
+    (38,45,53,57), (38,45,55,60), (39,46,55,58), (38,45,53,57),
+    (34,46,53,57), (43,50,55,62), (45,52,57,61), (38,45,53,57),
+    (38,45,57,62), (41,48,57,60), (39,46,55,58), (38,45,53,62),
+    (34,46,58,62), (43,50,55,62), (45,52,57,61), (38,45,53,57),
 )
 
-
-def play(mix, rate, voice, pitch, at, length, gain, pan=0):
-    t = np.arange(round(length * rate)) / rate
-    fundamental = 440 * 2 ** ((pitch - 69) / 12)
-    phase = 2 * np.pi * fundamental * t
-    if voice == 'nylon':
-        # A muted bridge keeps the upper partials out of the foot-contact range.
-        signal = sum(
-            weight * np.exp(-t * decay) * np.sin(phase * i * (1 + .0007 * i))
-            / np.sqrt(1 + (fundamental * i / 1110) ** 8)
-            for i, (weight, decay) in enumerate(((1, 1.8), (.48, 3.3), (.22, 6.7),
-                                                (.31, 7.4), (.11, 11.5)), 1)
-        )
-        attack, release = .020, .104
-    elif voice == 'reed':
-        air = phase + .088 * np.sin(2 * np.pi * 3.4 * t)
-        signal = np.sin(air) + .24 * np.sin(air * 3) + .14 * np.sin(air * 2)
-        signal *= .90 + .10 * np.sin(2 * np.pi * 1.9 * t)
-        attack, release = .125, .245
-    elif voice == 'coil':
-        bite = .52 * np.exp(-t * 5) + .20
-        signal = np.sin(phase + bite * np.sin(phase * 2)) + .19 * np.sin(phase * 2)
-        attack, release = .039, .087
-    elif voice == 'bow':
-        bend = .075 * np.sin(2 * np.pi * 4.6 * t)
-        signal = np.sin(phase + bend) + .23 * np.sin(phase * 2.005 + bend)
-        signal += .16 * np.sin(phase * 1.0024) + .09 * np.sin(phase * 3)
-        attack, release = .115, .176
-    else:
-        # The low pulse is pitched and rounded, leaving the hard attacks to game sounds.
-        signal = np.sin(phase) + .24 * np.sin(phase * 2) + .072 * np.sin(phase * 3)
-        attack, release = .066, .132
-    fade_in = np.sin(np.minimum(t / min(attack, length * .33), 1) * np.pi / 2) ** 2
-    fade_out = np.sin(np.minimum((length - t) / min(release, length * .44), 1) * np.pi / 2) ** 2
-    mix.add(signal * fade_in * fade_out, at, gain, pan)
-
-
-def line(mix, rate, voice, notes, pattern, start, beat, gain, pan=0):
-    for note, (offset, width, accent) in zip(notes, pattern):
-        play(mix, rate, voice, note, start + offset * beat, width * beat, gain * accent, pan)
-
-
-def canal(mix, rate, bar, start, beat, root, figure):
-    lead = ((.26,.59,1), (1.23,.69,.84), (2.36,.56,.90), (3.16,.65,.69))
-    if bar % 4 == 3:
-        lead = ((.15,.65,1), (1.03,.45,.78), (1.72,.85,.93), (3,.83,.74))
-    line(mix, rate, 'nylon', figure, lead, start, beat, .17, -.22)
-    bass_notes = (root, root+7, root+12, root)
-    picking = ((0,.67,1), (.78,.56,.62), (1.68,.47,.71), (2.53,1.16,.87))
-    line(mix, rate, 'bass', bass_notes, picking, start, beat, .20)
-    if bar % 4 in (1,2):
-        play(mix,rate,'nylon',figure[-1]-12,start+3.06*beat,.79*beat,.084,.28)
-
-
-def ward(mix, rate, bar, start, beat, root, figure):
-    cells = ((0,1.36,1),(2.16,.82,.75),(3.88,.82,.86))
-    line(mix,rate,'bass',(root,root,root+12),cells,start,beat,.22)
-    phrase = ((.64,1.13,1),(2.49,.73,.76),(3.63,1.12,.88))
-    if bar%4==2:
-        phrase = ((.38,1.05,1),(1.87,1.28,.81),(4.13,.71,.78))
-    line(mix,rate,'reed',figure,phrase,start,beat,.146,.29 if bar%2 else -.29)
-    if bar in (1,4,5,7,10):
-        play(mix,rate,'bow',root+19,start+1.02*beat,2.72*beat,.067,-.21)
-
-
-def grid(mix, rate, bar, start, beat, root, figure):
-    group = ((0,.38,1),(.50,.45,.59),(1.17,.29,.73),(1.59,.48,.87),
-             (2.32,.36,.74),(2.86,.47,.71))
-    pitches = (root,root,root+12,root,root+7,root+12)
-    line(mix,rate,'coil',pitches,group,start,beat,.245)
-    if bar in (7,15):
-        phrase = ((.48,.85,1),(1.74,1.44,.70))
-    elif bar%2:
-        phrase = ((.83,.61,.79),(1.88,.35,1),(2.55,.57,.77))
-    else:
-        phrase = ((.79,.41,.89),(1.92,.71,1),(2.78,.52,.71))
-    line(mix,rate,'coil',figure,phrase,start,beat,.127,.26 if bar%2 else -.25)
-    if bar in (3,6,10,13):
-        play(mix,rate,'bass',root,start+2.02*beat,1.22*beat,.072)
-
-
-def ascent(mix, rate, bar, start, beat, root, figure):
-    # In 6/8 the three rising notes lead toward the tower chamber.
-    foundation = ((0,1.23,1),(1.50,.63,.62),(2.25,.61,.83))
-    line(mix,rate,'bass',(root,root+12,root),foundation,start,beat,.19)
-    phrase = ((.17,.63,.88),(.97,.57,.92),(1.64,1.21,1))
-    line(mix,rate,'bow',figure,phrase,start,beat,.18,-.19)
-    if bar%4 in (1,2):
-        play(mix,rate,'bow',root+19,start+.47*beat,1.48*beat,.063,.29)
-
-
-def battle(mix, rate, bar, start, beat, root, figure):
-    pulse = ((0,.36,1),(.50,.30,.69),(.93,.42,.73),(1.50,.31,.89),
-             (2,.37,1),(2.50,.38,.63),(3,.33,.80),(3.50,.37,.69))
-    if bar in (3,7,11,15):
-        pulse = (*pulse[:6],(3, .77, .92))
-    pitches = tuple(root+(12 if i%4==2 else 0) for i in range(len(pulse)))
-    line(mix,rate,'coil',pitches,pulse,start,beat,.222)
-    phrase = ((.12,.63,.94),(.94,.63,.86),(1.81,.68,1),(2.79,.92,.85))
-    if bar%4==1:
-        phrase = ((.33,.50,.86),(1.31,.52,1),(2.23,.52,.78),(3.10,.76,.9))
-    line(mix,rate,'bow',figure,phrase,start,beat,.164,-.17)
-    if bar in (5,6,8,9,12,13,14):
-        line(mix,rate,'reed',(figure[0]-12,figure[1]-12),((.55,.44,.75),(2.61,.44,1)),
-             start,beat,.060,.31)
-
-
+# The weighted accents shape the entire harmony, so rhythm and pitch move together.
 STAGE_SCORES = {
-    'residential': (106,4,CANAL,canal),
-    'hospital': (108,5,WARD,ward),
-    'substation': (124,3.5,GRID,grid),
-    'tower': (100,3,ASCENT,ascent),
-    'boss': (134,4,BATTLE,battle),
+    'residential': (104, 4, CANAL),
+    'hospital': (101, 5, WARD),
+    'substation': (122, 3.5, GRID),
+    'tower': (99, 3, ASCENT),
+    'boss': (132, 4, BATTLE),
+}
+PULSES = {
+    # Beat positions and weights, sustained floor, depth and width in beats.
+    'residential': (((0,1), (1.50,.78), (2.75,.83)), .57, .47, .23),
+    'hospital': (((0,1), (1.75,.58), (3.60,.79)), .62, .38, .39),
+    'substation': (((0,1), (.50,.51), (1.35,.84), (2,.64), (2.65,.88), (3.12,.41)), .37,.66,.17),
+    'tower': (((0,1), (1.45,.71), (2.25,.43)), .68,.34,.31),
+    'boss': (((0,1), (.75,.62), (1.50,.85), (2.25,.65), (3,.97)), .37,.69,.19),
+}
+TIMBRES = {
+    # Harmonic levels, slight beating, and how gently the notes enter and leave.
+    'residential': ((1,.34,.12,.06), .0012, .13, .15),
+    'hospital': ((1,.09,.28,.04), .0025, .24, .22),
+    'substation': ((1,.46,.24,.13), .0009, .075, .09),
+    'tower': ((1,.25,.21,.05), .0019, .21, .19),
+    'boss': ((1,.37,.18,.09), .0014, .110, .13),
 }
 
 
+def color_voice(rate, frames, pitch, timbre):
+    partials, detune, attack, release = timbre
+    t = np.arange(frames) / rate
+    fundamental = 440 * 2 ** ((pitch - 69) / 12)
+    phase = 2 * np.pi * fundamental * t
+    harmonics = sum(
+        weight * np.sin(phase * i) / np.sqrt(1 + (fundamental * i / 820) ** 8)
+        for i, weight in enumerate(partials, 1)
+    )
+    signal = harmonics + .24 * np.sin(phase * (1 + detune))
+    length = frames / rate
+    rise = np.minimum(t / min(attack, length * .32), 1)
+    fall = np.minimum((length-t) / min(release, length * .42), 1)
+    return signal * np.sin(rise*np.pi/2)**2 * np.sin(fall*np.pi/2)**2
+
+
+def pulse_envelope(name, beats, meter, bars):
+    accents, floor, depth, width = PULSES[name]
+    within = np.remainder(beats, meter)
+    phase = np.zeros_like(beats)
+    for onset, accent in accents:
+        distance = np.remainder(within-onset+meter*.5, meter)-meter*.5
+        wave = np.exp(-.5*(distance/width)**2)
+        phase = np.maximum(phase, wave*accent)
+    # Let the second half of the phrase grow, then release into the loop.
+    arc = .88 + .12 * np.sin(np.pi * beats/(meter*bars))**2
+    return (floor + depth*phase) * arc
+
+
 def render_stage(name, filename, mix_type, rate):
-    bpm, meter, chart, arrange = STAGE_SCORES[name]
+    bpm, meter, chart = STAGE_SCORES[name]
     beat = 60 / bpm
-    mix = mix_type(len(chart) * meter * beat, loop=True)
-    for bar, (root, figure) in enumerate(chart):
-        arrange(mix, rate, bar, bar * meter * beat, beat, root, figure)
-    mix.save(f'music/{filename}', .58, rmsgain=.101 if name!='boss' else .11)
+    bar_frames = meter * beat * rate
+    mix = mix_type(len(chart) * meter * beat)
+    voice_levels = (.41, .23, .15, .12)
+    voice_pans = (0, -.14, .24, -.28)
+    timbre = TIMBRES[name]
+    for pitches, gain, pan in zip(zip(*chart), voice_levels, voice_pans):
+        first = 0
+        for pitch, run in groupby(pitches):
+            last = first+sum(1 for _ in run)
+            start, end = round(first*bar_frames), round(last*bar_frames)
+            signal = color_voice(rate, end-start, pitch, timbre)
+            mix.add(signal, start/rate, gain, pan)
+            first = last
+    beat_times = np.arange(len(mix.samples)) / (rate*beat)
+    mix.samples *= pulse_envelope(name, beat_times, meter, len(chart))[:,None]
+    # The same short fade on both edges prevents a click at the repeat point.
+    edge = round(.108 * rate)
+    window = np.sin(np.linspace(0, np.pi/2, edge))**2
+    mix.samples[:edge] *= window[:,None]
+    mix.samples[-edge:] *= window[::-1,None]
+    mix.save(f'music/{filename}', .55, rmsgain=.09 if name!='boss' else .101)
