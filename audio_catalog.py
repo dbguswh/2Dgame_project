@@ -7,6 +7,7 @@ MUSIC_FILES = {
     'substation': 'the_grid_below.wav',
     'tower': 'room_above_the_city.wav',
     'boss': 'heart_of_the_shadow.wav',
+    'tower_clear': 'light_after_the_guardian.wav',
     'workshop': 'the_old_restoration_team.wav',
     'control': 'emergency_circuit.wav',
     'ending': 'lights_return.wav',

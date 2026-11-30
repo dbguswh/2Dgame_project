@@ -13,7 +13,7 @@ from audio_events import AudioEvents
 ROOT = Path(__file__).resolve().parent / 'assets/audio'
 MUSIC_LEVELS = {
     'title':.43, 'residential':.34, 'hospital':.31, 'substation':.36,
-    'tower':.34, 'boss':.40, 'workshop':.33, 'control':.30, 'ending':.42,
+    'tower':.34, 'boss':.40, 'tower_clear':.33, 'workshop':.33, 'control':.30, 'ending':.42,
 }
 CUE_LEVELS = {
     'title_move': .13, 'guide_depart': .24, 'ui_move': .16, 'ui_ok': .23,
@@ -101,8 +101,11 @@ class GameAudio:
             return 'ending'
         if game.side_room is not None:
             return game.side_room.kind
-        if game.stage.stage_id=='tower' and game.stage.boss_started and not game.stage.guard_complete('core'):
-            return 'boss'
+        if game.stage.stage_id=='tower':
+            if game.stage.guard_complete('core'):
+                return 'tower_clear'
+            if game.stage.boss_started:
+                return 'boss'
         return game.stage.stage_id if game.stage.stage_id in MUSIC_LEVELS else 'title'
 
     def sync(self, game, dt, focused=True):

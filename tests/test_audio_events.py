@@ -5,10 +5,12 @@ import pico2d
 
 from audio_events import AudioEvents
 from enemy import Shade
+from game_audio import GameAudio
 from hospital import HospitalStage
 from restoration_ending import RestorationEnding
 from session import GameSession
 from tests.test_management import key, tap
+from tower import TowerStage
 
 
 class AudioEventTests(unittest.TestCase):
@@ -23,6 +25,29 @@ class AudioEventTests(unittest.TestCase):
     def tick(self, dt):
         self.game.update(dt)
         self.audio.sync(self.game)
+
+    def test_tower_music_changes_at_guardian_activation_and_defeat(self):
+        self.game.stage_factory = TowerStage
+        self.game.start_game()
+        with patch('game_audio.canvas.audio_on', False):
+            audio = GameAudio()
+        self.assertEqual(audio.desired_music(self.game), 'tower')
+
+        self.game.player.x = 3233
+        for _ in range(25):
+            self.game.update(.05)
+        self.assertTrue(self.game.stage.boss_active)
+        self.assertEqual(audio.desired_music(self.game), 'boss')
+
+        guardian = self.game.enemies[0]
+        self.assertTrue(guardian.take_damage(amount=guardian.max_health))
+        self.game.update(.05)
+        self.assertTrue(self.game.stage.guard_complete('core'))
+        self.assertEqual(self.game.state, 'PLAY')
+        self.assertEqual(audio.desired_music(self.game), 'tower_clear')
+
+        self.game.state = 'ENDING'
+        self.assertEqual(audio.desired_music(self.game), 'ending')
 
     def test_held_sword_key_plays_one_swing_and_no_illusory_hit(self):
         self.game.start_game()
