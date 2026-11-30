@@ -3,8 +3,10 @@ from combat import overlaps
 
 
 class GroundWave:
-    def __init__(self,x,y,direction,speed=230):
+    def __init__(self,x,y,direction,speed=230,*,right_edge=3830):
         self.x,self.y,self.direction,self.speed=x,y,direction,speed
+        self.right_edge = right_edge
+        self.max_age = max(3,(right_edge-3168)/speed+.2)
         self.age=0;self.active=True;self.fade=0;self.hit=False
 
     def get_bb(self):return self.x-18,self.y,self.x+18,self.y+26
@@ -22,7 +24,7 @@ class GroundWave:
             blocked=any(not s.one_way and overlaps(box,(s.left,s.bottom,s.right,s.top)) for s in solids)
             lit=light is not None and light.active and light.illuminates(box)
             lit=lit or fixed_light is not None and fixed_light(box)
-            if blocked or lit or self.age>=3 or not 3168<self.x<3830:
+            if blocked or lit or self.age>=self.max_age or not 3168<self.x<self.right_edge:
                 self.active=False;self.fade=.18
             elif overlaps(box,player.get_bb()):
                 self.hit=True;self.active=False;self.fade=.18

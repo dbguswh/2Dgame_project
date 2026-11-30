@@ -2,6 +2,7 @@
 from brute import Brute
 from combat import front_box
 from guardian_wave import GroundWave
+from power_backflow import EXPOSURE_TIME, PowerBackflow
 
 
 class CoreGuardian(Brute):
@@ -15,6 +16,7 @@ class CoreGuardian(Brute):
         self.extra_wave=0;self.wave_delay=0;self.strike_hit=False
         self.recovery_duration=1.4;self.state='DORMANT'
         self.environment_open_remaining=0;self.environment_stun_remaining=0;self.device_lockout_remaining=0
+        self.backflow = None
 
     @property
     def phase(self):return 2 if self.health<=self.max_health/2 else 1
@@ -30,10 +32,11 @@ class CoreGuardian(Brute):
         self.extra_wave=0;self.wave_delay=0;self.strike_hit=False
         self.recovery_duration=1.4;self.state='DORMANT'
         self.environment_open_remaining=0;self.environment_stun_remaining=0;self.device_lockout_remaining=0
+        self.backflow = None
 
     @property
     def can_receive_device(self):
-        return (self.awake and self.alive and self.stun_remaining<=0 and self.armor_open_remaining<=0
+        return (self.awake and self.alive and self.backflow is None and self.stun_remaining<=0 and self.armor_open_remaining<=0
                 and self.environment_open_remaining<=0 and self.device_lockout_remaining<=0
                 and self.state not in ('STUNNED','PHASE_SHIFT','RETREAT','LIGHT_WAIT','DARK_PATROL'))
 
@@ -50,14 +53,14 @@ class CoreGuardian(Brute):
         self.strike_hit=True
 
     def take_damage(self,*args,**kwargs):
-        if not self.awake:return False
+        if not self.awake or self.backflow is not None:return False
         hit=super().take_damage(*args,**kwargs)
         if not self.alive:
             self.cancel_preparation();self.clear_projectiles()
         return hit
 
     def receive_weapon(self,*args,**kwargs):
-        if not self.awake:return False
+        if not self.awake or self.backflow is not None:return False
         hit=super().receive_weapon(*args,**kwargs)
         if hit and self.state=='STUNNED':self.cancel_preparation()
         return hit
@@ -72,7 +75,10 @@ class CoreGuardian(Brute):
         if hit:self.cancel_preparation();self.recovery_duration=1.5
         return hit
 
-    def mark_attack_contact(self):self.strike_hit=True
+    def mark_attack_contact(self):
+        self.strike_hit=True
+        if self.backflow is not None:
+            self.backflow.hit=True
 
     def get_attack_box(self):
         if not self.alive or self.state!='BOSS_SLAM' or self.strike_hit:return None
@@ -85,12 +91,13 @@ class CoreGuardian(Brute):
     def recover(self,duration):
         self.cancel_preparation();self.recovery_duration=duration;self._enter('RECOVER');self.is_moving=False
 
-    def release_wave(self):
-        self.bolts.append(GroundWave(self.x+self.face_dir*48,self.feet_y,self.face_dir,280 if self.phase==2 else 230))
+    def release_wave(self, stage):
+        self.bolts.append(GroundWave(self.x+self.face_dir*48,self.feet_y,self.face_dir,
+                                     280 if self.phase==2 else 230,right_edge=stage.width-10))
 
     def update(self,dt,player,stage,light=None):
         dt=max(0,dt);self.solids=stage.solids;self.active_light=light
-        self.escape_route=(3200,3808);self.attack_event=self.shot_event=None
+        self.escape_route=self.combat_bounds;self.attack_event=self.shot_event=None
         self.block_flash=max(0,self.block_flash-dt)
         self.armor_open_remaining=max(0,self.armor_open_remaining-dt)
         was_stunned=self.stun_remaining>0
@@ -110,6 +117,29 @@ class CoreGuardian(Brute):
         if not getattr(stage,'boss_active',False):
             self.awake=False;self.is_moving=False;return
         self.awake=True
+        lanes = getattr(stage,'backflow_bounds',None)
+        if self.phase==2 and not self.phase_shown and lanes is not None:
+            self.phase_shown=True
+            self.cancel_preparation()
+            self.clear_projectiles()
+            self.knockback_remaining=0
+            self.stun_remaining=0
+            self.armor_open_remaining=0
+            self.environment_open_remaining=0
+            self.environment_stun_remaining=0
+            self.device_lockout_remaining=0
+            self.backflow=PowerBackflow(*lanes,self.feet_y,player.x,self.x)
+            self._enter('BACKFLOW')
+            return
+        if self.backflow is not None:
+            self.backflow.advance(dt)
+            if self.backflow.finished:
+                self.backflow=None
+                self.environment_open_remaining=EXPOSURE_TIME
+                self.recover(EXPOSURE_TIME)
+            else:
+                self.attack_event=self.backflow.hazard(player.get_bb())
+            return
         self.environment_open_remaining=max(0,self.environment_open_remaining-dt)
         self.device_lockout_remaining=max(0,self.device_lockout_remaining-dt)
         device_stunned=self.environment_stun_remaining>0
@@ -155,19 +185,19 @@ class CoreGuardian(Brute):
             return
         if self.state=='WAVE_WINDUP':
             if self.state_time>=(.8 if self.phase==2 else 1)-1e-8:
-                self.release_wave();self.extra_wave=1 if self.phase==2 else 0
+                self.release_wave(stage);self.extra_wave=1 if self.phase==2 else 0
                 self.wave_delay=.45;self._enter('WAVE_RELEASE')
             return
         if self.state=='WAVE_RELEASE':
             self.wave_delay-=dt
             if self.extra_wave and self.wave_delay<=1e-8:
-                self.release_wave();self.extra_wave=0
+                self.release_wave(stage);self.extra_wave=0
             if not self.extra_wave and self.state_time>=.5:self.recover(1.5)
 
     def draw(self,camera_x=0,signals=True):
         if self.state=='DEAD':return
         from enemy_art import draw_enemy
-        frame=5 if not self.alive else 4 if self.hurt_time>0 or self.state in ('PHASE_SHIFT','RECOVER','DEVICE_STUN') else 1 if self.state=='SLAM_WINDUP' else 2 if self.state=='BOSS_SLAM' else 3 if self.state in ('WAVE_WINDUP','WAVE_RELEASE') else 0
+        frame=5 if not self.alive else 4 if self.hurt_time>0 or self.state in ('PHASE_SHIFT','RECOVER','DEVICE_STUN') else 1 if self.state=='SLAM_WINDUP' else 2 if self.state=='BOSS_SLAM' else 3 if self.state in ('WAVE_WINDUP','WAVE_RELEASE','BACKFLOW') else 0
         draw_enemy(self,'core_guardian',frame,camera_x,opacity_scale=.65 if not self.awake else 1)
         if signals:self.draw_signals(camera_x)
 

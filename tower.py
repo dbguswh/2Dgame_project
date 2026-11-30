@@ -24,6 +24,8 @@ class TowerStage(PowerFacilityStage):
         self.support_elapsed = None
         self.support_announced = False
         super().__init__()
+        self.width = 4208
+        self.backflow_bounds = (3168,self.width)
         self.start = (3008,96)
         self.charger_position = (3032,96)
         self.support_position = (3376,96)
@@ -31,15 +33,16 @@ class TowerStage(PowerFacilityStage):
         self.support_used = False
         self.breakers = [True,True]
         self.defeated_guards.update(self.guard_groups['lower']+self.guard_groups['upper'])
-        self.enemy_placements = (EnemyPlacement('tower-guardian',3504,96,(3200,3808),False,'guardian'),)
+        self.enemy_placements = (EnemyPlacement('tower-guardian',3504,96,(3200,self.width-32),
+                                                kind='guardian',max_health=420),)
         self.guard_groups = {'lower':(), 'upper':(), 'core':('tower-guardian',)}
-        self.light_retreat_bounds = {'tower-guardian':(3168,3808)}
+        self.light_retreat_bounds = {'tower-guardian':(3168,self.width-32)}
         self.respawns = RespawnDirector(self.enemy_placements)
-        self.base_solids = [Solid(2880,0,3840,96),Solid(0,0,2880,540)]
+        self.base_solids = [Solid(2880,0,self.width,96),Solid(0,0,2880,540)]
         self.cover_solids = ()
         self.supply_boxes = (SupplyBox('tower-preparation-medkit',3096,96,item=MEDKIT),)
         self.battery_pack_collected = True
-        self.light_regions = [LightRegion(2880,96,3840,540)]
+        self.light_regions = [LightRegion(2880,96,self.width,540)]
         self.update(0)
 
     @property
@@ -51,7 +54,11 @@ class TowerStage(PowerFacilityStage):
     def is_respawn_sealed(self, point):
         return self.guard_complete('core') or self.sealed
 
-    def camera_position(self, player, normal):return 2880
+    def camera_position(self, player, normal):return max(2880,normal)
+
+    @property
+    def backflow(self):
+        return self.boss_actor.backflow if self.boss_actor is not None else None
 
     def before_update(self, player):
         self.support_enabled = player.tower_support_link
@@ -127,6 +134,8 @@ class TowerStage(PowerFacilityStage):
 
     @property
     def objective(self):
+        if self.backflow is not None:
+            return '전력 역류 · 흰 조명이 켜진 구역으로 이동하세요'
         if not self.boss_started and not self.guard_complete('core'):
             return '중앙 조명탑 · 충전·보급 후 오른쪽 핵실로 진입하세요'
         if self.guard_complete('core') and not self.core_cut and self.player_battery<10 and self.emergency_used:
@@ -134,6 +143,8 @@ class TowerStage(PowerFacilityStage):
         return super().objective
 
     def navigation_target(self, player):
+        if self.backflow is not None:
+            return None
         if self.guard_complete('core'):
             if not self.core_cut and player.battery<10:
                 return (*self.charger_position,'준비실 충전소 · E') if self.emergency_used else (*self.emergency_position,'봉인 절단용 비상전원 · E')
@@ -179,8 +190,10 @@ class TowerStage(PowerFacilityStage):
 
     def draw_objective_signals(self,player,camera_x):
         from guardian_view import draw_arena_signals
+        from power_backflow_view import draw_backflow
         from core_ritual_view import draw_core_ritual
         from defense_view import draw_signals
+        draw_backflow(self.backflow,player,camera_x)
         draw_arena_signals(self,camera_x)
         draw_core_ritual(self,player,camera_x)
         draw_signals(self,player,camera_x)

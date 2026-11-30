@@ -19,7 +19,9 @@ def draw_attacks(boss,camera_x):
     x,y=boss.x-camera_x,boss.feet_y
     with blended():
         if boss.state in ('SLAM_WINDUP','BOSS_SLAM'):
-            box=boss.slam_box();left,right=box[0]-camera_x,box[2]-camera_x
+            box=boss.slam_box()
+            if box is None:return
+            left,right=box[0]-camera_x,box[2]-camera_x
             if right>left:
                 center=(left+right)/2
                 if boss.state=='SLAM_WINDUP':

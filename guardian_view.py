@@ -13,18 +13,19 @@ def draw_arena(stage,camera_x):
     scene=stage.scene
     if scene is None:return
     # 넓은 교전 바닥의 고압 설비는 뒷벽에 배치한다. 이동을 막는 엄폐물은 두지 않는다.
-    for wx in (3212,3798):
+    right = getattr(stage,'backflow_bounds',(3168,3840))[1]
+    for wx in (3212,right-42):
         x=wx-camera_x
         if not -90<x<1050:continue
         scene.sprite('transformer',x,100,171,82,crop=.68,opacity=.7)
         for dx in (-31,31):segment((x+dx,104),(x+dx,278),(77,104,121),3)
-    center=3504-camera_x
+    center=(3168+right)/2-camera_x
     for i in range(13):
         angle=pi*(i/12)
         x=center+cos(angle)*244
         y=99+sin(angle)*11
         pico2d.draw_line(x-9,y,x+9,y,123,112,143)
-    for wx in range(3240,3809,64):
+    for wx in range(3240,right-20,64):
         x=wx-camera_x
         for dx in (0,8,16):pico2d.draw_line(x+dx,98,x+dx+4,103,150,125,87)
     gate=stage.arena_gate;x=gate.x-camera_x
@@ -76,11 +77,19 @@ def draw_boss_hud(stage,font):
     with blended():
         pico2d.draw_rectangle(left-16,364,right+16,425,8,15,25,a=220,filled=True)
     font.draw(left,415,'핵 수호자',(233,210,245))
-    text=f'갑각 노출 {boss.environment_open_remaining:.1f}초' if boss.environment_open_remaining>0 else '갑각 균열' if boss.phase==2 else '핵과 연결'
-    small.draw(right-142,415,text,OPEN if boss.environment_open_remaining>0 else (194,154,226))
+    status,color='핵과 연결',(194,154,226)
+    if boss.backflow is not None:
+        status,color='전력 역류',(248,167,146)
+    elif boss.environment_open_remaining>0:
+        status,color=f'갑각 노출 {boss.environment_open_remaining:.1f}초',OPEN
+    elif boss.phase==2:
+        status='갑각 균열'
+    small.draw(right-142,415,status,color)
     pico2d.draw_rectangle(left,394,right,402,44,32,55,filled=True)
     amount=(right-left)*max(0,boss.health)/boss.max_health
     if amount>0:pico2d.draw_rectangle(left,394,left+amount,402,175,100,215,filled=True)
     pico2d.draw_rectangle(left,394,right,402,137,106,154)
+    if getattr(stage,'backflow_bounds',None) is not None:
+        pico2d.draw_line((left+right)/2,393,(left+right)/2,405,242,216,174)
     from boss_devices_view import draw_device_status
     draw_device_status(stage,small)

@@ -16,8 +16,15 @@ class TowerScene(SubstationScene):
         self.background=pico2d.load_image(str(ROOT/'illumination_tower.png'))
 
     def draw(self,stage,camera_x,width,height):
-        self.background.draw(480,270,960,540)
+        self.background.draw((2880+stage.width)/2-camera_x,270,stage.width-2880,540)
         self.floor(camera_x,width)
+        for wx in (3918,4115):
+            x = wx-camera_x
+            if -100<x<width+100:
+                self.sprite('transformer',x,98,120,100,opacity=.8)
+                for dx in (-16,16):
+                    segment((x+dx,181),(x+dx,400),(58,71,91),7)
+                segment((x-34,399),(x+34,399),(112,111,101),6)
         from guardian_view import draw_arena
         from boss_devices_view import draw_devices
         draw_arena(stage,camera_x);draw_devices(stage,camera_x)

@@ -19,6 +19,7 @@ class EnemyPlacement:
     bounds: tuple
     ranged: bool = False
     kind: str = 'shade'
+    max_health: int | None = None
 
 
 class Stage:

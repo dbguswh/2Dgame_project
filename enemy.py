@@ -39,7 +39,7 @@ class Shade:
     kind = 'shade'
     MAX_HEALTH=SHADE_HEALTH
     recovery_duration=RECOVER_TIME
-    def __init__(self, x, feet_y, identity=0, combat_bounds=(288, 544), can_shoot=False):
+    def __init__(self, x, feet_y, identity=0, combat_bounds=(288, 544), can_shoot=False, *, max_health=None):
         self.identity = identity
         self.motion = Motion(x, feet_y, BODY_WIDTH, BODY_HEIGHT)
         self.motion_data = json.loads(MOTION_DATA_PATH.read_text(encoding='utf-8'))
@@ -48,7 +48,7 @@ class Shade:
         self.reaction_image = pico2d.load_image(
             str(REACTION_DATA_PATH.with_name(self.reaction_data['image'])))
         self.face_dir = -1
-        self.max_health=self.MAX_HEALTH
+        self.max_health=self.MAX_HEALTH if max_health is None else max_health
         self.health = self.max_health
         self.damage_source = None
         self.health_before_hit=self.health

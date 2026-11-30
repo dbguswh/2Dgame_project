@@ -63,6 +63,9 @@ class BossDevices:
         boss=stage.boss_actor
         if boss is None or not boss.alive or not stage.boss_active:return
         if overlaps(self.impact_bounds,boss.get_bb()):
+            if getattr(boss,'backflow',None) is not None:
+                player.notice,player.notice_time='전력 역류 중 · 코일 충격 흡수',1.4
+                return
             exposed=boss.receive_environment(2.4,.9)
             boss.take_damage(direction=1 if boss.x>=3472 else -1,heavy=True,
                              point=(3472,144),amount=70)
