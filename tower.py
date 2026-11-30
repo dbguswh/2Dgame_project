@@ -51,6 +51,13 @@ class TowerStage(PowerFacilityStage):
     @property
     def local_light_regions(self):return (LightRegion(2880,96,3168,540),)
 
+    @property
+    def visual_reveals(self):
+        return (*super().visual_reveals,
+                (self.support_position[0], DEFENSE_FLOOR+39, 62, 70, .53),
+                (self.emergency_position[0], DEFENSE_FLOOR+23, 57, 43, .57),
+                (self.seal_position[0], DEFENSE_FLOOR+56, 67, 95, .59))
+
     def is_respawn_sealed(self, point):
         return self.guard_complete('core') or self.sealed
 
@@ -192,8 +199,10 @@ class TowerStage(PowerFacilityStage):
         from guardian_view import draw_arena_signals
         from power_backflow_view import draw_backflow
         from core_ritual_view import draw_core_ritual
-        from defense_view import draw_signals
+        from defense_view import draw_barrier
+        from tower_terminals_view import draw_signs
         draw_backflow(self.backflow,player,camera_x)
         draw_arena_signals(self,camera_x)
         draw_core_ritual(self,player,camera_x)
-        draw_signals(self,player,camera_x)
+        draw_barrier(self,camera_x)
+        draw_signs(self,player,camera_x)

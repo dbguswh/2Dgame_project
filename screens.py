@@ -163,8 +163,8 @@ def draw_game(game, font, show_hud=True):
         elif stage.stage_id == 'hospital' and (x,y) in (*stage.call_positions,(stage.lift.x,stage.lift.y)):
             from hospital_transfer_view import draw_transfer_prompt
             draw_transfer_prompt(x-camera_x,y,label)
-        elif stage.stage_id == 'tower' and (x,y) == stage.support_position:
-            # 방호벽 단말기는 연결 상태와 E 키를 한 안내판에서 표시한다.
+        elif stage.stage_id == 'tower' and (x,y) in (stage.support_position, stage.emergency_position, stage.seal_position):
+            # 핵실 설비는 자체 명판에 작동 상태와 입력 키를 표시한다.
             pass
         elif stage.stage_id != 'residential' or (x,y) != stage.exit_position:
             prompt_x = max(20, min(SCREEN_WIDTH - 220, x - camera_x - 55))
