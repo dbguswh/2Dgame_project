@@ -172,6 +172,7 @@ class GameAudio:
         if self.available:
             mixer.Mix_HaltChannel(-1)
             mixer.Mix_HaltMusic()
+        self.events.stage = self.events.player = self.events.room = None
         self.music = None
         self.tracks.clear()
         self.chunks.clear()
