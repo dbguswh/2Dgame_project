@@ -177,7 +177,7 @@ class TowerSplitTests(unittest.TestCase):
 
     def test_defense_wall_requires_discovery_and_blocks_waves_once_per_attempt(self):
         from guardian_wave import GroundWave
-        from tower import DEFENSE_RISE, DEFENSE_HOLD, DEFENSE_X
+        from tower import DEFENSE_RISE, DEFENSE_HOLD, DEFENSE_SOLID, DEFENSE_X
         g=GameSession(TowerStage);g.start_game();p,s=g.player,g.stage
         p.x,p.feet_y=s.support_position;p.motion.on_ground=True
         p.tower_support_link=True;s.interact(p);self.assertFalse(s.support_used)
@@ -190,11 +190,13 @@ class TowerSplitTests(unittest.TestCase):
         self.assertEqual(p.battery,0)
         g.update(DEFENSE_RISE)
         self.assertAlmostEqual(s.defense_remaining,DEFENSE_HOLD)
+        self.assertNotIn(DEFENSE_SOLID,s.solids)
         for _ in range(2):
             wave=GroundWave(DEFENSE_X+47,96,-1)
             g.enemies[0].bolts.append(wave)
             g.update(.45)
             self.assertFalse(wave.active)
+            self.assertIs(wave.blocked_by,DEFENSE_SOLID)
             self.assertEqual(p.health,3)
             self.assertGreater(wave.x,DEFENSE_X)
         g.update(DEFENSE_HOLD)

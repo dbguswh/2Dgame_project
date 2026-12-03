@@ -151,6 +151,8 @@ def draw_signs(stage, player, camera_x):
                 with blended():
                     glow(x, y+face, 21, indicator, alpha=85)
             mark(x, y+face, indicator)
+            if position == stage.support_position and stage.support_elapsed is not None:
+                continue
             # 교전 중에는 바로 쓸 수 있는 방호벽과 가까운 설비만 읽을 수 있게 한다.
             if not stage.boss_active or position == stage.support_position or abs(world_x-player.x) <= 72:
                 draw_plate(x, y+offset, title, detail, accent, mark)

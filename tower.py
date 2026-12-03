@@ -11,6 +11,8 @@ from respawn import RespawnDirector
 
 DEFENSE_X = 3419
 DEFENSE_FLOOR = 96
+DEFENSE_BLOCK_HEIGHT = 64
+DEFENSE_SOLID = Solid(DEFENSE_X-9,DEFENSE_FLOOR,DEFENSE_X+9,DEFENSE_FLOOR+DEFENSE_BLOCK_HEIGHT)
 DEFENSE_RISE = .38
 DEFENSE_HOLD = 8.0
 DEFENSE_FALL = .32
@@ -107,8 +109,8 @@ class TowerStage(PowerFacilityStage):
     @property
     def defense_height(self):
         if self.support_elapsed is None:return 0.0
-        return 64 * max(0, min(1, self.support_elapsed / DEFENSE_RISE,
-                               (DEFENSE_TOTAL - self.support_elapsed) / DEFENSE_FALL))
+        return DEFENSE_BLOCK_HEIGHT * max(0, min(1, self.support_elapsed / DEFENSE_RISE,
+                                                (DEFENSE_TOTAL - self.support_elapsed) / DEFENSE_FALL))
 
     @property
     def defense_remaining(self):
@@ -119,7 +121,7 @@ class TowerStage(PowerFacilityStage):
     @property
     def enemy_projectile_solids(self):
         if self.defense_remaining > 0:
-            return (*self.solids, Solid(DEFENSE_X-9,DEFENSE_FLOOR,DEFENSE_X+9,DEFENSE_FLOOR+64))
+            return (*self.solids, DEFENSE_SOLID)
         return self.solids
 
     def interact(self, player):

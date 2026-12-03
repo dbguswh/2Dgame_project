@@ -1,6 +1,6 @@
 """실제 플레이 상태의 변화에만 효과음을 연결한다."""
 
-from tower import DEFENSE_X
+from tower import DEFENSE_SOLID, DEFENSE_X
 from guardian_finish import BREAK_AT, KNEEL_AT
 from restoration_ending import CORE_POWER_LINK_AT
 from inventory import ATTACK_BOOST, LIGHT_BOMB, MEDKIT, SHIELD
@@ -255,8 +255,7 @@ class AudioEvents:
                 wave = enemy.kind=='guardian'
                 if key not in self.previous and bolt.active:
                     self.cue('wave' if wave else 'shade_shot',bolt.x,bolt.y)
-                elif (wave and self.previous.get(key) and not bolt.active
-                      and getattr(stage,'defense_remaining',0)>0 and abs(bolt.x-DEFENSE_X)<27):
+                elif wave and self.previous.get(key,True) and getattr(bolt,'blocked_by',None) is DEFENSE_SOLID:
                     self.cue('defense_hit',DEFENSE_X,y)
                 self.current[key]=bolt.active
 

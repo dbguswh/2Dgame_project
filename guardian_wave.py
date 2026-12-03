@@ -1,6 +1,8 @@
 """핵 수호자의 낮은 지면 파동. 점프로 피하고 벽·빛·적중에 소멸한다."""
 from combat import overlaps
 
+WAVE_FADE = .18
+
 
 class GroundWave:
     def __init__(self,x,y,direction,speed=230,*,right_edge=3830):
@@ -8,6 +10,7 @@ class GroundWave:
         self.right_edge = right_edge
         self.max_age = max(3,(right_edge-3168)/speed+.2)
         self.age=0;self.active=True;self.fade=0;self.hit=False
+        self.blocked_by=None
 
     def get_bb(self):return self.x-18,self.y,self.x+18,self.y+26
 
@@ -21,13 +24,14 @@ class GroundWave:
             step=min(remaining,1/120);remaining-=step
             self.x+=self.direction*self.speed*step;self.age+=step
             box=self.get_bb()
-            blocked=any(not s.one_way and overlaps(box,(s.left,s.bottom,s.right,s.top)) for s in solids)
+            blocker=next((s for s in solids if not s.one_way and overlaps(box,(s.left,s.bottom,s.right,s.top))),None)
             lit=light is not None and light.active and light.illuminates(box)
             lit=lit or fixed_light is not None and fixed_light(box)
-            if blocked or lit or self.age>=self.max_age or not 3168<self.x<self.right_edge:
-                self.active=False;self.fade=.18
+            if blocker is not None or lit or self.age>=self.max_age or not 3168<self.x<self.right_edge:
+                self.blocked_by=blocker
+                self.active=False;self.fade=WAVE_FADE
             elif overlaps(box,player.get_bb()):
-                self.hit=True;self.active=False;self.fade=.18
+                self.hit=True;self.active=False;self.fade=WAVE_FADE
 
     def consume_hit(self):
         result=self.hit;self.hit=False;return result
@@ -54,7 +58,7 @@ class GroundWave:
                 phase=self.age*12
                 segment((x-11,y+12+sin(phase)*5),(x+9,y+12-sin(phase)*5),hot,1)
             else:
-                strength=self.fade/.18;progress=1-strength
+                strength=self.fade/WAVE_FADE;progress=1-strength
                 glow(x,y+12,26,color,alpha=140*strength)
                 for i in range(7):
                     a=i*2*pi/7;r=6+progress*15
